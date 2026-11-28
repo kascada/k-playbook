@@ -583,6 +583,19 @@ func TestDocReadIncludes(t *testing.T) {
 	}
 }
 
+func TestDocReadBeschreibungGrenztCommandTexteAb(t *testing.T) {
+	for _, want := range []string{
+		"Nicht jeder Slash-Command hat einen Text unter commands/:",
+		"Manche Assistenten-Dateien enthalten die vollständige Anweisung.",
+		"Leite keinen k-playbook:-Verweis allein aus einem Command-Namen ab; verwende den ausdrücklich genannten Verweis.",
+		"Ein unbekannter Verweis ist ein Fehler (not_found) — dann nicht selbst auf der Platte suchen",
+	} {
+		if !strings.Contains(docReadDescription, want) {
+			t.Errorf("Werkzeugbeschreibung ohne %q", want)
+		}
+	}
+}
+
 func docReadSchemaText(t *testing.T) string {
 	t.Helper()
 	schema, err := jsonschema.For[docReadInput](nil)

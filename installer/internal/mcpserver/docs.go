@@ -61,6 +61,8 @@ const docReadDescription = "Liest, was hinter einem Verweis im Präfixschema ste
 	"reviews/, guidelines/, commands/ (der Text eines Commands, dessen Hülle beim Assistenten liegt), dazu " +
 	"docs/<pfad>/README.md — die Vorlage für keph:/docs/<pfad>/README.md — und docs/handbook/<seite>.md — eine Seite " +
 	"des Handbuchs von k-playbook —, beides nur mitgeliefert, ohne lokale Fassung. " +
+	"Nicht jeder Slash-Command hat einen Text unter commands/: Manche Assistenten-Dateien enthalten die vollständige Anweisung. " +
+	"Leite keinen k-playbook:-Verweis allein aus einem Command-Namen ab; verwende den ausdrücklich genannten Verweis. " +
 	"Eine Datei kommt mit Frontmatter; k-playbook:/instructions/always/ (mit / am Ende) baut das Verzeichnis zu " +
 	"einem Text zusammen (Teile mit Ziffer vorn, numerisch sortiert, ohne Frontmatter) — andere Verzeichnisse " +
 	"liest du einzeln mit Dateinamen, mit / am Ende sind sie invalid_input. Include-Zeilen (include: <verweis>, " +
