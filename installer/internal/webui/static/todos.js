@@ -126,7 +126,7 @@ function fillList(container, todos, messageElement) {
     const done = Boolean(todo.done);
     const item = document.createElement("div");
     item.className = done ? "todo-item with-action done" : "todo-item with-action";
-    item.append(buildText(todo.text, todo), buildAction(todo, done, messageElement));
+    item.append(buildText([todo.title, todo.summary, todo.text].filter(Boolean).join(" — "), todo), buildAction(todo, done, messageElement));
     container.append(item);
   }
 }
@@ -189,19 +189,23 @@ function refreshAll() {
 
 async function addTodo(event) {
   event.preventDefault();
-  const text = elements.addText.value.trim();
-  if (!text) {
-    elements.addMessage.textContent = "Ein Todo braucht einen Text.";
+  const title = elements.addText.value.trim();
+  const summary = document.getElementById("todo-add-summary").value.trim();
+  const text = document.getElementById("todo-add-body").value.trim();
+  if (!title) {
+    elements.addMessage.textContent = "Ein Todo braucht einen Titel.";
     return;
   }
   elements.addButton.disabled = true;
-  const data = await postTodo("/api/todos", { text });
+  const data = await postTodo("/api/todos", { title, summary, text });
   elements.addButton.disabled = false;
   if (!data.ok) {
     elements.addMessage.textContent = describeFailure(data);
     return;
   }
   elements.addText.value = "";
+  document.getElementById("todo-add-summary").value = "";
+  document.getElementById("todo-add-body").value = "";
   elements.addMessage.textContent = `Angelegt als #${data.todo.id}.`;
   refreshAll();
 }

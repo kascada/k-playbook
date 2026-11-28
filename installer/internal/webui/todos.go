@@ -105,15 +105,17 @@ func writeTodoChange(w http.ResponseWriter, change func(projectDir string) (proj
 // addTodoHandler legt ein Todo an: {"text": "…", "origin": "…"}.
 func addTodoHandler(w http.ResponseWriter, r *http.Request) {
 	var request struct {
-		Text   string `json:"text"`
-		Origin string `json:"origin"`
+		Title   string `json:"title"`
+		Summary string `json:"summary"`
+		Text    string `json:"text"`
+		Origin  string `json:"origin"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxTodoRequest)).Decode(&request); err != nil {
 		writeJSON(w, http.StatusBadRequest, todoResponse{Message: "Anfrage nicht lesbar.", Code: "invalid_input"})
 		return
 	}
 	writeTodoChange(w, func(dir string) (project.Todo, error) {
-		return project.AddTodo(r.Context(), dir, request.Text, request.Origin)
+		return project.AddTodo(r.Context(), dir, request.Title, request.Origin, request.Summary, request.Text)
 	})
 }
 

@@ -104,12 +104,18 @@ Geprüft wird nur gegen `STAND` — `git show <STAND>:<pfad>`, `git grep <muster
 Vorprüfung übersprungen hat, die Obergrenze `LIMIT` dieses Laufs, Hauptbranch und `STAND`.
 
 **Listen einmal holen.** Die offenen Tasks (`k_playbook_doc_list` mit `kind: tasks`,
-`user: *`, `compact: true`), die Todos (`k_playbook_todo_list`) und die Workbench-Themen
+`user: *`, `compact: true`), die Todos (`k_playbook_todo_list`, kurze Standardliste) und die Workbench-Themen
 (`k_playbook_doc_list` mit `kind: workbench`, `user: *`, `compact: true`) holst du einmal
 hier, nicht je Befund; ist eine Antwort `truncated`, holst du mit `next.after` als `after`
 die nächste Seite, bis alle da sind. Was du im Lauf selbst schreibst — ein neues oder ergänztes Todo, ein Nachtrag —,
 trägst du in deine Fassung der Listen nach. Neu geholt wird nur, wenn ein Schreiben
 `foreign_change` meldet: Dann hat jemand anderes daran geschrieben.
+
+Kandidaten aus der Todo-Kurzliste liest du vor Abgleich und Änderung über `ids` ganz,
+mehrere in einem Aufruf; auch hier bei `truncated` mit `next.after` fortsetzen.
+Neue oder ergänzte Todos haben `title` (einzeilig, bis 100 Zeichen); kurzer Inhalt
+steht nur in `summary` (einzeilig, bis 300 Zeichen), langer in `text` mit knapper `summary`.
+Leere Werte entfernen optionale Felder; Text darf nicht ohne Zusammenfassung bleiben.
 
 **Protokoll anlegen.** `k_playbook_doc_create` mit `kind: einordnung` und `name` =
 `<now.date>-<sitzung>`. Den Inhalt schreibst du gleich danach mit Kephalaion `write`

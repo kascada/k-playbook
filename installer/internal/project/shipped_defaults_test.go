@@ -1258,7 +1258,9 @@ func TestDefaultsKUpgradeOhneAltbestand(t *testing.T) {
 	text := squashSpace(file)
 	for _, needle := range []string{
 		"wenn das laufende älter ist als das neueste Release",
-		"Zurzeit gibt es keine Umstellung: Schritt 3 meldet `Umstellungen: alles erledigt.`",
+		"### Todos ohne Titel umstellen",
+		"k_playbook_todo_update",
+		"Warte auf Bestätigung, vor ihr wird nichts geschrieben.",
 	} {
 		if !strings.Contains(text, needle) {
 			t.Errorf("k-upgrade.md nennt %q nicht", needle)

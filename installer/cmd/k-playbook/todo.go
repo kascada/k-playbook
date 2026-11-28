@@ -37,6 +37,10 @@ func runTodo(args []string) error {
 		return nil
 	}
 
+	if len(args) > 1 && (args[1] == "--help" || args[1] == "-h") {
+		printTodoUsage(os.Stdout)
+		return nil
+	}
 	switch args[0] {
 	case "help", "-h", "--help":
 		printTodoUsage(os.Stdout)
@@ -59,8 +63,36 @@ func runTodoList(args []string) error {
 	done := false
 	all := false
 	search := ""
+	opts := project.TodoListOptions{}
 	for index := 0; index < len(args); index++ {
 		switch args[index] {
+		case "--full":
+			opts.Full = true
+		case "--ids", "--limit", "--after":
+			flag := args[index]
+			if index+1 >= len(args) {
+				return fmt.Errorf("%s erwartet einen Wert", flag)
+			}
+			index++
+			if flag == "--ids" {
+				for _, raw := range strings.Split(args[index], ",") {
+					id, err := parseTodoID(raw)
+					if err != nil {
+						return err
+					}
+					opts.IDs = append(opts.IDs, id)
+				}
+			} else {
+				n, err := strconv.Atoi(args[index])
+				if err != nil {
+					return err
+				}
+				if flag == "--limit" {
+					opts.Limit = n
+				} else {
+					opts.After = n
+				}
+			}
 		case "--done":
 			done = true
 		case "--all":
@@ -72,7 +104,7 @@ func runTodoList(args []string) error {
 			index++
 			search = args[index]
 		default:
-			return fmt.Errorf("unbekanntes Argument: %s — erwartet wird todo list [--done] [--all] [--search <text>]", args[index])
+			return fmt.Errorf("unbekanntes Argument: %s — erwartet wird todo list [--done] [--all] [--search <text>] [--ids 85,90] [--full] [--limit <n>] [--after <id>]", args[index])
 		}
 	}
 
@@ -81,37 +113,36 @@ func runTodoList(args []string) error {
 		return err
 	}
 
-	ctx := context.Background()
-	var todos []project.Todo
-	switch {
-	case strings.TrimSpace(search) != "":
-		var found []project.Todo
-		found, err = project.SearchTodos(ctx, projectDir, search)
-		todos = []project.Todo{}
-		for _, todo := range found {
-			if all || (todo.Done != "") == done {
-				todos = append(todos, todo)
-			}
-		}
-	case all:
-		todos, err = project.ListAllTodos(ctx, projectDir)
-	case done:
-		todos, err = project.ListDoneTodos(ctx, projectDir)
-	default:
-		todos, err = project.ListTodos(ctx, projectDir)
-	}
+	opts.IncludeDone = all
+	opts.OnlyDone = done && !all
+	opts.Search = search
+	page, err := project.ListTodoPage(context.Background(), projectDir, opts)
 	if err != nil {
 		return docError(err)
 	}
-
-	return printTodoJSON(todoListOutput{Todos: todos})
+	return printTodoJSON(page)
 }
 
 func runTodoAdd(args []string) error {
 	origin := ""
+	summary, body := "", ""
 	parts := []string{}
 	for index := 0; index < len(args); index++ {
 		switch args[index] {
+		case "--summary", "--text", "--title":
+			flag := args[index]
+			if index+1 >= len(args) {
+				return fmt.Errorf("%s erwartet einen Wert", flag)
+			}
+			index++
+			switch flag {
+			case "--summary":
+				summary = args[index]
+			case "--text":
+				body = args[index]
+			case "--title":
+				parts = append(parts, args[index])
+			}
 		case "--origin":
 			if index+1 >= len(args) {
 				return fmt.Errorf("--origin erwartet einen Wert")
@@ -125,7 +156,7 @@ func runTodoAdd(args []string) error {
 
 	text := strings.TrimSpace(strings.Join(parts, " "))
 	if text == "" {
-		return fmt.Errorf("leerer Text: erwartet wird todo add <text> [--origin <herkunft>]")
+		return fmt.Errorf("leerer Text: erwartet wird todo add <title> [--summary <kurz>] [--text <lang>] [--origin <herkunft>]")
 	}
 
 	projectDir, err := todoProjectDir()
@@ -133,7 +164,7 @@ func runTodoAdd(args []string) error {
 		return err
 	}
 
-	todo, err := project.AddTodo(context.Background(), projectDir, text, origin)
+	todo, err := project.AddTodo(context.Background(), projectDir, text, origin, summary, body)
 	if err != nil {
 		return docError(err)
 	}
@@ -142,7 +173,7 @@ func runTodoAdd(args []string) error {
 
 func runTodoUpdate(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("erwartet wird todo update <id> [--text <text>] [--origin <herkunft>] [--done] [--reopen]")
+		return fmt.Errorf("erwartet wird todo update <id> [--title <titel>] [--summary <kurz>] [--text <text>] [--origin <herkunft>] [--done] [--reopen]")
 	}
 
 	id, err := parseTodoID(args[0])
@@ -151,10 +182,23 @@ func runTodoUpdate(args []string) error {
 	}
 
 	var text *string
+	var title, summary *string
 	var done *bool
 	var origin *string
 	for index := 1; index < len(args); index++ {
 		switch args[index] {
+		case "--title", "--summary":
+			flag := args[index]
+			if index+1 >= len(args) {
+				return fmt.Errorf("%s erwartet einen Wert", flag)
+			}
+			index++
+			value := args[index]
+			if flag == "--title" {
+				title = &value
+			} else {
+				summary = &value
+			}
 		case "--text":
 			if index+1 >= len(args) {
 				return fmt.Errorf("--text erwartet einen Wert")
@@ -182,10 +226,10 @@ func runTodoUpdate(args []string) error {
 			value := false
 			done = &value
 		default:
-			return fmt.Errorf("unbekanntes Argument: %s — erwartet wird todo update <id> [--text <text>] [--origin <herkunft>] [--done] [--reopen]", args[index])
+			return fmt.Errorf("unbekanntes Argument: %s — erwartet wird todo update <id> [--title <titel>] [--summary <kurz>] [--text <text>] [--origin <herkunft>] [--done] [--reopen]", args[index])
 		}
 	}
-	if text == nil && done == nil && origin == nil {
+	if text == nil && done == nil && origin == nil && title == nil && summary == nil {
 		return fmt.Errorf("nichts zu ändern: erwartet wird mindestens --text, --origin, --done oder --reopen")
 	}
 
@@ -194,7 +238,7 @@ func runTodoUpdate(args []string) error {
 		return err
 	}
 
-	todo, err := project.UpdateTodo(context.Background(), projectDir, id, text, done, origin)
+	todo, err := project.UpdateTodo(context.Background(), projectDir, id, text, done, origin, title, summary)
 	if err != nil {
 		return docError(err)
 	}
@@ -260,15 +304,19 @@ Oberfläche. Ohne erreichbares Kephalaion gibt es keine Todos
 ihrem Code auf stderr.
 
 Unterbefehle:
-  list [--done] [--all] [--search <text>]
-            Listet die offenen Einträge. --done nur die erledigten, --all beide;
-            --search nur die, deren Text <text> enthält (Groß- und
+  list [--done] [--all] [--search <text>] [--ids 85,90] [--full] [--limit <n>] [--after <id>]
+            Listet id, title und summary der offenen Einträge. --ids liest diese ganz,
+            --full die ganze Liste. Seiten: etwa 15000 Zeichen, truncated und next;
+            mit --after next.after und denselben Filtern fortsetzen. --done nur die erledigten, --all beide;
+            --search nur die, deren Titel, Zusammenfassung oder Text <text> enthält (Groß- und
             Kleinschreibung egal).
-  add <text> [--origin <herkunft>]
+  add <title> [--summary <kurz>] [--text <lang>] [--origin <herkunft>]
+            Titel: einzeilig, maximal 100 Zeichen; summary: maximal 300 Zeichen.
+            Kurzer Inhalt nur in summary, langer in text mit summary.
             Legt einen Eintrag an und vergibt die nächste Kennung. Nach dem
             Löschen des Eintrags mit der höchsten Kennung wird diese wieder
             vergeben.
-  update <id> [--text <text>] [--origin <herkunft>] [--done] [--reopen]
+  update <id> [--title <titel>] [--summary <kurz>] [--text <text>] [--origin <herkunft>] [--done] [--reopen]
             Ändert den Text, setzt oder ändert die Herkunft (--origin; ein
             leerer Wert --origin "" entfernt sie), hakt ab (--done) oder
             öffnet wieder (--reopen). Was nicht angegeben ist, bleibt.

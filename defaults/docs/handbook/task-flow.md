@@ -263,7 +263,8 @@ notification, the run asks once -- with its own notification `Rückfrage: Befund
 Als Todo übernehmen? (alle / keine / alle außer <nummern> / nur <nummern>)
 ```
 
-`alle` is the default. Each accepted finding becomes one `k_playbook_todo_add`: the text is
+`alle` is the default. Each accepted finding becomes one `k_playbook_todo_add`: a required title (up to 100 characters),
+a summary (up to 300 characters) for short content, or full text plus summary for long content. The content is
 the finding in one self-contained sentence with its location, the origin is
 `Task <NNN> — <reference under done/>`; the summary names the created IDs in the line
 `Todos`. On `outcome_unknown` the run looks the todo up with `k_playbook_todo_list`

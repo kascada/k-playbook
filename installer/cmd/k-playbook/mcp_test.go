@@ -599,7 +599,7 @@ var projectDirCalls = []struct {
 	{name: "k_playbook_health", args: map[string]any{}},
 	{name: "k_playbook_docs_exclude_add", args: map[string]any{"patterns": []any{"ohne-projectdir/"}}},
 	{name: "k_playbook_todo_list", args: map[string]any{}},
-	{name: "k_playbook_todo_add", args: map[string]any{"text": "Ohne projectDir"}},
+	{name: "k_playbook_todo_add", args: map[string]any{"title": "Ohne projectDir"}},
 	{name: "k_playbook_feedback_list", args: map[string]any{}},
 	{name: "k_playbook_feedback_create", args: map[string]any{"title": "T", "art": "fehler", "dringlichkeit": "hoch",
 		"betrifft": "projekt", "body": "Text", "sitzung": "s", "modell": "m"}},

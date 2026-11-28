@@ -33,29 +33,42 @@ In dieser Reihenfolge, der erste verfügbare gewinnt:
    da. Die Ausgabe ist JSON auf stdout.
 
 Beide Wege rufen dieselbe Fachlogik auf und geben dieselben Felder zurück:
-`id`, `text`, `created`, `done` (leer heißt offen), `doneMigrated`, `origin`.
+kurz `id`, `title`, `summary`; ganz zusätzlich `text`, `created`, `done`
+(fehlend heißt offen), `doneMigrated`, `origin`. Alte Todos tragen `problem`, wenn ihr Titel fehlt.
 
 ## Schritt 2 — Argumente deuten
 
 | Eingabe | Aktion |
 |---|---|
 | kein Argument | listen |
+| `<id>` | dieses Todo ganz lesen |
 | `done <id\|stichwort>` | abhaken |
 | `delete <id\|stichwort>` | löschen |
-| `edit <id> <text>` | Text ändern |
+| `edit <id> <text>` | Titel, Zusammenfassung und Text passend ändern |
 | `reopen <id>` | wieder öffnen |
 | alles andere | neuer Eintrag mit genau diesem Text |
 
-**Listen.** `k_playbook_todo_list` bzw. `k-playbook todo list`. Ausgegeben wird
-je Zeile Kennung, Datum und Text, etwa `#3 (2026-08-25) pip-audit einbauen`.
-Die erledigten kommen über `includeDone` bzw. `--done` dazu, wenn der Nutzer
-danach fragt.
+**Listen.** `k_playbook_todo_list` bzw. `k-playbook todo list` liefert die kurze Liste:
+Kennung, Titel und Zusammenfassung, ohne volle Texte oder Datum. Ein einzelnes Todo liest du
+über `ids: [<id>]` bzw. `todo list --ids <id>` ganz; mehrere Kennungen in einem Aufruf über
+`ids: [85, 90]` bzw. `--ids 85,90`. `full: true` bzw. `--full` verlangt ausdrücklich alle
+Inhalte. Alle Formen sind seitenweise: Bei `truncated` mit `next.after` als `after` bzw.
+`--after` und denselben Filtern weiterholen. Erledigte kommen über `includeDone` bzw. `--all`
+dazu, `--done` liefert nur erledigte.
 
-**Anlegen.** `k_playbook_todo_add` bzw. `k-playbook todo add "<text>"`. Der Text
-geht unverändert durch — nicht umformulieren, nicht kürzen.
+**Anlegen.** `k_playbook_todo_add` mit `title` (Pflicht, einzeilig, bis 100 Zeichen),
+`summary` (freiwillig, einzeilig, bis 300 Zeichen) und `text` (freiwillig). Ein Titel kann
+das ganze Todo sein. Kurzer Inhalt über den Titel hinaus steht nur in `summary`; langer
+Inhalt bleibt unverändert in `text` und bekommt eine knappe Zusammenfassung in `summary`.
+Text ohne Zusammenfassung lehnt das Werkzeug ab. CLI: `k-playbook todo add "<title>"
+--summary "<kurz>" --text "<lang>"`; optionale Felder nur bei Bedarf.
 
-**Abhaken, ändern, wieder öffnen.** `k_playbook_todo_update` bzw.
-`k-playbook todo update <id> --done` / `--text "<text>"` / `--reopen`.
+**Abhaken, ändern, wieder öffnen.** `k_playbook_todo_update` mit `id`, optional `title`,
+`summary`, `text`, `done`, `origin`; entsprechend `k-playbook todo update <id> --title
+"<titel>" --summary "<kurz>" --text "<lang>"` / `--done` / `--reopen`. Vor inhaltlichem
+Ändern über `ids` ganz lesen. Die Regel kurz/lang gilt auch beim Ändern: Zusammenfassung
+und Text bei Bedarf gemeinsam ändern. Ein leerer Wert entfernt `summary` oder `text`;
+`text` darf nicht ohne `summary` zurückbleiben. Nicht angegebene Felder bleiben.
 
 **Löschen.** `k_playbook_todo_delete` bzw. `k-playbook todo delete <id>`.
 Löschen ist der Fall für Fehleingaben, nicht für Erledigtes — was getan ist,

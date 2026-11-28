@@ -514,6 +514,18 @@ Inhalt". Process detection for the session lock (`KindCursor` in `branches/sessi
 stays, like `KindCodex`: an open Cursor session still blocks a branch switch. What is left
 is item 19 of the work list.
 
+**Cursor comes back as a third assistant** (decided 2026-11-28, reverses the decision above;
+not built yet). The reason for leaving it out is gone: Cursor now has a terminal agent, the
+CLI `agent` (formerly `cursor-agent`), with a print mode `agent -p`, so it can be measured
+headless like the other two. Per the Cursor docs (read 2026-11-28, not measured) it reads
+`AGENTS.md` and `CLAUDE.md`, finds skills in `.claude/skills/` as well as `.cursor/skills/`
+and `.agents/skills/`, but reads commands only from `.cursor/commands/`, without a documented
+argument placeholder. The chosen way: the commands reach Cursor as generated skills with
+`disable-model-invocation: true` in `.cursor/skills/`, the direction Cursor itself takes with
+`/migrate-to-skills`; MCP goes into `.cursor/mcp.json`. What Cursor reads and what is still
+to be measured: `keph:/docs/manual/cursor.md`. Until it is built, two assistants stay the
+supported set; item 19 is reconsidered in the build task.
+
 **Files that must lie on disk are installed once per machine** (2026-10-25). The end goal
 stays: the binary plus Kephalaion, no clone `<project>/k-playbook/`. Everything that can be
 read over MCP goes to Kephalaion. What the assistants need as a file on disk — today the
@@ -892,6 +904,8 @@ Added 2026-10-18 (task 092); these come before step 12, in this order:
     old stub; the temporary guard line `/.cursor/` in this repo's `.gitignore` goes as soon as
     the binary without the Cursor target is installed — until then the installed binary
     recreates `.cursor/commands` on every `k-playbook context`.
+    Since 2026-11-28 Cursor comes back (see "Cursor comes back as a third assistant"):
+    cleaning up `.cursor/` must then spare what the new setup writes there.
 
 20. **Commands and skills from the binary into `~/.local/share/k-playbook/`** — decided
     2026-10-25, three stages, each tested before the next:

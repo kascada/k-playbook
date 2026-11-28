@@ -53,7 +53,9 @@
               Aus der Kephalaion-Collection, nach Kennung. Erledigte (abgehakte) Einträge stehen darunter.
             </p>
             <form id="todo-add-form" class="todo-form" autocomplete="off">
-              <input id="todo-add-text" type="text" placeholder="Neues Todo" aria-label="Text des neuen Todos" spellcheck="true" disabled>
+              <input id="todo-add-text" type="text" maxlength="100" required placeholder="Titel" aria-label="Titel des neuen Todos" spellcheck="true" disabled>
+              <input id="todo-add-summary" type="text" maxlength="300" placeholder="Zusammenfassung (bis 300 Zeichen)" aria-label="Zusammenfassung">
+              <textarea id="todo-add-body" placeholder="Langer Text (braucht eine Zusammenfassung)" aria-label="Langer Text"></textarea>
               <button id="todo-add-button" type="submit" class="secondary" disabled>Anlegen</button>
             </form>
             <p id="todo-add-message" class="message"></p>

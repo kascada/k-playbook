@@ -47,7 +47,7 @@ func decodeJSONBody[T any](t *testing.T, recorder *httptest.ResponseRecorder) T 
 func TestTodoEndpunkteAnlegenAbhakenSuchen(t *testing.T) {
 	_, store := todoGUIProject(t)
 
-	added := decodeJSONBody[todoResponse](t, serveTodos(t, http.MethodPost, "/api/todos", `{"text":"Über die GUI"}`))
+	added := decodeJSONBody[todoResponse](t, serveTodos(t, http.MethodPost, "/api/todos", `{"title":"Über die GUI","summary":"Kurz","text":"Details"}`))
 	if !added.OK || added.Todo == nil || added.Todo.ID != 1 {
 		t.Fatalf("anlegen: %+v", added)
 	}

@@ -12,7 +12,7 @@ dieses Commands schon beim Aufruf aus — vor dem ersten Schritt, damit das Brie
 den neuen Stand sieht und nicht das alte Programm die Verlinkung nach seinen Regeln
 nachzieht. Danach, falls das Projekt eines mitbringt, sein eigenes Umbauskript
 `scripts/k-upgrade-umbau.sh`. Danach die Umstellungen, die eine Beurteilung brauchen und
-deshalb die Sitzung macht, nicht das Programm; zurzeit gibt es keine.
+deshalb die Sitzung macht, nicht das Programm: offene Todos ohne Titel auf Titel und Zusammenfassung umstellen.
 Der Command nimmt kein Argument.
 
 ## Schritt 1 — Briefing
@@ -89,7 +89,30 @@ Für alle Umstellungen gilt:
 - Braucht eine Umstellung die Projekt-Collection und steht `kephalaion.ok` nicht auf
   `true`, wird sie übersprungen; sag das und nenne den Grund aus `kephalaion.message`.
 
-Zurzeit gibt es keine Umstellung: Schritt 3 meldet `Umstellungen: alles erledigt.`
+### Todos ohne Titel umstellen
+
+**Anlass.** Hole die offene Kurzliste mit `k_playbook_todo_list` (`projectDir` =
+`project.dir`), ersatzweise `k-playbook todo list`. Bei `truncated` mit `next.after` als
+`after` bzw. `--after` alle Seiten holen. Nur Einträge mit `problem` wegen fehlendem Titel
+sind Kandidaten; gibt es keine, überspringe diese Umstellung ohne Meldung. Erledigte Todos
+werden nicht umgestellt (`includeDone` bleibt aus).
+
+**Vorlegen.** Lies die Kandidaten über `ids` ganz (CLI: `todo list --ids 85,90`), bei
+`truncated` ebenfalls alle Seiten. Schlage je Kennung einen kurzen einzeiligen Titel vor
+(bis 100 Zeichen); ein vorhandener Kopf vor einem Doppelpunkt bietet sich oft an.
+Der bisherige Text bleibt inhaltlich erhalten: Passt er einzeilig in 300 Zeichen, kommt er
+vollständig in `summary` und `text` wird leer. Sonst bleibt `text` unverändert und du
+schreibst eine knappe einzeilige `summary` bis 300 Zeichen. Lege die Änderungen gebündelt
+vor (Kennung, Titel, Zusammenfassung, Text bleibt oder wird leer); Unsicherheiten ausdrücklich
+benennen. Warte auf Bestätigung, vor ihr wird nichts geschrieben.
+
+**Schreiben.** Nach Bestätigung je Kandidat `k_playbook_todo_update` mit `id`, `title`,
+`summary` und `text` (auch `text: ""` ausdrücklich senden, wenn der Inhalt zur Zusammenfassung
+wird); CLI: `todo update <id> --title "<titel>" --summary "<kurz>" --text "<lang oder leer>"`.
+Herkunft und Zustand nicht ändern, bestehende Dateien nicht umbenennen. Bei `outcome_unknown`
+nicht blind wiederholen, sondern über `ids` nachlesen. Anschließend die geänderten Todos
+über `ids` prüfen. Der `problem`-Hinweis fehlt danach; der nächste Lauf überspringt sie von
+selbst. Lässt der Nutzer Kandidaten liegen, nenne ihre Kennungen im Schluss.
 
 ## Schritt 4 — Schluss
 

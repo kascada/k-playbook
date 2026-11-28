@@ -91,7 +91,7 @@ func TestTodoHilfeIstFolgenlos(t *testing.T) {
 	store := todoProjectStore(t)
 	todoProjectRoot(t)
 
-	for _, args := range [][]string{{}, {"--help"}, {"help"}} {
+	for _, args := range [][]string{{}, {"--help"}, {"help"}, {"add", "--help"}, {"list", "--help"}, {"update", "--help"}, {"delete", "--help"}} {
 		output, err := runTodoCaptured(t, args...)
 		if err != nil {
 			t.Fatalf("todo %v: %v", args, err)
@@ -114,7 +114,7 @@ func TestTodoAddListUndAbhaken(t *testing.T) {
 		t.Fatalf("todo add: %v", err)
 	}
 	added := decodeTodoOutput[todoEntryOutput](t, output)
-	if added.Todo.ID != 1 || added.Todo.Text != "Erster Punkt" || added.Todo.Origin != "Task 053" {
+	if added.Todo.ID != 1 || added.Todo.Title != "Erster Punkt" || added.Todo.Origin != "Task 053" {
 		t.Fatalf("angelegter Eintrag: %+v", added.Todo)
 	}
 

@@ -301,9 +301,9 @@ then nothing is written and the interface says so.
 | `k_playbook_review_write_ai_entry` | **temporarily unavailable**, answers `reviews_paused`; otherwise: write the status and result of an AI review entry |
 | `k_playbook_review_workdir` | determine the working directory of a single review (`/k-review`, task 197), not paused: `recipe` names the recipe key; without `dir` it creates a new directory directly under `/tmp` (`$TMPDIR` is ignored) through `os.MkdirTemp`, with project, recipe, timestamp and a random part in the name and mode `0700`; with an absolute `dir` it takes that path, creates it with `0700` if missing, refuses a symlink or a file and warns (`warnings`) when it lies inside the project or is open to others; answer `dir`, `created`, `default`, `insideProject`; like `k-playbook review workdir` ([below](#single-review-tools)) |
 | `k_playbook_review_merge_dir` | check and merge the finding lists `<entry>.sarif` of a working directory (absolute `dir`), not paused: each is checked against the recipe with that key (tool name, `audit.ruleIds`, findings outside `audit.scope.paths` dropped and counted), then `review-input.json` and `review-input.md` are written beside them with mode `0600` -- dedupe, stable group IDs and severity as in a run, no known decisions (`warnings` says so); `check: true` only checks and writes nothing; an invalid list is `sarif_invalid` with every file and reason, nothing written; like `k-playbook review merge` ([below](#single-review-tools)) |
-| `k_playbook_todo_list` | list the project todos; `includeDone` adds the completed ones, `search` filters by text |
-| `k_playbook_todo_add` | add a todo and assign the next id |
-| `k_playbook_todo_update` | change the text, tick a todo off, reopen it, or set, change or remove its origin (`origin`; `""` removes it) |
+| `k_playbook_todo_list` | list id/title/summary by default; `ids` reads selected todos in full, `full` reads a full list; `includeDone` adds completed ones, `search` filters all three content fields |
+| `k_playbook_todo_add` | add a todo with required title, optional summary/text and assign the next id |
+| `k_playbook_todo_update` | change title, summary or text, tick a todo off, reopen it, or set, change or remove its origin (`origin`; `""` removes it) |
 | `k_playbook_todo_delete` | remove a todo permanently |
 | `k_playbook_feedback_create` | create a report -- a bug or wish someone else is to handle, about k-playbook, Kephalaion or the project -- under `feedback/` of the project collection (task 198): from `title`, `art`, `dringlichkeit`, `betrifft`, `body`, `sitzung`, `modell` and optionally `client` it takes the next number and creates the document with the finished head in one write; `von` is always `ki`, `client` falls back to the `clientInfo` of the initialization, `user` and `account` come from the node, `version` is the program's own, `status` starts at `offen`; answer: `ref`, `number`, `name`, `revision`, `feedback` ([below](#feedback-contract)) |
 | `k_playbook_feedback_list` | list the reports of the own collection by number with head, text and `revision` (`items`); without `includeDone` only those under `feedback/`; `art`, `betrifft` and `status` filter; with `allCollections` also, per other collection of every hub the account of that hub may read (not the own one, not the public `<hub>:k-playbook`), the number of open reports split by `betrifft` (`collections`: `address`, `open`, `byBetrifft`, `error`) |
@@ -643,19 +643,36 @@ doneMigrated: true
 The text of the todo.
 ```
 
+- **Content:** `title` is required, single-line, at most 100 Unicode characters. Optional
+  `summary` is single-line and at most 300 characters. Short content beyond the title goes
+  only in `summary`; long content goes in `text` with a concise `summary`. Text without a
+  summary is `invalid_input`. Updating `summary` or `text` to `""` removes it; omitted fields
+  stay unchanged. The GUI supports all three fields when adding.
+- **Lists:** by default only `id`, `title`, `summary` are returned. `ids: [85,90]` reads those
+  todos in full, `full: true` requests full lists. Filters combine, including `includeDone`
+  and substring `search` across all three content fields. Every form has a page limit of
+  about 15000 JSON bytes (at least one entry) and at most 200 entries. On `truncated`, pass
+  `next.after` as `after`, keeping filters unchanged. CLI equivalents: `todo list --ids
+  85,90 --full --all --search <query> --limit <n> --after <id>`.
+- **Legacy:** a missing title produces a shortened body prefix as title and a `problem`
+  diagnostic. `/k-upgrade` proposes titles/summaries for open legacy todos and writes only
+  after confirmation; done todos keep the read fallback. Existing files are not renamed.
+- **CLI writes:** `todo add "<title>" --summary "<short>" --text "<long>"`; `todo update <id>
+  --title "<title>" --summary "<short>" --text "<long>"`. Optional flags can be omitted.
+  Every todo subcommand understands `--help` without accessing the collection.
 - **`id` is the number** in the file name. Numbers are counted from `todos/` and `todos/done/`
   together, starting at 1. A tombstone does not block a name and does not count, so **after
   deleting the todo with the highest number the next new one gets the same number again**;
   lower numbers are never handed out twice. On `name_taken` the next number is tried, as with
-  `doc_create`. The short name is made from the first words of the text, normalized like
+  `doc_create`. The short name is made from the first words of the title, normalized like
   `doc_create` (lower case, hyphens).
-- **The body is `text`.** The frontmatter carries only `origin` (optional), `done` (a date, only
+- **The body is `text`.** The frontmatter carries `title` and `summary` (double-quoted), `origin` (optional), `done` (a date, only
   under `done/`), `doneMigrated` (optional, `true`) and `created` (only for migrated entries);
-  other fields are kept as they are. A todo without any of them has no frontmatter.
+  other fields are kept as they are. New todos require a title; older documents without one remain readable.
 - **`origin` is changed through the tools, not with Kephalaion's `write`** (task 160):
   `k_playbook_todo_update` with `origin` and `k-playbook todo update <id> --origin <value>` set
   or change it; an empty value (`""`, also whitespace only) removes the field. Without
-  `origin` it stays as it is; `text`, `done` and `origin` are each optional, but at least one is
+  `origin` it stays as it is; `title`, `summary`, `text`, `done` and `origin` are each optional, but at least one is
   required (`invalid_input` otherwise). Changing only `origin` leaves the text, the done state
   and the location (`todos/` or `todos/done/`) as they are; an existing `done:` is kept, a
   missing one under `done/` is filled in from the fallback below. In the tool's schema `origin`
@@ -675,7 +692,7 @@ The text of the todo.
   repeat. Every write carries its own `request_id`; `outcome_unknown` means the operation may
   have arrived: do not repeat, look with `k_playbook_todo_list` (`includeDone`).
 - **Search:** Kephalaion has no search. `k_playbook_todo_list` with `search` and
-  `k-playbook todo list --search` list, read every todo and filter by the text in Go,
+  `k-playbook todo list --search` list, read every todo and filter by title, summary and text in Go,
   case-insensitively, within the list `includeDone` selects; the GUI searches open and done.
 - **Without a usable Kephalaion there are no todos**, in the GUI neither:
   `kephalaion_unavailable`, as with the `doc` tools, no fallback to the disk.

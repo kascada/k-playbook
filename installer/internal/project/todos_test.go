@@ -185,7 +185,7 @@ func TestTodosAnlegenAbhakenWiederoeffnenLoeschen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddTodo: %v", err)
 	}
-	if first.ID != 1 || first.Text != "Erster Punkt mit Ümläut und mehr als sechs Wörtern im Text" || first.Origin != "Task 097" ||
+	if first.ID != 1 || first.Title != "Erster Punkt mit Ümläut und mehr als sechs Wörtern im Text" || first.Origin != "Task 097" ||
 		first.Created != stampDate("2026-10-20T08:00:00.000Z") || first.Done != "" {
 		t.Fatalf("erstes Todo: %+v", first)
 	}
@@ -194,14 +194,14 @@ func TestTodosAnlegenAbhakenWiederoeffnenLoeschen(t *testing.T) {
 	if !ok {
 		t.Fatalf("Dokument fehlt; vorhanden: %v", store.calls)
 	}
-	if doc.content != "---\norigin: Task 097\n---\n\nErster Punkt mit Ümläut und mehr als sechs Wörtern im Text\n" {
+	if doc.content != "---\ntitle: \"Erster Punkt mit Ümläut und mehr als sechs Wörtern im Text\"\norigin: Task 097\n---\n\n\n" {
 		t.Fatalf("Inhalt: %q", doc.content)
 	}
 	second, err := AddTodo(ctx, root, "Zweiter", "")
 	if err != nil || second.ID != 2 {
 		t.Fatalf("zweites Todo: %+v %v", second, err)
 	}
-	if store.docs["todos/002-zweiter.md"].content != "Zweiter\n" {
+	if store.docs["todos/002-zweiter.md"].content != "---\ntitle: \"Zweiter\"\n---\n\n\n" {
 		t.Fatalf("Inhalt ohne Felder: %q", store.docs["todos/002-zweiter.md"].content)
 	}
 
@@ -248,7 +248,7 @@ func TestTodosAnlegenAbhakenWiederoeffnenLoeschen(t *testing.T) {
 	}
 
 	neu := "Erster Punkt, neu gefasst"
-	changed, err := UpdateTodo(ctx, root, 1, &neu, nil, nil)
+	changed, err := UpdateTodo(ctx, root, 1, &neu, nil, nil, stringPtr("Titel"), stringPtr("Zusammenfassung"))
 	if err != nil || changed.Text != neu || changed.Origin != "Task 097" {
 		t.Fatalf("Text ändern: %+v %v", changed, err)
 	}
@@ -260,7 +260,7 @@ func TestTodosAnlegenAbhakenWiederoeffnenLoeschen(t *testing.T) {
 	// wieder vergeben.
 	store.calls = nil
 	removed, err := DeleteTodo(ctx, root, 2)
-	if err != nil || removed.ID != 2 || removed.Text != "Zweiter" {
+	if err != nil || removed.ID != 2 || removed.Title != "Zweiter" {
 		t.Fatalf("löschen: %+v %v", removed, err)
 	}
 	if writes := store.writes(); len(writes) != 1 || !strings.HasPrefix(writes[0], "delete todos/002-zweiter.md @") ||
@@ -280,7 +280,9 @@ func TestTodosAnlegenAbhakenWiederoeffnenLoeschen(t *testing.T) {
 	wantCode(t, err, DocCodeInvalidInput)
 	blank := " "
 	_, err = UpdateTodo(ctx, root, 1, &blank, nil, nil)
-	wantCode(t, err, DocCodeInvalidInput)
+	if err != nil {
+		t.Fatal(err)
+	}
 	_, err = UpdateTodo(ctx, root, 1, nil, nil, nil)
 	wantCode(t, err, DocCodeInvalidInput)
 }
@@ -304,12 +306,12 @@ func TestTodosCreatedUndDoneNachDenRegeln(t *testing.T) {
 		t.Fatalf("alle: %+v %v", all, err)
 	}
 	want := []Todo{
-		{ID: 1, Text: "Übernommen ohne Datum", Created: ""},
-		{ID: 2, Text: "Übernommen mit Datum", Created: "2026-09-08"},
-		{ID: 3, Text: "Neu angelegt", Created: stampDate(stamp)},
-		{ID: 4, Text: "Übrig gebliebenes done", Created: stampDate(stamp)},
-		{ID: 5, Text: "Erledigt ohne done", Created: stampDate(stamp), Done: stampDate("2026-10-05T12:00:00.000Z")},
-		{ID: 6, Text: "Migriert erledigt", Created: stampDate(stamp), Done: "2026-09-08", DoneMigrated: true},
+		{ID: 1, Title: "Übernommen ohne Datum", Problem: "title fehlt; offene Todos mit /k-upgrade umstellen", Text: "Übernommen ohne Datum", Created: ""},
+		{ID: 2, Title: "Übernommen mit Datum", Problem: "title fehlt; offene Todos mit /k-upgrade umstellen", Text: "Übernommen mit Datum", Created: "2026-09-08"},
+		{ID: 3, Title: "Neu angelegt", Problem: "title fehlt; offene Todos mit /k-upgrade umstellen", Text: "Neu angelegt", Created: stampDate(stamp)},
+		{ID: 4, Title: "Übrig gebliebenes done", Problem: "title fehlt; offene Todos mit /k-upgrade umstellen", Text: "Übrig gebliebenes done", Created: stampDate(stamp)},
+		{ID: 5, Title: "Erledigt ohne done", Problem: "title fehlt; offene Todos mit /k-upgrade umstellen", Text: "Erledigt ohne done", Created: stampDate(stamp), Done: stampDate("2026-10-05T12:00:00.000Z")},
+		{ID: 6, Title: "Migriert erledigt", Problem: "title fehlt; offene Todos mit /k-upgrade umstellen", Text: "Migriert erledigt", Created: stampDate(stamp), Done: "2026-09-08", DoneMigrated: true},
 	}
 	for i := range want {
 		if all[i] != want[i] {
@@ -320,14 +322,14 @@ func TestTodosCreatedUndDoneNachDenRegeln(t *testing.T) {
 	// Das nächste Schreiben bereinigt: done: unter todos/ fällt weg, unter
 	// done/ kommt das gezeigte Datum dazu.
 	text4 := "Übrig gebliebenes done, bereinigt"
-	if _, err := UpdateTodo(ctx, root, 4, &text4, nil, nil); err != nil {
+	if _, err := UpdateTodo(ctx, root, 4, &text4, nil, nil, stringPtr("Titel"), stringPtr("Zusammenfassung")); err != nil {
 		t.Fatal(err)
 	}
-	if c := store.docs["todos/004-rest.md"].content; c != text4+"\n" {
+	if c := store.docs["todos/004-rest.md"].content; c != "---\ntitle: \"Titel\"\nsummary: \"Zusammenfassung\"\n---\n\n"+text4+"\n" {
 		t.Fatalf("done: unter todos/ nicht bereinigt: %q", c)
 	}
 	text5 := "Erledigt ohne done, bereinigt"
-	updated, err := UpdateTodo(ctx, root, 5, &text5, nil, nil)
+	updated, err := UpdateTodo(ctx, root, 5, &text5, nil, nil, stringPtr("Titel"), stringPtr("Zusammenfassung"))
 	if err != nil || updated.Done != stampDate("2026-10-05T12:00:00.000Z") {
 		t.Fatalf("Todo 5: %+v %v", updated, err)
 	}
@@ -380,7 +382,7 @@ func TestTodosHerkunftAendern(t *testing.T) {
 	}
 	// Ohne Angabe bleibt sie.
 	text := "Offen, neuer Text"
-	kept, err := UpdateTodo(ctx, root, 1, &text, nil, nil)
+	kept, err := UpdateTodo(ctx, root, 1, &text, nil, nil, stringPtr("Titel"), stringPtr("Zusammenfassung"))
 	if err != nil || kept.Origin != "Task 161" || kept.Text != text {
 		t.Fatalf("unverändert ohne Angabe: %+v %v", kept, err)
 	}
@@ -392,7 +394,7 @@ func TestTodosHerkunftAendern(t *testing.T) {
 	if err != nil || removed.Origin != "" || removed.Text != text {
 		t.Fatalf("entfernen: %+v %v", removed, err)
 	}
-	if c := store.docs["todos/001-offen.md"].content; c != text+"\n" {
+	if c := store.docs["todos/001-offen.md"].content; c != "---\ntitle: \"Titel\"\nsummary: \"Zusammenfassung\"\n---\n\n"+text+"\n" {
 		t.Fatalf("Inhalt nach dem Entfernen: %q", c)
 	}
 	if open, _ := ListTodos(ctx, root); len(open) != 1 || open[0].Origin != "" {
@@ -421,7 +423,7 @@ func TestTodosHerkunftErledigterTodos(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Todo{ID: 1, Text: "Erledigt mit done", Created: stampDate(stamp), Done: "2026-10-02", DoneMigrated: true}
+	want := Todo{ID: 1, Title: "Erledigt mit done", Problem: "title fehlt; offene Todos mit /k-upgrade umstellen", Text: "Erledigt mit done", Created: stampDate(stamp), Done: "2026-10-02", DoneMigrated: true}
 	if updated != want {
 		t.Fatalf("Todo 1: %+v, erwartet %+v", updated, want)
 	}
@@ -525,7 +527,7 @@ func TestTodosVeralteteRevision(t *testing.T) {
 	stale := &staleTodoStore{fakeTodoStore: store}
 	useTodoStore(t, stale)
 	text := "B"
-	_, err := UpdateTodo(context.Background(), root, 1, &text, nil, nil)
+	_, err := UpdateTodo(context.Background(), root, 1, &text, nil, nil, stringPtr("Titel"), stringPtr("Zusammenfassung"))
 	wantCode(t, err, DocCodeStaleRevision)
 	if store.docs["todos/001-a.md"].content != "von anderswo\n" {
 		t.Fatalf("fremde Änderung überschrieben: %q", store.docs["todos/001-a.md"].content)
@@ -591,7 +593,7 @@ func TestAddTodoUeberDenEchtenClient(t *testing.T) {
 	}
 	calls := node.recorded()
 	if len(calls) != 1 || calls[0].tool != "create" || calls[0].name != "todos/001-ueber-den-node.md" ||
-		calls[0].requestID == "" || calls[0].content != "---\norigin: Test\n---\n\nÜber den Node\n" {
+		calls[0].requestID == "" || calls[0].content != "---\ntitle: \"Über den Node\"\norigin: Test\n---\n\n\n" {
 		t.Fatalf("Aufrufe: %+v", calls)
 	}
 }

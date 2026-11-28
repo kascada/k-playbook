@@ -1,7 +1,7 @@
 ---
-description: Zieht Kephalaion, Programm und Projekt nach — zuerst Kephalaion über kephalaion upgrade --auto, soweit Kephalaion das selbst für gefahrlos hält, dann das Programm, wenn es älter ist als das neueste Release, dann bringt es AGENTS.md, CLAUDE.md, Verlinkung, MCP-Einträge und in einem Projekt mit GitHub-Dienst die Berechtigungen der Clients für GitHub über run auf den Stand und führt danach die Umstellungen durch, die eine Beurteilung brauchen; zurzeit gibt es keine.
+description: Zieht Kephalaion, Programm und Projekt nach — zuerst Kephalaion über kephalaion upgrade --auto, soweit Kephalaion das selbst für gefahrlos hält, dann das Programm, wenn es älter ist als das neueste Release, dann bringt es AGENTS.md, CLAUDE.md, Verlinkung, MCP-Einträge und in einem Projekt mit GitHub-Dienst die Berechtigungen der Clients für GitHub über run auf den Stand und führt danach die Umstellungen durch, die eine Beurteilung brauchen; offene Todos ohne Titel bekommen nach Bestätigung Titel und Zusammenfassung.
 # model: github-copilot/gpt-5.5
-allowed-tools: [Bash, Read, Edit, Grep, Glob, mcp__k-playbook__k_playbook_briefing, mcp__k-playbook__k_playbook_doc_read]
+allowed-tools: [Bash, Read, Edit, Grep, Glob, mcp__k-playbook__k_playbook_briefing, mcp__k-playbook__k_playbook_doc_read, mcp__k-playbook__k_playbook_todo_list, mcp__k-playbook__k_playbook_todo_update]
 ---
 
 # k-upgrade

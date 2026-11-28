@@ -118,6 +118,11 @@ in the public collection `k-playbook` on the project's Kephalaion hub and are re
 `k-playbook:/…` references.
 
 Everything a project owns lies in its Kephalaion collection or under `.k-playbook/`.
+Todos have a required title and optional summary/text. `/k-todo` lists titles and summaries;
+read individual full entries with `k-playbook todo list --ids 85,90`, or use `--full` for full
+lists. Large results are paginated (`truncated`, `next.after`; continue with `--after`).
+`/k-upgrade` proposes the conversion of open legacy todos before changing them.
+
 Tasks, todos, reports (`keph:/feedback/`: bugs and wishes someone else is to handle, kept
 through `/k-feedback`), the project documentation and the source configuration of the version
 inventory (`keph:/k-playbook/inventory.md`) live in the collection, and so do project-owned

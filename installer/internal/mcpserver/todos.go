@@ -3,7 +3,6 @@ package mcpserver
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -34,20 +33,28 @@ type todoBaseInput struct {
 type todoListInput struct {
 	todoBaseInput
 	IncludeDone bool   `json:"includeDone,omitempty" jsonschema:"Nimmt die erledigten Einträge mit auf. Ohne Angabe kommen nur die offenen."`
-	Search      string `json:"search,omitempty" jsonschema:"Nur Einträge, deren Text diesen Suchtext enthält, ohne Rücksicht auf Groß- und Kleinschreibung. Gilt für die Liste, die includeDone wählt."`
+	Search      string `json:"search,omitempty" jsonschema:"Teilstring in Titel, Zusammenfassung oder Text, unabhängig von Großschreibung."`
+	IDs         []int  `json:"ids,omitempty" jsonschema:"Diese Kennungen ganz lesen; mit allen übrigen Filtern kombinierbar."`
+	Full        bool   `json:"full,omitempty" jsonschema:"Voller Inhalt statt Kurzliste."`
+	Limit       int    `json:"limit,omitempty" jsonschema:"Höchstens 200 Einträge (Standard 200), zusätzlich etwa 15000 Zeichen; mindestens ein Eintrag."`
+	After       int    `json:"after,omitempty" jsonschema:"next.after der vorigen Seite; dieselben Filter beibehalten."`
 }
 
 type todoAddInput struct {
 	todoBaseInput
-	Text   string `json:"text" jsonschema:"Pflicht. Der Text des neuen Eintrags."`
-	Origin string `json:"origin,omitempty" jsonschema:"Optionale Herkunftsnotiz, etwa \"Task 026\"."`
+	Title   string `json:"title" jsonschema:"Pflicht. Einzeiliger Titel, höchstens 100 Zeichen."`
+	Summary string `json:"summary,omitempty" jsonschema:"Einzeilige Zusammenfassung, höchstens 300 Zeichen; Pflicht bei text."`
+	Text    string `json:"text,omitempty" jsonschema:"Langer Inhalt; kurze Inhalte gehören nur in summary."`
+	Origin  string `json:"origin,omitempty" jsonschema:"Optionale Herkunftsnotiz, etwa \"Task 026\"."`
 }
 
 type todoUpdateInput struct {
 	todoBaseInput
-	ID   int     `json:"id" jsonschema:"Pflicht. Kennung des Eintrags."`
-	Text *string `json:"text,omitempty" jsonschema:"Neuer Text. Ohne Angabe bleibt der bestehende."`
-	Done *bool   `json:"done,omitempty" jsonschema:"true hakt ab, false öffnet wieder. Ohne Angabe bleibt der Erledigt-Zustand."`
+	Title   *string `json:"title,omitempty" jsonschema:"Neuer Titel (einzeilig, maximal 100 Zeichen, nicht leer)."`
+	Summary *string `json:"summary,omitempty" jsonschema:"Neue Zusammenfassung (einzeilig, maximal 300 Zeichen); leer entfernt sie, aber nicht solange text steht."`
+	ID      int     `json:"id" jsonschema:"Pflicht. Kennung des Eintrags."`
+	Text    *string `json:"text,omitempty" jsonschema:"Neuer Text; leer entfernt ihn. Text braucht summary. Ohne Angabe bleibt der bestehende."`
+	Done    *bool   `json:"done,omitempty" jsonschema:"true hakt ab, false öffnet wieder. Ohne Angabe bleibt der Erledigt-Zustand."`
 	// Origin ist ein Zeiger wie Text und Done: Nur so sind ein fehlendes Feld
 	// (Herkunft bleibt) und ein leerer Wert (Herkunft wird entfernt)
 	// unterscheidbar — anders als bei todoAddInput.Origin.
@@ -61,12 +68,14 @@ type todoDeleteInput struct {
 
 // todoEnvelope ist die Antwortform aller vier Werkzeuge.
 type todoEnvelope struct {
-	OK         bool               `json:"ok"`
-	Tool       string             `json:"tool"`
-	ProjectDir string             `json:"projectDir"`
-	Todos      []project.Todo     `json:"todos,omitempty"`
-	Todo       *project.Todo      `json:"todo,omitempty"`
-	Error      *todoErrorEnvelope `json:"error,omitempty"`
+	OK         bool                  `json:"ok"`
+	Tool       string                `json:"tool"`
+	ProjectDir string                `json:"projectDir"`
+	Todos      []map[string]any      `json:"todos,omitempty"`
+	Truncated  bool                  `json:"truncated,omitempty"`
+	Next       *project.TodoListNext `json:"next,omitempty"`
+	Todo       *project.Todo         `json:"todo,omitempty"`
+	Error      *todoErrorEnvelope    `json:"error,omitempty"`
 }
 
 type todoErrorEnvelope struct {
@@ -88,7 +97,7 @@ func addTodoTools(server *mcp.Server) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: todoToolList,
 		Description: "Listet die Todos des Projekts, nach Kennung. Ohne includeDone nur die offenen; search filtert " +
-			"über den Text." + todoStateHelp + " Hülle über `k-playbook todo list`.",
+			"über Titel, Zusammenfassung und Text. Standard: nur id, title, summary (problem bei alten Todos). ids: gezielte volle Inhalte; full: volle Liste. Alle Formen seitenweise, etwa 15000 Zeichen mit truncated und next, fortsetzen mit after." + todoStateHelp + " Hülle über `k-playbook todo list`.",
 	}, todoListTool)
 	mcp.AddTool(server, &mcp.Tool{
 		Name: todoToolAdd,
@@ -98,7 +107,7 @@ func addTodoTools(server *mcp.Server) {
 	}, todoAddTool)
 	mcp.AddTool(server, &mcp.Tool{
 		Name: todoToolUpdate,
-		Description: "Ändert Text, Erledigt-Zustand oder Herkunft (origin) eines Todos; ein leerer origin entfernt " +
+		Description: "Ändert Titel, Zusammenfassung, Text, Erledigt-Zustand oder Herkunft (origin) eines Todos; ein leerer origin entfernt " +
 			"die Herkunft. Abhaken behält den Eintrag und verschiebt ihn nach todos/done/; stale_revision: Das Todo hat sich seit dem Lesen geändert, neu listen und noch einmal." +
 			todoStateHelp + todoWriteHelp + " Hülle über `k-playbook todo update`.",
 	}, todoUpdateTool)
@@ -111,37 +120,15 @@ func addTodoTools(server *mcp.Server) {
 
 func todoListTool(ctx context.Context, req *mcp.CallToolRequest, input todoListInput) (*mcp.CallToolResult, any, error) {
 	return wrapTodoTool(todoToolList, input.ProjectDir, func(projectDir string) *mcp.CallToolResult {
-		todos, err := listTodosFor(ctx, projectDir, input.IncludeDone, input.Search)
+		page, err := project.ListTodoPage(ctx, projectDir, project.TodoListOptions{IncludeDone: input.IncludeDone, Search: input.Search, IDs: input.IDs, Full: input.Full, Limit: input.Limit, After: input.After})
 		if err != nil {
 			return todoErrorResult(todoToolList, projectDir, todoErrorCode(err, "read_failed"), err)
 		}
 		return todoResult(todoEnvelope{
 			OK: true, Tool: todoToolList, ProjectDir: projectDir,
-			Todos: todos,
+			Todos: page.Todos, Truncated: page.Truncated, Next: page.Next,
 		}, false)
 	}), nil, nil
-}
-
-// listTodosFor wählt die Liste: offene oder alle, mit search nur die
-// Treffer daraus.
-func listTodosFor(ctx context.Context, projectDir string, includeDone bool, search string) ([]project.Todo, error) {
-	if strings.TrimSpace(search) != "" {
-		found, err := project.SearchTodos(ctx, projectDir, search)
-		if err != nil || includeDone {
-			return found, err
-		}
-		open := []project.Todo{}
-		for _, todo := range found {
-			if todo.Done == "" {
-				open = append(open, todo)
-			}
-		}
-		return open, nil
-	}
-	if includeDone {
-		return project.ListAllTodos(ctx, projectDir)
-	}
-	return project.ListTodos(ctx, projectDir)
 }
 
 // todoErrorCode ist der Code eines Fehlers der Fachlogik
@@ -156,7 +143,7 @@ func todoErrorCode(err error, fallback string) string {
 
 func todoAddTool(ctx context.Context, req *mcp.CallToolRequest, input todoAddInput) (*mcp.CallToolResult, any, error) {
 	return wrapTodoTool(todoToolAdd, input.ProjectDir, func(projectDir string) *mcp.CallToolResult {
-		todo, err := project.AddTodo(ctx, projectDir, input.Text, input.Origin)
+		todo, err := project.AddTodo(ctx, projectDir, input.Title, input.Origin, input.Summary, input.Text)
 		if err != nil {
 			return todoErrorResult(todoToolAdd, projectDir, todoErrorCode(err, "failed"), err)
 		}
@@ -169,11 +156,11 @@ func todoAddTool(ctx context.Context, req *mcp.CallToolRequest, input todoAddInp
 
 func todoUpdateTool(ctx context.Context, req *mcp.CallToolRequest, input todoUpdateInput) (*mcp.CallToolResult, any, error) {
 	return wrapTodoTool(todoToolUpdate, input.ProjectDir, func(projectDir string) *mcp.CallToolResult {
-		if input.Text == nil && input.Done == nil && input.Origin == nil {
+		if input.Text == nil && input.Done == nil && input.Origin == nil && input.Title == nil && input.Summary == nil {
 			return todoErrorResult(todoToolUpdate, projectDir, "invalid_input",
 				fmt.Errorf("nichts zu ändern: erwartet wird text, done oder origin"))
 		}
-		todo, err := project.UpdateTodo(ctx, projectDir, input.ID, input.Text, input.Done, input.Origin)
+		todo, err := project.UpdateTodo(ctx, projectDir, input.ID, input.Text, input.Done, input.Origin, input.Title, input.Summary)
 		if err != nil {
 			return todoErrorResult(todoToolUpdate, projectDir, todoErrorCode(err, "failed"), err)
 		}

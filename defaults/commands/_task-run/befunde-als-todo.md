@@ -36,14 +36,16 @@ steht, wird nichts angelegt und einmal nachgefragt, wie sie gemeint ist.
 
 Je übernommenem Befund ein `k_playbook_todo_add` (`projectDir` = `project.dir`):
 
-- `text` ist der Befund in einem Satz samt Ort (`datei:zeile` oder Prüfbefehl), so
-  formuliert, dass er ohne Task und Lauf verständlich ist; einen kritischen kennzeichnet der
-  Satz als „Review-Befund kritisch“.
+- `title` ist ein kurzer Titel (einzeilig, bis 100 Zeichen). Der Befund samt Ort
+  (`datei:zeile` oder Prüfbefehl) steht bei bis 300 Zeichen nur in `summary`; ist er länger,
+  steht er vollständig in `text`, dazu eine knappe `summary` (einzeilig, bis 300 Zeichen).
+  Alles bleibt ohne Task und Lauf verständlich; Kritisches ist als „Review-Befund kritisch“
+  gekennzeichnet.
 - `origin` ist `Task <NNN> — <TASK_REF_DONE>`, mit der Nummer des Tasks und seinem Verweis
   unter `done/`.
 - Kein Verweis auf `keph:/queue/`.
 - `outcome_unknown`: nicht wiederholen, sondern mit `k_playbook_todo_list` und `search` (ein
-  markantes Stück aus `text`) nachsehen; steht das Todo da, gilt seine Kennung, sonst wird es
+  markantes Stück aus Titel oder Zusammenfassung) nachsehen und Kandidaten über `ids` ganz prüfen; steht das Todo da, gilt seine Kennung, sonst wird es
   einmal neu angelegt.
 
 Die angelegten Kennungen nennt die Zusammenfassung in der Zeile „Todos“.

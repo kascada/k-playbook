@@ -64,7 +64,7 @@ func TestTodoDocFremdeFelderBleiben(t *testing.T) {
 	}
 	doc.Done = ""
 	doc.Origin = "neu"
-	want := "---\norigin: neu\ntitle: Etwas\ntags:\n  - a\n  - b\n---\n\nText\n"
+	want := "---\ntitle: \"Etwas\"\norigin: neu\ntags:\n  - a\n  - b\n---\n\nText\n"
 	if got := composeTodoDoc(doc); got != want {
 		t.Fatalf("geschrieben:\n%s\nerwartet:\n%s", got, want)
 	}

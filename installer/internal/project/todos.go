@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/kascada/k-playbook/installer/internal/kephalaion"
 )
@@ -40,6 +41,9 @@ const (
 // eigenes Status-Feld gäbe es zweimal und könnte sich widersprechen.
 type Todo struct {
 	ID      int    `json:"id"`
+	Title   string `json:"title"`
+	Summary string `json:"summary"`
+	Problem string `json:"problem,omitempty"`
 	Text    string `json:"text"`
 	Created string `json:"created"`
 	Done    string `json:"done,omitempty"`
@@ -148,7 +152,12 @@ func (a *todoAccess) loadAll(ctx context.Context) ([]todoEntry, error) {
 func newTodoEntry(number int, name string, done bool, read kephalaion.ReadResult) todoEntry {
 	doc := parseTodoDoc(*read.Content)
 	entry := todoEntry{name: name, done: done, revision: read.Revision, doc: doc}
-	todo := Todo{ID: number, Text: doc.Text, Origin: doc.Origin}
+	todo := Todo{ID: number, Title: doc.Title, Summary: doc.Summary, Text: doc.Text, Origin: doc.Origin}
+	if todo.Title == "" {
+		prefix := []rune(strings.Join(strings.Fields(doc.Text), " "))
+		todo.Title = string(prefix[:min(TodoTitleLimit, len(prefix))])
+		todo.Problem = "title fehlt; offene Todos mit /k-upgrade umstellen"
+	}
 	switch {
 	case doc.HasCreated:
 		todo.Created = doc.Created
@@ -227,12 +236,12 @@ func ListAllTodos(ctx context.Context, projectDir string) ([]Todo, error) {
 func SearchTodos(ctx context.Context, projectDir, query string) ([]Todo, error) {
 	needle := strings.ToLower(strings.TrimSpace(query))
 	return listTodos(ctx, projectDir, func(e todoEntry) bool {
-		return strings.Contains(strings.ToLower(e.todo.Text), needle)
+		return strings.Contains(strings.ToLower(e.todo.Title+"\n"+e.todo.Summary+"\n"+e.todo.Text), needle)
 	})
 }
 
 // todoShortName ist der Kurzname im Dateinamen: die ersten Wörter des
-// Textes, normalisiert wie bei doc_create. Bleibt nichts übrig, heißt er
+// Titels, normalisiert wie bei doc_create. Bleibt nichts übrig, heißt er
 // todo.
 func todoShortName(text string) string {
 	words := strings.Fields(text)
@@ -252,22 +261,27 @@ func todoShortName(text string) string {
 // AddTodo legt ein Todo an, mit der nächsten Nummer aus todos/ samt done/.
 // Ist der Name belegt, versucht es die nächste Nummer (wie doc_create); ein
 // offener Ausgang zieht nie die nächste Nummer.
-func AddTodo(ctx context.Context, projectDir, text, origin string) (Todo, error) {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return Todo{}, docRefErrorf(DocCodeInvalidInput, "leerer Text: ein Todo braucht einen Inhalt")
+func AddTodo(ctx context.Context, projectDir, title, origin string, fields ...string) (Todo, error) {
+	doc := todoDoc{Title: strings.TrimSpace(title), Origin: strings.TrimSpace(origin)}
+	if len(fields) > 0 {
+		doc.Summary = strings.TrimSpace(fields[0])
+	}
+	if len(fields) > 1 {
+		doc.Text = strings.TrimSpace(fields[1])
+	}
+	if err := validateTodo(doc); err != nil {
+		return Todo{}, err
 	}
 	access, err := openTodos(projectDir)
 	if err != nil {
 		return Todo{}, err
 	}
-	doc := todoDoc{Text: text, Origin: strings.TrimSpace(origin)}
-	created, hubDoc, err := access.docs.createNumbered(ctx, access.kind, access.kind.Dir, todoShortName(text),
+	created, hubDoc, err := access.docs.createNumbered(ctx, access.kind, access.kind.Dir, todoShortName(doc.Title),
 		composeTodoDoc(doc), todoKephError)
 	if err != nil {
 		return Todo{}, err
 	}
-	todo := Todo{ID: created.Number, Text: doc.Text, Origin: doc.Origin, Created: today()}
+	todo := Todo{ID: created.Number, Title: doc.Title, Summary: doc.Summary, Text: doc.Text, Origin: doc.Origin, Created: today()}
 	if hubDoc.Created != nil {
 		todo.Created = stampDate(hubDoc.Created.At)
 	}
@@ -319,16 +333,16 @@ func (a *todoAccess) todoNames(name string) (open, done string) {
 // (etwa outcome_unknown); der erste bleibt stehen und wird beim Lesen
 // übergangen. Jedes Schreiben bereinigt dabei ein übrig gebliebenes oder
 // fehlendes done:.
-func UpdateTodo(ctx context.Context, projectDir string, id int, text *string, done *bool, origin *string) (Todo, error) {
-	var newText string
-	if text != nil {
-		newText = strings.TrimSpace(*text)
-		if newText == "" {
-			return Todo{}, docRefErrorf(DocCodeInvalidInput, "leerer Text: ein Todo braucht einen Inhalt")
-		}
+func UpdateTodo(ctx context.Context, projectDir string, id int, text *string, done *bool, origin *string, fields ...*string) (Todo, error) {
+	var title, summary *string
+	if len(fields) > 0 {
+		title = fields[0]
 	}
-	if text == nil && done == nil && origin == nil {
-		return Todo{}, docRefErrorf(DocCodeInvalidInput, "nichts zu ändern: erwartet wird text, done oder origin")
+	if len(fields) > 1 {
+		summary = fields[1]
+	}
+	if text == nil && done == nil && origin == nil && title == nil && summary == nil {
+		return Todo{}, docRefErrorf(DocCodeInvalidInput, "nichts zu ändern: erwartet wird title, summary, text, done oder origin")
 	}
 	access, err := openTodos(projectDir)
 	if err != nil {
@@ -341,10 +355,22 @@ func UpdateTodo(ctx context.Context, projectDir string, id int, text *string, do
 
 	doc := entry.doc
 	if text != nil {
-		doc.Text = newText
+		doc.Text = strings.TrimSpace(*text)
 	}
 	if origin != nil {
 		doc.Origin = strings.TrimSpace(*origin)
+	}
+	if title != nil {
+		doc.Title = strings.TrimSpace(*title)
+	}
+	if summary != nil {
+		doc.Summary = strings.TrimSpace(*summary)
+	}
+	// Reine Zustandsänderungen alter Todos bleiben bis zur Umstellung möglich.
+	if title != nil || summary != nil || text != nil {
+		if err := validateTodo(doc); err != nil {
+			return Todo{}, err
+		}
 	}
 	toDone := entry.done
 	if done != nil {
@@ -400,7 +426,11 @@ func UpdateTodo(ctx context.Context, projectDir string, id int, text *string, do
 		}
 	}
 
-	todo := Todo{ID: entry.todo.ID, Text: doc.Text, Origin: doc.Origin, Created: entry.todo.Created}
+	todo := Todo{ID: entry.todo.ID, Title: doc.Title, Summary: doc.Summary, Text: doc.Text, Origin: doc.Origin, Created: entry.todo.Created}
+	if doc.Title == "" {
+		todo.Title = entry.todo.Title
+		todo.Problem = entry.todo.Problem
+	}
 	if toDone {
 		todo.Done = doc.Done
 		todo.DoneMigrated = doc.DoneMigrated
@@ -435,4 +465,28 @@ func DeleteTodo(ctx context.Context, projectDir string, id int) (Todo, error) {
 
 func today() string {
 	return time.Now().Format("2006-01-02")
+}
+
+// TodoTitleLimit und TodoSummaryLimit zählen Unicode-Zeichen, nicht UTF-8-Bytes.
+const TodoTitleLimit = 100
+const TodoSummaryLimit = 300
+
+func validateTodo(doc todoDoc) error {
+	for _, field := range []struct {
+		name, value string
+		limit       int
+	}{
+		{"title", doc.Title, TodoTitleLimit}, {"summary", doc.Summary, TodoSummaryLimit},
+	} {
+		if strings.ContainsAny(field.value, "\r\n") || utf8.RuneCountInString(field.value) > field.limit {
+			return docRefErrorf(DocCodeInvalidInput, "%s muss einzeilig sein und darf höchstens %d Zeichen haben", field.name, field.limit)
+		}
+	}
+	if doc.Title == "" {
+		return docRefErrorf(DocCodeInvalidInput, "title ist Pflicht")
+	}
+	if doc.Text != "" && doc.Summary == "" {
+		return docRefErrorf(DocCodeInvalidInput, "text braucht summary")
+	}
+	return nil
 }

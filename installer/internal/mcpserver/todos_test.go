@@ -55,15 +55,15 @@ func TestTodoListTrenntOffeneUndErledigteUndSucht(t *testing.T) {
 
 	result, _, _ := todoListTool(ctx, nil, todoListInput{todoBaseInput: base})
 	envelope := decodeTodoEnvelope(t, result)
-	if !envelope.OK || len(envelope.Todos) != 2 || envelope.Todos[0].ID != 1 || envelope.Todos[1].ID != 3 {
+	if !envelope.OK || len(envelope.Todos) != 2 || envelope.Todos[0]["id"] != float64(1) || envelope.Todos[1]["id"] != float64(3) {
 		t.Fatalf("offene Einträge: %+v %+v", envelope.Todos, envelope.Error)
 	}
-	result, _, _ = todoListTool(ctx, nil, todoListInput{todoBaseInput: base, IncludeDone: true})
-	if envelope := decodeTodoEnvelope(t, result); len(envelope.Todos) != 3 || envelope.Todos[1].Done != "2026-10-01" {
+	result, _, _ = todoListTool(ctx, nil, todoListInput{todoBaseInput: base, IncludeDone: true, Full: true})
+	if envelope := decodeTodoEnvelope(t, result); len(envelope.Todos) != 3 || envelope.Todos[1]["done"] != "2026-10-01" {
 		t.Fatalf("alle Einträge: %+v", envelope.Todos)
 	}
 	result, _, _ = todoListTool(ctx, nil, todoListInput{todoBaseInput: base, Search: "GESUCHT"})
-	if envelope := decodeTodoEnvelope(t, result); len(envelope.Todos) != 1 || envelope.Todos[0].ID != 1 {
+	if envelope := decodeTodoEnvelope(t, result); len(envelope.Todos) != 1 || envelope.Todos[0]["id"] != float64(1) {
 		t.Fatalf("Suche über offene: %+v", envelope.Todos)
 	}
 	result, _, _ = todoListTool(ctx, nil, todoListInput{todoBaseInput: base, Search: "gesucht", IncludeDone: true})
@@ -110,7 +110,7 @@ func TestTodoUpdateHaktAbUndOeffnetWieder(t *testing.T) {
 	root, store := newTodoProject(t)
 
 	result, _, err := todoAddTool(context.Background(), nil, todoAddInput{
-		todoBaseInput: todoBaseInput{ProjectDir: root}, Text: "Erster", Origin: "Task 053",
+		todoBaseInput: todoBaseInput{ProjectDir: root}, Title: "Erster", Origin: "Task 053",
 	})
 	if err != nil {
 		t.Fatalf("add: %v", err)
@@ -181,7 +181,8 @@ func TestTodoUpdateNurHerkunft(t *testing.T) {
 
 	// Fehlt origin, bleibt die Herkunft.
 	text := "Erster, neu"
-	if envelope := update(todoUpdateInput{Text: &text}); !envelope.OK || envelope.Todo.Origin != origin {
+	title, summary := "Titel", "Kurz"
+	if envelope := update(todoUpdateInput{Text: &text, Title: &title, Summary: &summary}); !envelope.OK || envelope.Todo.Origin != origin {
 		t.Fatalf("ohne origin: %#v %#v", envelope.Todo, envelope.Error)
 	}
 	if c := content(); !strings.Contains(c, "origin: Task 160\n") {
@@ -193,7 +194,7 @@ func TestTodoUpdateNurHerkunft(t *testing.T) {
 		envelope.Todo.Text != text {
 		t.Fatalf("nur origin leer: %#v %#v", envelope.Todo, envelope.Error)
 	}
-	if c := content(); c != text+"\n" {
+	if c := content(); c != "---\ntitle: \"Titel\"\nsummary: \"Kurz\"\n---\n\n"+text+"\n" {
 		t.Fatalf("Herkunft nicht entfernt: %q", c)
 	}
 
@@ -267,7 +268,7 @@ func TestTodoDeleteGibtHoechsteNummerFrei(t *testing.T) {
 	}
 
 	result, _, err = todoAddTool(context.Background(), nil, todoAddInput{
-		todoBaseInput: todoBaseInput{ProjectDir: root}, Text: "Dritter",
+		todoBaseInput: todoBaseInput{ProjectDir: root}, Title: "Dritter",
 	})
 	if err != nil {
 		t.Fatalf("add: %v", err)

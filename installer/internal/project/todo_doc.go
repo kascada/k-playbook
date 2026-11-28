@@ -2,6 +2,7 @@ package project
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -9,9 +10,9 @@ import (
 )
 
 // Das Dokumentformat eines Todos in der Collection (Task 097, „Kontext“):
-// Frontmatter mit origin (optional), done (Datum, nur in done/),
+// Frontmatter mit title, summary, origin (optional), done (Datum, nur in done/),
 // doneMigrated (optional, true) und created (nur bei übernommenen Einträgen);
-// der Text des Todos ist der Rumpf. Gelesen und geschrieben wird es allein
+// der optionale lange Text des Todos ist der Rumpf. Gelesen und geschrieben wird es allein
 // hier.
 //
 // Für created gilt: Steht created: im Frontmatter, gilt es, auch wenn es leer
@@ -28,8 +29,10 @@ const TodoKindName = "todos"
 // todoDoc ist ein Todo-Dokument, zerlegt.
 type todoDoc struct {
 	// Text ist der Rumpf ohne Leerraum an den Rändern.
-	Text   string
-	Origin string
+	Text    string
+	Title   string
+	Summary string
+	Origin  string
 	// Done ist das Feld done: — ein Datum oder leer.
 	Done         string
 	DoneMigrated bool
@@ -44,7 +47,7 @@ type todoDoc struct {
 
 // todoFieldOrder sind die Felder des Formats in der Reihenfolge, in der sie
 // geschrieben werden.
-var todoFieldOrder = []string{"origin", "created", "done", "doneMigrated"}
+var todoFieldOrder = []string{"title", "summary", "origin", "created", "done", "doneMigrated"}
 
 // todoKeyLine erkennt eine Zeile, die ein Feld der obersten Ebene beginnt.
 var todoKeyLine = regexp.MustCompile(`^([A-Za-z0-9_][A-Za-z0-9_.-]*)\s*:`)
@@ -81,6 +84,8 @@ func parseTodoDoc(content string) todoDoc {
 		}
 		return doc
 	}
+	doc.Title = strings.TrimSpace(root.Get("title").Str())
+	doc.Summary = strings.TrimSpace(root.Get("summary").Str())
 	doc.Origin = strings.TrimSpace(root.Get("origin").Str())
 	doc.Done = strings.TrimSpace(root.Get("done").Str())
 	doc.DoneMigrated = strings.EqualFold(strings.TrimSpace(root.Get("doneMigrated").Str()), "true")
@@ -116,6 +121,12 @@ func parseTodoDoc(content string) todoDoc {
 func composeTodoDoc(doc todoDoc) string {
 	text := strings.TrimSpace(strings.ReplaceAll(doc.Text, "\r\n", "\n"))
 	var head strings.Builder
+	if doc.Title != "" {
+		head.WriteString("title: " + strconv.Quote(doc.Title) + "\n")
+	}
+	if doc.Summary != "" {
+		head.WriteString("summary: " + strconv.Quote(doc.Summary) + "\n")
+	}
 	if doc.Origin != "" {
 		head.WriteString("origin: " + yamlScalar(doc.Origin) + "\n")
 	}
