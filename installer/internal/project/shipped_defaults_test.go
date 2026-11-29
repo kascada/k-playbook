@@ -1905,13 +1905,14 @@ func TestDefaultsKReviewIstHuelleUndText(t *testing.T) {
 		}
 	}
 	for _, needle := range []string{"`documents.reviews`", "`k_playbook_review_workdir`", "`review.enabled`", "`handoff`",
-		"`audit.mode: evidence`", "`Okay` / `Änder so: …` / `Skip`", "`/tmp/`", "Folge-Command: keiner"} {
+		"`audit.mode: evidence`", "`Okay` / `Änder so: …` / `Skip`", "`/tmp/`",
+		"Folge-Command: `/k-remediation <keph:-Verweis des Ergebnisses>`", "Ist nichts abgelegt: keiner"} {
 		if !strings.Contains(file, needle) {
 			t.Errorf("k-review.md nennt %q nicht", needle)
 		}
 	}
 	for _, stale := range []string{"Vorübergehend nicht verfügbar", "NACHZIEHEN", "catalogs.reviews", "log.md", "known-decisions.md",
-		"<ergebnisort>", "Letzter Lauf", "/k-remediation <", "review-input-contract.md"} {
+		"<ergebnisort>", "Letzter Lauf", "liest diese Ergebnisdatei noch nicht", "review-input-contract.md"} {
 		if strings.Contains(file, stale) {
 			t.Errorf("k-review.md trägt noch %q", stale)
 		}
@@ -1935,5 +1936,44 @@ func TestDefaultsKReviewIstHuelleUndText(t *testing.T) {
 		if _, err := os.Stat(filepath.Join("..", "..", "..", "share", "commands", filepath.FromSlash(module))); !os.IsNotExist(err) {
 			t.Errorf("share/commands/%s liegt noch (%v)", module, err)
 		}
+	}
+}
+
+func TestDefaultsKRemediationIstHuelleUndText(t *testing.T) {
+	layers := repoDefaultsLayers(t)
+	const ref = "k-playbook:/commands/k-remediation.md"
+
+	hull := readRepoShare(t, "commands/k-remediation.md")
+	if !strings.Contains(hull, "`"+ref+"`") || strings.Contains(hull, "## Schritt") || strings.Contains(hull, "Vorübergehend nicht verfügbar") {
+		t.Errorf("Hülle ohne Verweis, mit eigenem Ablauf oder noch gesperrt:\n%s", hull)
+	}
+	if !strings.Contains(hull, "\nargument-hint: \"[keph:/results/review/<datei>.md]\"\n") {
+		t.Errorf("argument-hint nennt den Ergebnisverweis nicht:\n%s", hull)
+	}
+	const wantTools = "allowed-tools: [Read, Write, Edit, Bash, Glob, Grep, TodoWrite, " +
+		"mcp__k-playbook__k_playbook_briefing, mcp__k-playbook__k_playbook_doc_read, mcp__k-playbook__k_playbook_doc_grep, " +
+		"mcp__k-playbook__k_playbook_doc_list, mcp__k-playbook__k_playbook_task_create, " +
+		"mcp__kephalaion__list, mcp__kephalaion__read, mcp__kephalaion__write]"
+	if !strings.Contains(hull, "\n"+wantTools+"\n") {
+		t.Errorf("Hülle ohne erwartete Werkzeugliste:\n%s", hull)
+	}
+
+	file := readRepoDefault(t, "commands/k-remediation.md")
+	for _, needle := range []string{"\ninclude: _shared/erster-schritt.md\n", "keph:/results/review/", "k_playbook_task_create",
+		"Remediation-Anker:", "## Ausführungskontext", "base_revision", "`sort: created`, `order: desc`"} {
+		if !strings.Contains(file, needle) {
+			t.Errorf("k-remediation.md nennt %q nicht", needle)
+		}
+	}
+	for _, stale := range []string{"Vorübergehend nicht verfügbar", "<ergebnisort>", "summary-", "assessment.md",
+		"known-decisions.md", "log.md", "AUTO_CATEGORIES", "directFixes", "Branch-Preflight", "k_playbook_doc_create", "Remediation-Status"} {
+		if strings.Contains(file, stale) {
+			t.Errorf("k-remediation.md trägt noch %q", stale)
+		}
+	}
+
+	got := mustResolveDoc(t, layers, ref)
+	if got.Disabled || len(got.Problems) != 0 || len(got.Includes) != 1 {
+		t.Fatalf("eingesetzter Text: disabled %t, problems %v, includes %+v", got.Disabled, got.Problems, got.Includes)
 	}
 }

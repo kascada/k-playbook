@@ -10,7 +10,11 @@ The task flow is the standard path for planned work that should not be completed
 /k-task-run
 ```
 
-Tasks can arise directly from the conversation or be created by `/k-remediation`. In both cases: review tasks first, then execute them.
+Tasks can arise directly from the conversation or from bundles in one review result under
+`keph:/results/review/`. `/k-remediation` creates them only after approval and never edits
+code. Each task names its source bundle with a `Remediation-Anker:` line and includes an
+`## Ausführungskontext` with the target, branch and PR requirements. In both cases: refine
+with `/k-task-refine`, then execute with `/k-task-run`.
 
 ## Where a task lives
 

@@ -60,7 +60,15 @@ Verzeichnis gelistet wird.
 - **Abhaken eines Review-Ergebnisses.** Ein Ergebnis unter `results/review/` wird dort
   abgehakt, vom Nutzer selbst oder von einer Sitzung auf seinen Wunsch: mit Kephalaion `write`
   und `base_revision` aus dem letzten `read`. `/k-review` selbst ändert ein abgelegtes Ergebnis
-  nicht.
+  nicht. `/k-remediation` hakt nach bestätigtem Plan ab: in der Zelle „erledigt“ steht
+  `Task <NNN>` mit Verweis, `[x] akzeptiert` oder `[x] verworfen`; offen bleibt `[ ]`.
+  Die Handlung mit Verweis oder Grund steht zusätzlich im Detailabschnitt des Bündels.
+  Die Restzeile `R` bleibt unverändert. Vor Taskanlagen reserviert `/k-remediation` die ganze
+  Ergebnisdatei mit `<!-- k-remediation: reserviert <lauf-id> -->` und einem am Hub bestätigten
+  `write` mit `base_revision`. Nur dieser laufende Versuch darf Tasks anlegen. Die Zeile
+  wird erst gemeinsam mit den Taskverweisen entfernt; bei Abbruch oder unklarem Ausgang
+  bleibt sie ohne Ablaufdatum stehen. Ein neuer Lauf legt dann nichts an und entsperrt nicht
+  selbst. So entscheidet der Hub auch zwischen Sitzungen auf verschiedenen Rechnern.
 - **Nicht indiziert.** `results/` liegt außerhalb von `docs/`: Die Volltextsuche findet es
   nicht, Kephalaion `list` schon.
 

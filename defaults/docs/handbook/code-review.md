@@ -8,7 +8,7 @@ sorted by priority, with a "done" column, and every finding in detail below. For
 that holds for report recipes; an interactive run moderates edits and creates no result file.
 What differs is state, tooling, and scope.
 
-**`/k-review` runs again (task 197); the rest is still paused.** `/k-review` is built from two
+**`/k-review` and `/k-remediation` are available; audit runs are still paused.** `/k-review` is built from two
 building blocks — collect (a recipe writes its findings as a SARIF finding list into a working
 directory) and summarize (the Go merge writes `review-input.json`, the triage writes
 `review-triage.md`) — and stores every report result in the project collection as
@@ -17,8 +17,8 @@ directory under `/tmp/` that only the own user can read, keeps only the finding 
 evidence. It uses two MCP tools that create no
 audit run and are not locked: `k_playbook_review_workdir` and `k_playbook_review_merge_dir`
 (CLI `k-playbook review workdir|merge`). Still locked (task 147), because the storage of audit
-results is being rebuilt: `/k-audit` and `/k-remediation` only say that they are temporarily
-unavailable, `k-playbook scan` and `k-playbook merge` end with an error, and the five MCP tools
+results is being rebuilt: `/k-audit` reports that it is temporarily unavailable,
+`k-playbook scan` and `k-playbook merge` end with an error, and the five MCP tools
 `k_playbook_review_status`, `_create`, `_scan`, `_merge` and `_write_ai_entry` answer
 `reviews_paused`, read nothing and write nothing
 ([`mcp.md`](./mcp.md#review-tools-are-paused)). The interface shows the message of the lock
@@ -66,12 +66,11 @@ flowchart TD
     J -->|report| L["Collect: <recipe>.sarif in the working directory"]
     L --> R["Go: merge.MergeDir"]
     R --> M["review-scan-triage"]
-    M --> T
     M --> S["keph:/results/review/ (stored result)"]
-    T --> N["/k-remediation"]
-    N --> O["Tasks in the project collection"]
+    S --> N["/k-remediation"]
+    N --> O["Approved tasks in the project collection"]
+    N --> Q["Tick off the stored result"]
     O --> P["/k-task-refine and /k-task-run"]
-    N --> Q["Approved direct fixes"]
 ```
 
 - Go owns the scanners. `k_playbook_review_scan` does not shell out to the CLI; it calls
@@ -197,68 +196,55 @@ its header without frontmatter. The format is defined in
 `k-playbook:/commands/_audit/review-scan-triage.md`; the evidence contract in
 `k-playbook:/commands/_review-run/review-input-contract.md`.
 
-**Ticking off.** The stored document under `keph:/results/review/` is the result; bundles are
-ticked off there (`[x]`), by the user or by a session at the user's request, with Kephalaion
-`write` and `base_revision` from the last `read`. `/k-review` itself never changes a stored
-result. The rules for `keph:/results/` are in
+**Ticking off.** The stored document under `keph:/results/review/` is the result. The user or
+`/k-remediation` after plan approval ticks off bundles there, with Kephalaion `write` and
+`base_revision` from the last `read`. `/k-review` itself never changes a stored result.
+The rules for `keph:/results/` are in
 `k-playbook:/instructions/on-demand/ergebnisse.md`.
 
 `/k-review` keeps no log and no due date, reads no `known-decisions.md`, and writes only the
 result file to Kephalaion. A `/k-review` run consolidates nothing across sources; its working
-directory sits outside every audit run. There is no follow-up command yet: `/k-remediation` still reads only
-the old triage format.
+directory sits outside every audit run. A stored report is the input to `/k-remediation`.
 
 ## /k-remediation
 
-`/k-remediation` works through findings from review results in a structured way. It does not
-aggregate on its own: it takes exactly one result file and bundles its findings before
-implementation.
-
-Invocations:
+`/k-remediation` takes exactly **one** result file under `keph:/results/review/`:
 
 ```text
 /k-remediation
-/k-remediation <ergebnisort>/<date>/review-triage.md
-/k-remediation <ergebnisort>/<family>/<date>/review-triage.md
+/k-remediation keph:/results/review/2026-11-27-tech.md
+/k-remediation 2026-11-27-tech
 ```
 
-Supported inputs:
+Without an argument it offers reports with open bundles, ordered by creation time, newest
+first. It reads the bundle checklist and matching detail sections, not local files or legacy
+reports. The residual row `R` is left for a later triage. The command does not regroup or
+reprioritize findings.
 
-- Audit runs such as `<ergebnisort>/<date>/review-triage.md`: the primary path.
-- Result families such as `<ergebnisort>/<family>/<date>/review-triage.md`.
-- Legacy: existing `<ergebnisort>/summary-YYYY-MM-DD.md` from the time when a
-  downstream prioritization step still existed. They are read and processed, but nothing creates
-  them any longer.
-- Legacy: directories with `assessment.md` and `findings.md`, only when `review-triage.md` is
-  absent.
+For each open bundle it reads the current code and proposes a task, acceptance, rejection, or
+leaving it open. The triage category describes the problem, not the action. The user approves
+the plan before anything is written. There is normally one task per bundle; small `P3` bundles
+in the same code area may share an approved task if the same test or build verifies them.
 
-The command accepts exactly **one** result file. It does not add a second source or deduplicate
-against other runs; anyone needing consolidation brings their evidence into the audit run.
+Each task carries one `Remediation-Anker:` line per bundle: the result reference and bundle ID.
+Before creating a task the command checks those anchors in open and completed tasks across all
+users. It reuses an open task, names a completed task as a predecessor where appropriate, and
+creates nothing for bundles whose lookup failed. The task carries the evidence inline and its
+target, branches and PR requirement under `## Ausführungskontext`. See
+[`k-playbook-format.md`](./k-playbook-format.md#remediation) for the settings it reads.
 
-The command:
+Anchor lookup alone cannot prevent concurrent creation. Before creating tasks, the command
+reserves the entire report with `<!-- k-remediation: reserviert <run-id> -->`, using a fresh
+UUID and a hub-confirmed revision-checked write. Only that live attempt may create tasks;
+a competing or restarted attempt stops. The reservation is removed atomically with recording
+all created task links. It never expires: crashes, unknown outcomes and unresolved errors
+leave it in place and require separate clarification, not automatic takeover. This protects
+cooperating runs across machines using the same collection and report; manual removal or
+manual task creation bypasses the protocol.
 
-- loads open findings.
-- considers `known-decisions.md`.
-- bundles findings by risk, effort, coupling, quick-win potential, and shared verification.
-- shows the remediation policy from `K-PLAYBOOK.yaml`.
-- turns confirmed bundles into tasks or approved direct fixes.
-- compares findings with the existing tasks in `keph:/user/<user>/tasks/` before creating tasks:
-  source plus bundle/group ID must match. A match in an open task prevents a second task; a match
-  under `done/` is reported but does not close the finding.
-- maintains statuses and task references traceably in `review-triage.md`; for legacy inputs,
-  continues to do so in the summary or `findings.md`.
-
-`raw/` and run metadata remain read-only. They are auditable evidence and must not be rewritten.
-
-The project-wide policy sits in the `remediation:` block of `K-PLAYBOOK.yaml`; its fields, the
-modes, and what applies when the block is absent are specified in
-[`k-playbook-format.md`](./k-playbook-format.md#remediation).
-
-The result path in a task is a **provenance statement, not a resolvable reference**: a task
-outlives the result file it names. Whoever reads the task later does not necessarily have that
-file, and even on the machine that created it, it is overwritten by the next run.
-Inline evidence therefore remains required: group IDs, location, and message belong in the task
-itself, not only in a reference.
+The command changes no code. It records the approved task link, acceptance, or rejection in
+the result's done column and the action in the bundle details, using the last read revision.
+Open bundles and the residual row stay unchanged.
 
 ## Scanner Tools
 
@@ -504,7 +490,7 @@ source** (`mode: evidence`) writes no Markdown at all; it runs before the merge 
 `review-input.json` and thus follow the same path as scanner findings.
 
 `assessment.md`, `findings.md` and `summary-*.md` are legacy artifacts of older result families;
-only the paused `/k-remediation` still reads them.
+`/k-remediation` does not read them.
 
 ## Review Log
 
@@ -514,20 +500,9 @@ frontmatter until a central schedule takes it over.
 
 ## Status Model
 
-The status table below is a **read path for legacy holdings**: those values belong to
-`findings.md`, which new runs no longer write. It is listed here because `/k-remediation` still
-reads such directories when no `review-triage.md` exists beside them. The rules that follow it —
-ID stability and coverage from `known-decisions.md` — apply to the current
-model as well.
-
-| Status | Meaning | Relevant to remediation |
-|---|---|---|
-| `open` | new or not yet checked | yes |
-| `confirmed` | validated real finding | yes |
-| `context-needed` | further context review required | yes |
-| `likely-false-positive` | plausible false positive | only after explicit selection |
-| `accepted` | deliberate decision or accepted residual risk | no |
-| `fixed` | fixed and verified | no |
+In a stored review result, an open bundle has `[ ]` in the done column. After an approved
+plan the column contains a task link (`Task <NNN>`), `[x] akzeptiert`, or `[x] verworfen`.
+An acceptance records its reason in the result, not in a separate decisions file.
 
 Finding IDs must remain stable. IDs assigned once must not be renamed during re-runs, status
 changes, or remediation.
@@ -543,11 +518,11 @@ finding is covered by a documented decision.
 
 ## Handoff
 
-A `/k-review` report names no follow-up command for now: `/k-remediation` reads the old triage
-format (`## Bündel`, `## Bündel-Details`) and is paused. `/k-audit` closed with the run directory:
+A `/k-review` report names `/k-remediation` with the stored result reference. If storage fails,
+there is no follow-up command:
 
 ```text
-/k-remediation <ergebnisort>/<YYYY-MM-DD>/review-triage.md
+/k-remediation keph:/results/review/<YYYY-MM-DD>-<recipe>.md
 ```
 
 If `/k-remediation` creates tasks, the next step is not direct implementation in chat but the
@@ -558,9 +533,8 @@ normal task flow:
 /k-task-run
 ```
 
-Created tasks should contain branch/PR notes when policy requires them. `/k-task-run` evaluates
-the `## Execution context` section and runs branch and dirty-worktree preflights before
-delegation.
+Every created task contains `## Ausführungskontext`. `/k-task-run` reads it and runs the branch
+and dirty-worktree preflights before delegation.
 
 ## Scope
 
@@ -570,8 +544,8 @@ delegation.
   implement larger remediation and consolidates nothing across sources.
 - `/k-remediation` starts no scanners, accepts exactly one result file, and does not re-prioritize
   project-wide.
-- Larger implementation proceeds through tasks, `/k-task-refine`, and `/k-task-run`.
-- Direct fixes are allowed only with suitable policy and explicit approval.
+- `/k-remediation` only creates tasks for implementation; refine and run them with
+  `/k-task-refine` and `/k-task-run`. Approved edits in an interactive `/k-review` are separate.
 
 ## Security Tools
 

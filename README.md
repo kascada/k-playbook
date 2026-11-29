@@ -137,9 +137,12 @@ Project-owned commands and skills live in `.k-playbook/commands/` and
 `/k-review` runs a single review recipe again: it collects the findings as a SARIF finding
 list into a working directory (by default a new one under `/tmp/` that only the own user can
 read), merges them, writes a checklist `review-triage.md` sorted by priority and stores it in
-the project collection under `keph:/results/review/`. The audit path
-is still paused: the location of audit results is not decided yet. Until then `/k-audit` and
-`/k-remediation` only say so, `k-playbook scan` and `k-playbook merge` end with an error, and
+the project collection under `keph:/results/review/`. It hands off the stored file to
+`/k-remediation`, which checks the bundles against the code, creates tasks after approval,
+and ticks off the result without changing the code. Refine and run new tasks with
+`/k-task-refine` and `/k-task-run`. The audit path is still paused: the location of audit
+results is not decided yet. Until then `/k-audit` only says so, `k-playbook scan` and
+`k-playbook merge` end with an error, and
 the MCP tools `k_playbook_review_status`, `_create`, `_scan`, `_merge` and `_write_ai_entry`
 answer `reviews_paused` and write nothing.
 

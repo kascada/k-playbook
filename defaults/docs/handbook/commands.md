@@ -38,7 +38,7 @@ The four docs commands are each one core plus modules (task 180), every resolved
 | **Code review** | | |
 | `/k-review` | Run one review recipe — a report as a checklist `review-triage.md`, stored under `keph:/results/review/`, with finding list and evidence in a working directory (second argument, default a new one under `/tmp/`), or interactively | [`code-review.md`](./code-review.md) |
 | `/k-audit` | Create or continue a complete audit sweep through MCP and triage after the merge — **temporarily unavailable** while the results storage moves; the command only says so | [`review-runs.md`](./review-runs.md) |
-| `/k-remediation` | Bundle findings and turn them into tasks or fixes — **temporarily unavailable** while the results storage moves; the command only says so | [`code-review.md`](./code-review.md) |
+| `/k-remediation` | Go through one report under `keph:/results/review/`, create tasks after approval, and tick off the bundles without editing code | [`code-review.md`](./code-review.md) |
 | **Task flow** | | |
 | `/k-task-create` | Create a task from the conversation context in one step with `k_playbook_task_create` (dry run for the draft, then the real call) | [`task-flow.md`](./task-flow.md) |
 | `/k-task-refine` | Harden task files before execution through a Critic/Editor dialogue; without an argument only unreviewed tasks, in groups of related tasks reviewed in parallel subagents, followed by an overlap check; asks before reviewing an already reviewed target unless `nochmal` follows | [`task-flow.md`](./task-flow.md) |
@@ -56,7 +56,7 @@ There is no `/k-install-security-tools` command anymore. The interface provides 
 ## Review flow
 
 `<ergebnisort>` stands for the location of audit results. It is not decided yet; audit runs are paused until then.
-`/k-audit` and `/k-remediation` are temporarily unavailable, and the five run tools of the MCP server are blocked; `/k-review` works with its own two tools. The code-review family is deliberately staged:
+`/k-audit` is temporarily unavailable, and the five audit run tools of the MCP server are blocked. `/k-review` and `/k-remediation` work without an audit run:
 
 | Occasion | Command | Result |
 |---|---|---|
@@ -64,9 +64,9 @@ There is no `/k-install-security-tools` command anymore. The interface provides 
 | focused individual review recipe, interactive or as a report | `/k-review <name> [working directory]` | interactive change proposals or the checklist `review-triage.md` under `keph:/results/review/`, with `<name>.sarif` and `review-input.json` in the working directory |
 | harden a task/instruction file before execution | `/k-task-refine [ref-or-path] [nochmal]` | review log directly in the reviewed task/instruction file |
 
-1. `/k-review <name>` runs a recipe and, depending on the recipe, produces interactive change proposals or — collect, then summarize — the checklist `review-triage.md` in a working directory. It names no follow-up command while `/k-remediation` reads the old triage format.
-2. `/k-audit` orchestrates the run model: creates or continues a run, starts scanners, runs evidence recipes before the merge, starts the merge, leads perspectives afterward, and writes `review-triage.md`.
-3. `/k-remediation <result>` plans how to address findings. It takes exactly one result file; merging happens exclusively in the audit run.
+1. `/k-review <name>` runs a recipe interactively or stores a report checklist under `keph:/results/review/` and names `/k-remediation` with that reference.
+2. `/k-remediation <result>` checks the bundles from exactly one stored report against the code. After approval it creates tasks and ticks off the result; it does not edit code.
+3. The paused `/k-audit` path orchestrates the run model: scanners and evidence recipes, then the merge, perspectives, and triage.
 
 When `/k-remediation` creates tasks, they belong in the normal task flow: first `/k-task-refine`, then `/k-task-run`.
 

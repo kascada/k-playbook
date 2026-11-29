@@ -191,7 +191,8 @@ Harte Regeln, immer:
 - dass keine bekannten Entscheidungen berücksichtigt wurden,
 - das Arbeitsverzeichnis `WORK_DIR` als Ort von Fundliste und Beleg; es ist temporär und
   übersteht unter `/tmp/` keinen Neustart.
-- Folge-Command: keiner. `/k-remediation` liest diese Ergebnisdatei noch nicht.
+- Folge-Command: `/k-remediation <keph:-Verweis des Ergebnisses>`, wenn das Ergebnis in
+  Kephalaion liegt. Ist nichts abgelegt: keiner, mit dem Grund aus der Ablage.
 
 **Interaktiv:** kompakt N geprüft / M übernommen / K übersprungen / L nicht adressiert.
 Sind nicht adressierte Funde übrig, schlag vor, sie über `/k-task-create` als Task zu

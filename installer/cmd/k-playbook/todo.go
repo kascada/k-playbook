@@ -37,9 +37,11 @@ func runTodo(args []string) error {
 		return nil
 	}
 
-	if len(args) > 1 && (args[1] == "--help" || args[1] == "-h") {
-		printTodoUsage(os.Stdout)
-		return nil
+	for _, arg := range args {
+		if arg == "--help" || arg == "-h" {
+			printTodoUsage(os.Stdout)
+			return nil
+		}
 	}
 	switch args[0] {
 	case "help", "-h", "--help":

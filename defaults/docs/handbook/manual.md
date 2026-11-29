@@ -172,7 +172,7 @@ The complete index is in [`commands.md`](./commands.md). The groups are:
 |---|---|---|
 | Project | `/k-gui` | Start the interface, check and set up project state |
 | Docs | `/k-docs`, `/k-docs-code`, `/k-docs-tools`, `/k-doc-inventory` | Check and document project knowledge by origin in `keph:/docs/` |
-| Code review | `/k-review`, `/k-audit`, `/k-remediation` | Run reviews and audits, address findings (`/k-audit` and `/k-remediation` temporarily unavailable while audit runs are paused) |
+| Code review | `/k-review`, `/k-audit`, `/k-remediation` | Run reviews, turn findings into approved tasks, and tick off the stored result (`/k-audit` is temporarily unavailable) |
 | Task flow | `/k-task-create`, `/k-task-refine`, `/k-task-run`, `/k-todo`, `/k-feedback` | Create, harden, and execute planned work; report bugs and wishes someone else is to handle |
 | Utilities | `/k-enforcement`, `/k-test-check`, `/k-verlauf`, `/k-vscode-project-color` | Check docs follow-up (`/k-enforcement` temporarily unavailable), diagnose tests, read histories, mark VS Code |
 
@@ -192,11 +192,10 @@ flowchart TD
     Start --> Review["/k-review <name>"]
     Review --> Mode{"Review mode"}
     Mode -->|interactive| Direct
-    Mode -->|report| Artifacts["review-input.json + review-triage.md + raw/"]
-    Artifacts --> Remediation["/k-remediation"]
-    Remediation --> Policy{"Policy"}
-    Policy -->|tasks| Task
-    Policy -->|direct allowed| Direct
+    Mode -->|report| Result["keph:/results/review/"]
+    Result --> Remediation["/k-remediation"]
+    Remediation -->|approved tasks| ReviewLoop
+    Remediation --> Ticked["Tick off the stored result"]
 ```
 
 ### Task flow
@@ -217,22 +216,20 @@ Details are in [`task-flow.md`](./task-flow.md).
 
 ### Code review flow
 
-Audit runs are paused until the location of their results is decided; `/k-audit` and
-`/k-remediation` are temporarily unavailable. `/k-review` runs: a report review writes a
-checklist `review-triage.md` and stores it in the project collection under
-`keph:/results/review/`, where it is ticked off; the working directory keeps the finding list
-and the evidence. The flow, once remediation reads that format again:
+Audit runs are paused until the location of their results is decided. `/k-review` stores a
+report checklist in the project collection under `keph:/results/review/`; the working directory
+keeps the finding list and evidence. `/k-remediation` checks the bundles against the code and,
+after approval, creates tasks and ticks off the stored result without editing code:
 
 ```text
 /k-review <name>
-/k-remediation <review-triage>
+/k-remediation keph:/results/review/<YYYY-MM-DD>-<recipe>.md
 /k-task-refine
 /k-task-run
 ```
 
-There is no additional step between assessment and handling: `review-triage.md`
-is both the result and the input for `/k-remediation`. To see multiple sources
-merged, use `/k-audit`; findings are consolidated there, and only there.
+The stored report is both the result and the input for `/k-remediation`. Consolidation of
+multiple sources belongs to `/k-audit`, not to `/k-remediation`.
 
 The complete flow and the artifact model are in
 [`code-review.md`](./code-review.md).
@@ -317,7 +314,7 @@ whole project and closes its orders after a successful publish.
 - `K-PLAYBOOK.yaml` is configuration, not documentation. An existing file is never overwritten.
 - Projects may use their own venvs; security tools run separately, host/user-local or in dedicated k-playbook tool venvs.
 - Review raw data and run metadata are auditable and are not silently overwritten.
-- Larger remediation proceeds through tasks if project policy requires it.
+- `/k-remediation` never edits code; implementation proceeds through tasks.
 - Restart the assistant after changing commands or skills.
 
 ## Further docs

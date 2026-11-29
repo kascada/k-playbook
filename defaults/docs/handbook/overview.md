@@ -46,9 +46,10 @@ collection's `queue/findings/` while the work is still going on, and by
 choose what each one should become.
 
 **3 · Quality** — code quality analysis, code review, audits, remediation.
-`/k-review` runs a single recipe, `/k-audit` orchestrates a whole sweep with
-scanners, evidence recipes, merge and perspectives, and `/k-remediation` turns
-the findings into work.
+`/k-review` runs a single recipe. The paused `/k-audit` path orchestrates a sweep
+with scanners, evidence recipes, merge and perspectives. `/k-remediation` goes
+through one report under `keph:/results/review/`, creates tasks after approval,
+and ticks off bundles without changing code.
 Details in [`code-review.md`](./code-review.md) and
 [`review-runs.md`](./review-runs.md).
 
@@ -61,8 +62,8 @@ re-enters the building flow:
 ```mermaid
 flowchart LR
     Diagnose["2 · Diagnosis<br>cause established"] --> Task
-    Quality["3 · Quality<br>finding accepted"] --> Task
-    Task["/k-remediation<br>task file"] --> Refine["/k-task-refine"]
+    Quality["3 · Quality<br>review bundle approved for a task"] --> Task
+    Task["Task file<br>from conversation or /k-remediation"] --> Refine["/k-task-refine"]
     Refine --> Run["/k-task-run"]
     Run --> Build["1 · Building"]
 ```

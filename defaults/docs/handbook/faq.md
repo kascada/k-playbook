@@ -44,7 +44,7 @@ Nowhere: no path is configured. Tasks are not files: they are documents in the p
 
 Audit results belong to `<ergebnisort>`.
 `<ergebnisort>` stands for the location of audit results. It is not decided yet; audit runs are paused until then.
-The five run tools of the MCP server are blocked, and `/k-audit` and `/k-remediation` are temporarily unavailable. `/k-review` works: it keeps its result in a working directory, by default a new one under `/tmp/`.
+The five audit run tools of the MCP server are blocked, and `/k-audit` is temporarily unavailable. `/k-review` stores report results under `keph:/results/review/`; the working directory, by default under `/tmp/`, keeps the finding list and evidence. `/k-remediation` takes one stored result, creates tasks after approval, and ticks off the bundles. It does not edit code.
 
 `K-PLAYBOOK.yaml` has no `paths:` block: the structure is fixed, and a key that always has the same value would only be a source of errors. The complete mapping is in [`k-playbook-format.md`](./k-playbook-format.md).
 

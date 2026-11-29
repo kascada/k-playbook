@@ -573,38 +573,22 @@ so it belongs in the file instead of being guessed by commands.
 
 ### `remediation`
 
-Block for `/k-remediation`. The tool creates it with new projects.
+The tool creates this block with new projects. `/k-remediation` only creates tasks;
+from `environment.remediation` it uses `target`, `prRequired`, and `branchPrefix`
+for the task's `## Ausführungskontext`. `/k-task-run` handles branches and PRs.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `mode` | enum | `task-branch-pr`, `task-first`, or `direct-allowed` |
-| `target` | string | remediation target relative to the project root (like `project.repo_root`); default is `project.repo_root` |
-| `grouping` | boolean | group findings into meaningful bundles before implementation |
-| `quick_wins` | boolean | highlight simple, high-impact bundles |
-| `branch_prefix` | string | recommended prefix for remediation branches |
-| `pr_required` | boolean | derived from `mode` |
-| `direct_fixes` | boolean | derived from `mode` |
+| `target` | string | task target relative to the project root; empty or `.` means the project root |
+| `branch_prefix` | string | prefix for the task's work branch; default `remediation/` |
+| `pr_required` | boolean | whether `/k-task-run` must open a PR; the interface still derives it when saving the settings |
 
-The modes, from strictest to most permissive:
+If the block is absent, `environment.remediation.configured` is `false`. The command uses
+the project root and asks once for the session whether a PR is required. `configured` is
+an output field, not a configuration key.
 
-| Mode | Meaning | `pr_required` | `direct_fixes` |
-|---|---|---|---|
-| `task-branch-pr` | No direct fixes. Every confirmed bundle becomes a task with branch and PR guidance; it is implemented later with `/k-task-run`. | `true` | `false` |
-| `task-first` | Tasks are the standard. Direct fixes only when explicitly approved for individual small bundles. | `false` | `true` |
-| `direct-allowed` | Small, safe findings may be fixed immediately after code inspection when the categories are approved. | `false` | `true` |
-
-**The default is `task-first`.** Tasks as the standard are the safe default:
-nothing changes in code without action, while direct fixes remain possible after
-approval. That default is a display value, not a decision. If the block is absent,
-`environment.remediation` (the partial call of the briefing) reports `mode: task-first`
-alongside `configured: false`, and `configured` is the field that decides: `/k-remediation`
-must not guess a mode but explicitly ask for the current session, or have the policy set
-through `/k-gui`. `configured` belongs to that output, not to `K-PLAYBOOK.yaml`;
-it is therefore not in the field table above.
-
-`pr_required` and `direct_fixes` are additionally in the file so commands can
-read them without interpreting the mode. They are written when setting the mode
-and are not maintained independently.
+The configuration schema and interface still retain `mode`, `grouping`, `quick_wins`,
+and `direct_fixes`, but `/k-remediation` does not use them.
 
 ### `tools`
 
@@ -865,7 +849,7 @@ file is versioned, so the addition wants to be committed.
 - Write only after confirmation, step by step.
 - The tool owns `schema_version` and `project.*`.
 - The interface writes nothing under `tools:`; `tools.mcp` and `git` are only read. A new file has no `tools:` line.
-- The remediation policy is set during onboarding; later `/k-remediation` may change it after asking. Only the `remediation:` block is written.
+- `/k-remediation` does not change configuration. Its branch and PR settings go into each task's `## Ausführungskontext`.
 - `docs.exclude` is written only by `k-playbook docs exclude add` and `k_playbook_docs_exclude_add`, after the user confirmed; only lines for new entries are inserted into the `docs:` block, nothing in it is rendered again, and a form that cannot be extended safely is refused (`unsupported`). A missing block is appended; unindented comments before the next block belong to what follows and stay, such as the commented `docs:` example of a new file.
 - The `maintenance:` block is only added to: setup and `k-playbook upgrade` insert missing fields with their defaults (backup off) behind the last line of their parent, never overwrite a value and write nothing when the block cannot be placed unambiguously; a missing block is appended. `k-playbook maintain` never writes the file.
 - Unknown top-level fields remain and are not changed unprompted. Writing occurs line by line so comments and order remain intact.

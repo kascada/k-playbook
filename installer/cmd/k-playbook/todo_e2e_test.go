@@ -91,7 +91,15 @@ func TestTodoHilfeIstFolgenlos(t *testing.T) {
 	store := todoProjectStore(t)
 	todoProjectRoot(t)
 
-	for _, args := range [][]string{{}, {"--help"}, {"help"}, {"add", "--help"}, {"list", "--help"}, {"update", "--help"}, {"delete", "--help"}} {
+	for _, args := range [][]string{
+		{}, {"--help"}, {"help"},
+		{"add", "--help"}, {"list", "--help"}, {"update", "--help"}, {"delete", "--help"},
+		{"add", "Titel", "--help"}, {"list", "--all", "--help"},
+		{"update", "1", "--help"}, {"delete", "1", "--help"},
+		{"add", "Titel", "-h"}, {"list", "--all", "-h"},
+		{"update", "1", "-h"}, {"delete", "1", "-h"},
+		{"update", "1", "--done", "--help"},
+	} {
 		output, err := runTodoCaptured(t, args...)
 		if err != nil {
 			t.Fatalf("todo %v: %v", args, err)

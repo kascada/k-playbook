@@ -1,20 +1,11 @@
 ---
-description: Vorübergehend nicht verfügbar (Umzug der Ergebnisablage) — Arbeitet Befunde aus einer Review-Ergebnisdatei strukturiert ab. Plant zuerst sinnvolle Remediation-Bündel nach Risiko, Aufwand und Kopplung, beachtet die projektlokale Remediation-Policy und erzeugt je nach Modus Tasks in der Projekt-Collection statt direkte Fixes. Dünne Hülle über dem Text k-playbook:/commands/k-remediation.md.
-argument-hint: "[result-datei.md]"
+description: Geht ein Ergebnis unter keph:/results/review/ Bündel für Bündel durch, legt nach Freigabe Tasks an, auch Sammeltasks für kleine Bündel, und hakt im Ergebnis ab. Dünne Hülle über dem Text k-playbook:/commands/k-remediation.md.
+argument-hint: "[keph:/results/review/<datei>.md]"
 # model: github-copilot/gpt-5.5
-allowed-tools: [Read, Write, Edit, Bash, Glob, Grep, TodoWrite, mcp__k-playbook__k_playbook_briefing, mcp__k-playbook__k_playbook_doc_read, mcp__k-playbook__k_playbook_doc_create, mcp__k-playbook__k_playbook_doc_list, mcp__k-playbook__k_playbook_doc_grep, mcp__kephalaion__read, mcp__kephalaion__write]
+allowed-tools: [Read, Write, Edit, Bash, Glob, Grep, TodoWrite, mcp__k-playbook__k_playbook_briefing, mcp__k-playbook__k_playbook_doc_read, mcp__k-playbook__k_playbook_doc_grep, mcp__k-playbook__k_playbook_doc_list, mcp__k-playbook__k_playbook_task_create, mcp__kephalaion__list, mcp__kephalaion__read, mcp__kephalaion__write]
 ---
 
 # k-remediation
-
-## Vorübergehend nicht verfügbar
-
-Dieser Command wird auf die neue Ablage für Ergebnisse umgebaut und steht bis dahin nicht
-zur Verfügung. Führe nichts von dem aus, was darunter steht — nichts lesen, nichts
-schreiben, nichts anbieten. Sag dem Nutzer in einem Satz, dass `/k-remediation` gerade
-umzieht und erst nach dem Umbau wieder geht.
-
-Der Text darunter bleibt als Vorlage für den Umbau stehen.
 
 Der Text dieses Commands steht unter `k-playbook:/commands/k-remediation.md`. Lies ihn
 nach der Verweisregel aus dem Briefing — MCP `k_playbook_doc_read` mit dem Verweis als

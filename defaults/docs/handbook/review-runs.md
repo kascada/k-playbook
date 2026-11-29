@@ -6,7 +6,7 @@ progress in it. For the artifacts created by an individual review, see
 emerged, see [`migration.md`](./migration.md).
 
 **Paused (task 147).** The storage of review results is being rebuilt. Until it stands,
-nothing creates, reads or writes a run: `/k-audit` and `/k-remediation` only say so,
+nothing creates, reads or writes an audit run: `/k-audit` reports the pause,
 `k-playbook scan` and `k-playbook merge` end with an error and exit code 1, and the five
 MCP tools `k_playbook_review_status`, `_create`, `_scan`, `_merge` and `_write_ai_entry`
 answer `reviews_paused` ([`mcp.md`](./mcp.md#review-tools-are-paused)). The interface shows
@@ -1167,9 +1167,9 @@ category `S`/`T`/`K`/`F`/`A`/`X`, refers to stable group IDs, and names the next
 bundle. Since task 197 it is a self-contained checklist: one table row per bundle sorted by
 priority with a "done" column, every finding of every bundle in detail below, and a residual
 section, so that no finding drops out silently. The paused `/k-audit` would get this format
-as well; the paused `/k-remediation` still expects the old sections `## Bündel` and
-`## Bündel-Details`. Groups covered by `known-decisions.md` remain visible and are marked covered; the
-assignment comes exclusively from `review-input.json`.
+as well. `/k-remediation` accepts only stored reports under `keph:/results/review/`, not audit
+run files on disk. Groups covered by `known-decisions.md` remain visible and are marked covered;
+the assignment comes exclusively from `review-input.json`.
 
 After writing, `/k-audit` sets the AI entry to `done` with
 `k_playbook_review_write_ai_entry` and `result: review-triage.md`. The tool writes only
