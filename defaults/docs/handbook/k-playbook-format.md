@@ -838,7 +838,11 @@ or `daily` names them in; today there is only `docs-backup`. An unknown name in 
 `daily` is rejected before anything is written, and the message names the valid ones. Each
 step reports `erfolgreich`, `übersprungen` or `Fehler` with a reason, then the overall result;
 the exit code is 0 without a failed step (skipped is no failure), 1 once a step fails, 2 for
-an invalid call or an unknown step.
+an invalid call or an unknown step. The MCP tool `k_playbook_maintain` runs the same
+function and returns the same result per step ([mcp.md](./mcp.md#maintenance-run)). The
+steps that need AI -- sorting the findings in `keph:/queue/findings/` and working off the
+documentation orders for `code` -- are not steps of this run: the command `/k-maintenance`
+takes them over after calling the tool ([commands.md](./commands.md)).
 
 `docs-backup` does nothing and reports `übersprungen` when the backup is off or the block is
 missing. Otherwise it needs `kephalaion.ok` as in the briefing, checks the target and

@@ -311,8 +311,8 @@ func TestStdoutTraegtNurProtokoll(t *testing.T) {
 	responses := decodeResponses(t, stdout, 1, 2, 3)
 
 	tools, ok := result(t, responses[1])["tools"].([]any)
-	if !ok || len(tools) != 39 {
-		t.Fatalf("tools/list meldet nicht genau neununddreißig Werkzeuge: %v", responses[1])
+	if !ok || len(tools) != 40 {
+		t.Fatalf("tools/list meldet nicht genau vierzig Werkzeuge: %v", responses[1])
 	}
 	found := map[string]bool{}
 	for _, item := range tools {
@@ -364,6 +364,7 @@ func TestStdoutTraegtNurProtokoll(t *testing.T) {
 		"k_playbook_notify",
 		"k_playbook_findings_check",
 		"k_playbook_lock",
+		"k_playbook_maintain",
 	} {
 		if !found[name] {
 			t.Errorf("tools/list meldet %s nicht: %v", name, found)
@@ -400,8 +401,8 @@ func TestReviewWerkzeugeUeberMCPProtokoll(t *testing.T) {
 	responses := decodeResponses(t, stdout, 1, 2)
 
 	tools, ok := result(t, responses[1])["tools"].([]any)
-	if !ok || len(tools) != 39 {
-		t.Fatalf("tools/list meldet nicht genau neununddreißig Werkzeuge: %v", responses[1])
+	if !ok || len(tools) != 40 {
+		t.Fatalf("tools/list meldet nicht genau vierzig Werkzeuge: %v", responses[1])
 	}
 
 	resultsDir := mcpReviewResultsDir(root)
@@ -557,8 +558,8 @@ func TestProjectDirIstImSchemaOptional(t *testing.T) {
 			t.Errorf("%s: Beschreibung von projectDir beginnt nicht mit „Pflicht.“: %q", name, description)
 		}
 	}
-	if withProjectDir != 39 {
-		t.Errorf("%d Werkzeuge mit projectDir, erwartet 39", withProjectDir)
+	if withProjectDir != 40 {
+		t.Errorf("%d Werkzeuge mit projectDir, erwartet 40", withProjectDir)
 	}
 }
 
@@ -608,6 +609,7 @@ var projectDirCalls = []struct {
 	{name: "k_playbook_task_create", args: map[string]any{"title": "T", "name": "ohne-projectdir", "body": "Ein Satz.\n"}},
 	{name: "k_playbook_findings_check", args: map[string]any{}},
 	{name: "k_playbook_lock", args: map[string]any{"action": "status"}},
+	{name: "k_playbook_maintain", args: map[string]any{}},
 }
 
 // TestFehlendesProjectDirIstEingabefehler prüft über das Protokoll, dass ein

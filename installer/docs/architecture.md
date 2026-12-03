@@ -667,8 +667,10 @@ installer/
 │   ├── notify.go                Werkzeug k_playbook_notify (Hülle über notify.Send)
 │   ├── lock.go                  Werkzeug k_playbook_lock (Hülle über worklock, Halter
 │   │                            ist der Client-Prozess)
-│   └── findings.go              Werkzeug k_playbook_findings_check (Hülle über
-│                                project.CheckFindings, Ergebnis unter check)
+│   ├── findings.go              Werkzeug k_playbook_findings_check (Hülle über
+│   │                            project.CheckFindings, Ergebnis unter check)
+│   └── maintain.go              Werkzeug k_playbook_maintain (Hülle über
+│                                project.RunMaintenance, Fortschritt im Feld log)
 ├── internal/review/
 │   ├── run.go                   Läufe anlegen und auflisten, run.json
 │   ├── scanners.go              scanners.tsv lesen und prüfen: ein Aufruf je Job
@@ -2681,6 +2683,15 @@ Schritte ohne KI und ohne Rückfrage, damit ihn später ein Cron-Job aufrufen ka
   auch im Repository ohne ersten Commit. `check-ignore` auf die Markierung erkennt ein
   ignoriertes Ziel. Kein Reset, kein Stash, kein Push; Hooks laufen, ihr Scheitern ist ein
   gemeldeter Git-Fehler.
+- **MCP-Werkzeug.** `k_playbook_maintain` (`mcpserver/maintain.go`, Task 207) ruft dieselbe
+  `RunMaintenance` mit `only`, `dryRun` und `commit`. Weil stdout des Servers den
+  JSON-RPC-Strom trägt, gehen Fortschritt und Ausgabe des Exports (`Out`/`ErrOut`) in einen
+  gesperrten Puffer und kommen im Feld `log` zurück. `MaintenanceSelectionError` wird
+  `invalid_selection`, jeder andere Fehler von `RunMaintenance` `config_invalid`. Eine wörtlich
+  leere Liste `only` (`[]`) meldet das Werkzeug vorher als `invalid_input`: Sie ist ein
+  fehlerhafter Aufruf, kein falscher Schrittname. `RunMaintenance` selbst wiese sie als
+  `MaintenanceSelectionError` ab. Die KI-Schritte der Wartung (Befunde einordnen, Code-Doku) gehören nicht ins
+  Programm, sondern in den Command `/k-maintenance`, der als ersten Schritt dieses Werkzeug ruft.
 
 ## GitHub CLI
 

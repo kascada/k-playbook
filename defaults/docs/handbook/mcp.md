@@ -21,7 +21,8 @@ the start of a session,
 `k_playbook_github_test` for the test of the personal GitHub accesses against GitHub,
 `k_playbook_gui_status` for the state and the address
 of the project's interface, `k_playbook_notify` for a desktop notification on the
-machine the server runs on, and `k_playbook_lock` for the working-tree lock of `/k-task-run`.
+machine the server runs on, `k_playbook_lock` for the working-tree lock of `/k-task-run`, and
+`k_playbook_maintain` for the maintenance run without AI that `/k-maintenance` starts with.
 Every tool requires `projectDir`, because a stdio server must not assume that its process
 working directory is the target project. There is no fallback to that directory.
 
@@ -333,6 +334,7 @@ then nothing is written and the interface says so.
 | `k_playbook_findings_check` | the preflight of the finding queue before `/k-befunde-einordnen`: sync the replica, check the rights `read`, `write`, `supersede`, every entry under `queue/findings/` and every finding; under `check` the result `ready`, `problems`, `sync`, `rights`, `total`, `byUser`, `skipped`, `findings`; like `k-playbook findings check --json` ([below](#findings-preflight)) |
 | `k_playbook_notify` | show the user a desktop notification (`title`, `body`, optional `sound`) on the machine the server runs on; `no_channel` when that machine has no way to the user, like `k-playbook notify` |
 | `k_playbook_lock` | the lock of the project's working tree held by `/k-task-run`: `action` `acquire`, `wait`, `check`, `release` or `status`; a token on taking, the holder when busy, `held` or `lost` with a reason on `check`; like `k-playbook lock` ([below](#working-tree-lock)) (task 171) |
+| `k_playbook_maintain` | the maintenance run of the project without AI, the same function as `k-playbook maintain` (task 207): without `only` the daily program from `maintenance.daily`, `only` picks steps (an empty list is `invalid_input`, an unknown step `invalid_selection`), `dryRun` and `commit` as `--dry-run` and `--commit`; answer `selection`, `steps` (each `step`, `status`, `reason`, `notes`), `failed` and `log` with the progress and the export's output ([below](#maintenance-run)) |
 
 There is deliberately no `k_playbook_review_next_steps` tool yet. The orchestrating command
 reads the status and makes its own decision from it.
@@ -1887,6 +1889,38 @@ The subcommand `k-playbook lock <action> [--token …] [--seconds …] [--force]
 long-lived holder process; a lock it takes is always `uncertain`. Exit code 3 for `busy` and
 `lost`. When a session ended without releasing, the user frees the lock with
 `k-playbook lock release --force`.
+
+### Maintenance Run
+
+`k_playbook_maintain` is a thin wrapper over `project.RunMaintenance`
+(`mcpserver/maintain.go`), the function behind `k-playbook maintain` (task 207). The contract
+of the steps, the block `maintenance:` and the backup target stands in
+[`k-playbook-format.md`](./k-playbook-format.md#maintenance); the tool adds nothing to it.
+`/k-maintenance` calls it as its first step, with `projectDir` only, and then runs the steps
+that need AI -- sorting the findings and the code documentation -- from the texts of
+`/k-befunde-einordnen` and `/k-docs-code` ([commands.md](./commands.md)). The program stays
+free of AI.
+
+Input: `projectDir`, `only` (a list of step names, like `--only`; absent means the daily
+program), `dryRun` and `commit`. An empty list `only` is a call error and not the daily
+program: whoever names `only` wants a selection.
+
+The answer is `{ok: true, tool, projectDir, dryRun, selection, steps, failed, log}`:
+
+| Field | Meaning |
+|---|---|
+| `selection` | where the selection came from: `--only`, `maintenance.daily` or the default daily program |
+| `steps` | per step in the fixed order `step`, `status` (`erfolgreich`, `übersprungen`, `Fehler`), `reason` and `notes` |
+| `failed` | at least one step failed -- not a tool error; the envelope stays `ok: true` |
+| `log` | the progress lines and the output of the export subprocess (`kephalaion node dir pull`), which the subcommand writes to stdout and stderr |
+
+The server speaks JSON-RPC over stdout, so nothing of the run may reach it: the progress and
+the export's stdout and stderr go into one locked buffer and come back as `log`.
+
+Error codes: `invalid_input` (missing `projectDir`, empty `only`), `project_not_found`,
+`invalid_selection` (an unknown step in `only` or `maintenance.daily`, exit 2 of the
+subcommand; nothing ran) and `config_invalid` (the configuration or its block `maintenance:`
+cannot be read; nothing ran).
 
 ## Inspecting What the Server Offers
 
