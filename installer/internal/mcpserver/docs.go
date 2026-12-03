@@ -57,7 +57,10 @@ const docReadDescription = "Liest, was hinter einem Verweis im Präfixschema ste
 	"gegeneinander aufgelöst, dieselbe Überlagerung wie documents in k_playbook_briefing: eine lokale Datei ersetzt " +
 	"die gleichnamige mitgelieferte, eine leere schaltet sie ab; die lokale Fassung von instructions und reviews " +
 	"liegt in der Collection des Projekts unter keph:/k-playbook/<sorte>/; guidelines/ gibt es nur mitgeliefert, " +
-	"ohne lokale Fassung. Sorten unter k-playbook:: instructions/, " +
+	"ohne lokale Fassung. Über beiden liegen für instructions/always/ und instructions/on-demand/ die eigenen " +
+	"Anweisungen des Users unter keph:/user/<user>/instructions/, rein ergänzend: ein neuer Name kommt hinzu " +
+	"(origin user), ein gleicher ergänzt den Eintrag darunter als Nachsatz bzw. eigener Teil dahinter (user+), " +
+	"eine leere eigene Datei schaltet nichts ab und steht unter problems. Sorten unter k-playbook:: instructions/, " +
 	"reviews/, guidelines/, commands/ (der Text eines Commands, dessen Hülle beim Assistenten liegt), dazu " +
 	"docs/<pfad>/README.md — die Vorlage für keph:/docs/<pfad>/README.md — und docs/handbook/<seite>.md — eine Seite " +
 	"des Handbuchs von k-playbook —, beides nur mitgeliefert, ohne lokale Fassung. " +

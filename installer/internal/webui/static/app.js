@@ -1014,11 +1014,16 @@ async function loadContext() {
   }
 }
 
-// Herkunft eines Katalogeintrags in Worten.
+// Herkunft eines Katalogeintrags in Worten. user und user+ sind die
+// Nutzer-Ebene der Anweisungen (Task 206); die Kataloge selbst tragen sie
+// nicht, die Wörter stehen hier, damit eine solche Herkunft nie unbeschriftet
+// erscheint.
 const ORIGIN_LABELS = {
   dist: "mitgeliefert",
   local: "projekteigen",
   override: "projekteigen, ersetzt mitgeliefert",
+  user: "eigene Anweisung (Nutzer)",
+  "user+": "eigene Ergänzung (Nutzer)",
 };
 
 // Reihenfolge und Beschriftung der Katalogsorten. Die Antwort ist ein Objekt

@@ -92,7 +92,7 @@ func TestDefaultsEinstiegsdateiKPlaybook(t *testing.T) {
 	const name = "k-playbook.md"
 	const ref = "k-playbook:/instructions/on-demand/" + name
 
-	entries, err := briefingEntries(layers, catalogKind{name: "on-demand", dirName: briefingOnDemandDir, suffix: ".md"})
+	entries, _, err := briefingEntries(layers, catalogKind{name: "on-demand", dirName: briefingOnDemandDir, suffix: ".md"})
 	if err != nil {
 		t.Fatalf("Auf Abruf listen: %v", err)
 	}

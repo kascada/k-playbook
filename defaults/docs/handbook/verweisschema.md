@@ -12,7 +12,7 @@ Decided 2026-10-14 (task 087). The version for sessions is
 | Prefix | Meaning | Example |
 |---|---|---|
 | `project:` | a file in the project, path from the project root | `project:/scripts/123.sh` |
-| `k-playbook:` | resolved by k-playbook, local before shipped (`guidelines/`, `docs/` and `testdata/` shipped only) | `k-playbook:/instructions/on-demand/befunde.md`, `k-playbook:/guidelines/betrieb.md` |
+| `k-playbook:` | resolved by k-playbook, local before shipped (`guidelines/`, `docs/` and `testdata/` shipped only); for `instructions/always/` and `instructions/on-demand/` the own instructions of the user add to both | `k-playbook:/instructions/on-demand/befunde.md`, `k-playbook:/guidelines/betrieb.md` |
 | `k-playbook:` with a trailing `/` | a directory, assembled into one text -- only directories on a fixed list, today only `instructions/always/` | `k-playbook:/instructions/always/` |
 | `keph:` | the project's collection in Kephalaion | `keph:/docs/manual/abc.md` |
 | `keph:` with a trailing `/` | a directory in the project's collection, listed with Kephalaion `list` (`recursive`, `frontmatter`), its documents read one by one | `keph:/docs/` |
@@ -99,6 +99,10 @@ keph:/user/~/workbench/
 - References that k-playbook hands out itself, for example when it creates a task, carry the
   real name (`keph:/user/kamran/tasks/088-name.md`). The placeholder is for text written once
   for every user.
+- The user layer behind `k-playbook:/instructions/…` (see [The user
+  layer](#the-user-layer)) reads `user/<kephalaion.user>/instructions/` the same way: its
+  `location` carries the real name (`keph:/user/kamran/instructions/on-demand/x.md`), and
+  text written for every user names the place as `keph:/user/~/instructions/`.
 
 The user area itself — `user/<name>/<kind>/` with `tasks/` and `workbench/`, each numbered
 project-wide and with a `done/` — and the tools that create, list and move its documents are
@@ -248,7 +252,7 @@ keeps the default. With the raw text there are no include errors.
 
 **`includes` in the answer.** The inserted targets in reading order, each with `ref`
 (canonical, resolved -- relative made absolute, `~` replaced), `origin` (`dist`, `local`,
-`override`, `project`, `keph`; empty for an assembled directory as target, whose parts are
+`override`, `user`, `user+`, `project`, `keph`; empty for an assembled directory as target, whose parts are
 not listed individually), `location` (for a local target from the project collection its
 `keph:` reference, see below), `depth` and `disabled`. Always present, `[]` without includes and
 with `includes: false`. `parts` remains what it is: the parts of a directory.
@@ -268,7 +272,8 @@ the commands.
 
 ## Resolving `k-playbook:`
 
-Two layers, compared by name:
+Two layers, compared by name — for `instructions/always/` and `instructions/on-demand/` a third
+one above them, the user layer, which only adds (see [The user layer](#the-user-layer)):
 
 | Layer | Directory | Origin |
 |---|---|---|
@@ -354,6 +359,43 @@ directories on the list:
 - The frontmatter of each part is removed before the parts are joined.
 - A directory with only disabled parts, or with none, yields an empty text, not an error;
   the disabled parts are listed in `parts`.
+
+### The user layer
+
+Above both layers, and only for the directories `instructions/always/` and
+`instructions/on-demand/` (`docUserLayerDirs` in `installer/internal/project/userlayer.go`),
+lie the own instructions of the user that Kephalaion names, read from
+`user/<kephalaion.user>/instructions/` of the project collection (task 206). The restriction
+sits inside the overlay itself (`overlayDocDir`, `resolveDocFile`), like the rule for
+`docDistOnlyKinds`; review recipes, guidelines, commands, includes and the catalogs never see
+own files, wherever they lie.
+
+| Layer | Directory | Origin |
+|---|---|---|
+| user | `instructions/always/` and `instructions/on-demand/` from `keph:/user/<user>/instructions/` | `user`, or `user+` when it supplements an effective entry of the same name below |
+
+The layer only adds:
+
+- **New name:** added, origin `user`.
+- **Same name in `always/`:** both parts apply; the own part stands directly behind the other
+  one (`user+`). Numbers and order follow the rules below across all three layers; by
+  convention own parts use numbers from 2000.
+- **Same name for a single file** (an `on-demand/` file, or one part of `always/` read as a
+  file): the effective file below is delivered unchanged, frontmatter included, followed by a
+  blank line and the body of the own file without its frontmatter; includes in it are
+  expanded like in the rest. `parts` names both, the own one last (`user+`). Is the file below
+  disabled, the own file stands alone (`user`).
+- **Empty own file** (same definition of empty as below): it disables nothing; it is skipped and
+  reported under `problems`. An own file that is the only candidate and empty is `not_found`,
+  with the reason in the message.
+
+The layer reads through the access to the collection that `keph:` references use
+(`DocLayers.Keph`, opened once per resolution) and opens none of its own. It never makes a
+read or the briefing fail: without Kephalaion, without a valid `kephalaion.user`, or without
+`user/<user>/instructions/` it is empty and silent — what applies is decided by the other
+layers, as before. If listing or reading it fails while the collection is reachable, that is an
+entry under `problems`, and everything else comes unchanged. `location` is the `keph:`
+reference of the own file with the real user name.
 
 ### Numbers are part of the name
 

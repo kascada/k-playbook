@@ -2352,6 +2352,10 @@ func originLabel(origin string) string {
 		return "projekteigen"
 	case "override":
 		return "projekteigen, ersetzt mitgeliefert"
+	case project.DocOriginUser:
+		return "eigene Anweisung (Nutzer)"
+	case project.DocOriginUserPlus:
+		return "eigene Ergänzung (Nutzer)"
 	default:
 		return origin
 	}

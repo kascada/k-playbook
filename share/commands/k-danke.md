@@ -92,6 +92,12 @@ behobener Fehler als bloße Feststellung, eine einmalige Störung —, kommt nic
 Queue, sondern in die Workbench oder nirgendwohin. Steckt ein bleibender Kern darin,
 schreib den Kern.
 
+Ein Fehler oder Wunsch, der noch erledigt werden soll, ist nie ein Befund — auch nicht als
+Nachtrag. Prüfe für jeden Fehler, den die Sitzung gefunden hat, ob er behoben ist oder als
+Task, Todo oder Meldung steht. Steht er nirgends, oder steht er nur in einem Befund dieser
+Sitzung, nenne ihn dem Nutzer und biete an, ihn anzulegen
+(`k-playbook:/instructions/on-demand/befunde.md`, „Fehler sind keine Befunde“).
+
 Trage Fehlendes als neue Befunde nach, mit `entstanden: k-danke`. Ohne Rückfrage, aber
 melde je Befund eine Zeile. Vorhandene Befunde werden dabei nicht geändert.
 

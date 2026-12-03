@@ -727,7 +727,7 @@ func TestDocRefSortenReviewsGuidelines(t *testing.T) {
 		t.Errorf("nur lokale Guideline: %v", err)
 	}
 	// Dasselbe über das Verzeichnis, wie das Briefing es listet.
-	entries, _, err := overlayDocDir(layers, "guidelines", nil)
+	entries, _, _, err := overlayDocDir(layers, "guidelines", nil)
 	if err != nil {
 		t.Fatalf("overlayDocDir: %v", err)
 	}

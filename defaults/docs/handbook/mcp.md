@@ -846,10 +846,12 @@ parts, problems, includes, totalLines, revision}`:
   even when every part is disabled; `project:` and `keph:` never disable, an empty file is
   empty content.
 - `parts` -- the parts involved, in the order of the content, each with `name`, `origin`
-  (`dist`, `local`, `override`, `project`, `keph`) and `disabled`; a single file has exactly
-  one. Always present, `[]` for a directory without parts.
+  (`dist`, `local`, `override`, `user`, `user+`, `project`, `keph`), `location` and `disabled`;
+  a single file has exactly one, or two when an own instruction of the user supplements it
+  (the own one last, `user+`). Always present, `[]` for a directory without parts.
 - `problems` -- what was skipped: files without a leading number in an assembled directory,
-  and parts of one whose include failed (with the chain). Always present, `[]` when nothing
+  parts of one whose include failed (with the chain), and empty or unreadable own
+  instructions of the user. Always present, `[]` when nothing
   was skipped. The subcommand writes `hint` and `problems` to stderr and keeps stdout for the
   content; exit 0.
 - `includes` -- the inserted targets in reading order, each with `ref` (resolved), `origin`,
@@ -1512,9 +1514,9 @@ to report:
 | `now` | the moment of the call in the machine's time zone: `date` (`YYYY-MM-DD`) and `timestamp` (RFC 3339) -- the date a session writes into logs and names instead of guessing it |
 | `project` | `dir` (the main directory, where `.k-playbook/K-PLAYBOOK.yaml` lies; always present), `repoRoot`, `vcs` and `languages`. `available` is `false` with `message` when the configuration is unreadable, of an unknown version or names an inadmissible language -- a state like `work.available`, not an error: `dir` stays, the other fields and `links` are absent, the rest of the briefing stays, `ok` stays `true`, the subcommand exits 0 |
 | `kephalaion` | `ok` (whether `keph:` references are reachable), `message` (the sentence for the state, with the remedy on an error), `address` (`<hub>:<collection>`, the value for `collection` in the Kephalaion tools) and `user` (the own Kephalaion user, what `~` stands for; only with `ok`) |
-| `documents.always` | the assembled directory `k-playbook:/instructions/always/`: `ref`, `content` (the assembled text — parts without frontmatter, include lines replaced, disabled and empty parts skipped, joined by a blank line; `""` without parts; identical to what `k_playbook_doc_read` returns for `ref`), `parts` in the order of the text, `problems` (files without a leading number and parts whose include failed, each skipped — the briefing still comes about) |
+| `documents.always` | the assembled directory `k-playbook:/instructions/always/`: `ref`, `content` (the assembled text — parts without frontmatter, include lines replaced, disabled and empty parts skipped, joined by a blank line; `""` without parts; identical to what `k_playbook_doc_read` returns for `ref`), `parts` in the order of the text, `problems` (files without a leading number, parts whose include failed, and empty or unreadable own instructions of the user from `always/` and `on-demand/`, each skipped — the briefing still comes about) |
 | `documents.onDemand`, `.reviews`, `.guidelines` | the entries of the kind, sorted by name, each a file to read on its own; `reviews` follows the catalog pattern `review-*.md`, `README.md`, dotfiles and subdirectories never appear |
-| each entry | `ref` (`k-playbook:/<kind>/<name>`), `title` (frontmatter `title`, else the first heading of any level, else the file name), `description` (frontmatter `description`, else `""`), `origin` (`dist`, `local`, `override`, or `disabled` for an entry an empty local file switched off; always `dist` under `documents.guidelines`, a kind without a local layer since task 148) |
+| each entry | `ref` (`k-playbook:/<kind>/<name>`), `title` (frontmatter `title`, else the first heading of any level, else the file name), `description` (frontmatter `description`, else `""`), `origin` (`dist`, `local`, `override`, or `disabled` for an entry an empty local file switched off; for instructions also `user` for an own instruction of the user and `user+` for one that supplements an entry of the same name below; always `dist` under `documents.guidelines`, a kind without a local layer since task 148), `location` (the `keph:` reference of a project-owned entry or of the own instruction) |
 | `work.available` | whether the project's collection could be read; `false` with `work.message` when `kephalaion.ok` is not true, the node cannot be reached or a listing fails -- a state, not an error |
 | `work.user` | the own Kephalaion user whose work is listed |
 | `work.tasks`, `work.workbench` | the own open tasks (`user/~/tasks/`), ordered by number, and active workbench topics (`user/~/workbench/`), ordered by last change with the newest first -- **at most 10 each** (`BriefingWorkLimit`), each `ref` (with the real user name), `title` (frontmatter `title`, else the file name), `updated` and `problem` (unreadable frontmatter or a title that looks cut off at ` #`, as in `k_playbook_doc_list`; absent otherwise -- the plain text appends it to the line after ` — `); "open" and "active" mean not in `done/`, a `status` frontmatter plays no role |

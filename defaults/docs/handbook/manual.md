@@ -126,7 +126,10 @@ different project.
 
 Both levels reach a session through the briefing and through references
 (`k-playbook:/instructions/…`); a project-owned document of the same name
-replaces the shipped one, an empty one disables it. `AGENTS.md` in the project root receives
+replaces the shipped one, an empty one disables it. Above both, each user can keep own
+instructions under `keph:/user/<user>/instructions/` that apply only to them in this project
+and only add, never replace or disable; `/k-instructions` creates them (details in
+[`verweisschema.md`](./verweisschema.md#the-user-layer)). `AGENTS.md` in the project root receives
 only a short prompt that names `k-playbook briefing`; existing content remains
 untouched.
 
@@ -170,7 +173,7 @@ The complete index is in [`commands.md`](./commands.md). The groups are:
 
 | Group | Commands | Purpose |
 |---|---|---|
-| Project | `/k-gui` | Start the interface, check and set up project state |
+| Project | `/k-gui`, `/k-instructions` | Start the interface, check and set up project state; keep your own instructions for this project |
 | Docs | `/k-docs`, `/k-docs-code`, `/k-docs-tools`, `/k-doc-inventory` | Check and document project knowledge by origin in `keph:/docs/` |
 | Code review | `/k-review`, `/k-audit`, `/k-remediation` | Run reviews, turn findings into approved tasks, and tick off the stored result (`/k-audit` is temporarily unavailable) |
 | Task flow | `/k-task-create`, `/k-task-refine`, `/k-task-run`, `/k-todo`, `/k-feedback` | Create, harden, and execute planned work; report bugs and wishes someone else is to handle |

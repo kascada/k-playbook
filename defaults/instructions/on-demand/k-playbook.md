@@ -1,6 +1,6 @@
 ---
 title: "Wie k-playbook aufgebaut ist"
-description: "Was wo liegt (Programm, Hub, Projekt), wie Anweisungen zusammengebaut, überlagert und abgeschaltet werden, wohin die Teile einer AGENTS.md gehören und was in die Queue kommt — der Einstieg, bevor du über k-playbook Auskunft gibst oder eine Projektregel anlegst, änderst, verschiebst oder abschaltest; für Einzelheiten verweist er ins Handbuch."
+description: "Was wo liegt (Programm, Hub, Projekt), wie Anweisungen zusammengebaut, überlagert und abgeschaltet werden und wie eigene Anweisungen je Nutzer sie ergänzen, wohin die Teile einer AGENTS.md gehören und was in die Queue kommt — der Einstieg, bevor du über k-playbook Auskunft gibst oder eine Projektregel anlegst, änderst, verschiebst oder abschaltest; für Einzelheiten verweist er ins Handbuch."
 ---
 
 ## Wie k-playbook aufgebaut ist
@@ -39,8 +39,9 @@ Die vollständige Liste der Ablageorte steht in `k-playbook:/guidelines/betrieb.
 
 Anweisungen liegen in zwei Verzeichnissen, `always/` und `on-demand/`, und jedes hat zwei
 Ebenen: die mitgelieferte auf dem Hub und die projekteigene in der Collection des Projekts unter
-`keph:/k-playbook/instructions/always/` und `keph:/k-playbook/instructions/on-demand/`. Gelesen
-werden beide Ebenen zusammen über `k-playbook:/instructions/…`; die Überlagerung rechnet
+`keph:/k-playbook/instructions/always/` und `keph:/k-playbook/instructions/on-demand/`. Darüber
+liegt als dritte Ebene, nur für dich, die Nutzer-Ebene (unten „Eigene Anweisungen“). Gelesen
+werden alle Ebenen zusammen über `k-playbook:/instructions/…`; die Überlagerung rechnet
 k-playbook.
 
 **`always/` gilt in jeder Sitzung.**
@@ -79,9 +80,11 @@ k-playbook.
   einem Always-Teil ein Satz, der sagt, wann sie zu lesen ist.
 
 **Was gilt, zeigt das Briefing.** Jeder Eintrag nennt seine Herkunft: `dist` (mitgeliefert),
-`local` (nur projekteigen), `override` (projekteigen ersetzt mitgeliefert) oder `disabled`
-(abgeschaltet), bei einem projekteigenen Eintrag auch seinen `keph:`-Ort. Eine Anweisung liest
-du deshalb immer über `k-playbook:`, nie selbst aus `keph:/k-playbook/`.
+`local` (nur projekteigen), `override` (projekteigen ersetzt mitgeliefert), `disabled`
+(abgeschaltet), `user` (eigene Anweisung) oder `user+` (eigene Ergänzung), bei einem
+projekteigenen Eintrag und einer eigenen Anweisung auch seinen `keph:`-Ort. Eine Anweisung liest
+du deshalb immer über `k-playbook:`, nie selbst aus `keph:/k-playbook/` oder
+`keph:/user/~/instructions/`.
 
 **Anlegen, ändern, abschalten.** Mitgeliefertes wird nie geändert. Eine projekteigene Anweisung
 legst du in der Collection des Projekts an (Kephalaion `create`, später `write`; `collection`
@@ -89,6 +92,31 @@ gleich `kephalaion.address`, `name` etwa `k-playbook/instructions/always/1000-<t
 gilt für alle, die im Projekt arbeiten. Wer eine mitgelieferte Anweisung ersetzt, übernimmt den
 ganzen Text; spätere Verbesserungen am Original erreichen die Kopie nicht mehr. Eine
 projekteigene Anweisung schaltest du ab, indem du sie löschst.
+
+**Eigene Anweisungen.** Jeder Nutzer kann in einem Projekt eigene Regeln festlegen, die nur für
+ihn gelten: unter `keph:/user/~/instructions/always/` und `keph:/user/~/instructions/on-demand/`
+in der Collection des Projekts, `~` ist `kephalaion.user`. Sie gelten nur in diesem Projekt und
+nur für diesen User. Die Rangfolge ist mitgeliefert, dann Projekt, dann Nutzer; die Nutzer-Ebene
+ist rein ergänzend:
+
+- Ein neuer Name kommt hinzu, Herkunft `user`.
+- In `always/` stehen bei gleichem Namen beide Teile, der eigene unmittelbar hinter dem
+  anderen, Herkunft `user+`. Dieselben Namensregeln gelten: Ziffer vorn, numerisch sortiert über
+  alle Ebenen; Konvention sind Nummern ab 2000, hinter den Teilen des Projekts.
+- In `on-demand/` kommt bei gleichem Namen die wirksame Fassung darunter, dahinter die eigene
+  Datei als Ergänzung ohne ihr Frontmatter, Herkunft `user+`. Ist die Fassung darunter
+  abgeschaltet, steht die eigene allein (`user`).
+- Eine eigene Datei ersetzt nichts und schaltet nichts ab. Eine leere eigene Datei wird
+  übergangen und als Problem gemeldet.
+- Nur Anweisungen haben eine Nutzer-Ebene, keine Reviews, Leitlinien, Commands oder Bausteine.
+- Ohne Kephalaion oder ohne `kephalaion.user` gibt es keine; Briefing und Lesewege brechen
+  ihretwegen nicht ab. Lässt sie sich nicht lesen, steht das unter den Problemen.
+
+Eigene Anweisungen gelten nur für dich, sind aber für alle mit Leserecht auf die Collection
+lesbar: Schreib nichts Vertrauliches hinein. Was dem Team nützt, gehört als Projektregel nach
+`keph:/k-playbook/instructions/`. Angelegt, geändert und gelöscht werden eigene Anweisungen mit
+`/k-instructions`; er erklärt `always/` und `on-demand/` und legt bei einer eigenen Anweisung auf
+Abruf den Satz mit an, der sagt, wann sie zu lesen ist.
 
 **Includes.** Eine Zeile `include: <verweis>` am Zeilenanfang, mit genau einem Argument, wird
 vor der Ausgabe durch den Rumpf des Ziels ersetzt, ohne dessen Frontmatter. Das gilt für jedes

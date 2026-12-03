@@ -248,7 +248,10 @@ type BriefingAssembled struct {
 	// übergangen. Leer ohne aufgenommene Teile.
 	Content string          `json:"content"`
 	Parts   []BriefingEntry `json:"parts"`
-	// Problems nennt, was übergangen wurde — eine Datei ohne Ziffer vorn.
+	// Problems nennt, was übergangen wurde — eine Datei ohne Ziffer vorn,
+	// ein Teil, dessen Include scheiterte, eine leere oder unlesbare eigene
+	// Datei der Nutzer-Ebene. Auch was die Nutzer-Ebene unter on-demand/
+	// übergeht, steht hier; jede Meldung nennt ihren Verweis.
 	Problems []string `json:"problems"`
 }
 
@@ -261,11 +264,14 @@ type BriefingEntry struct {
 	Title string `json:"title"`
 	// Description ist die Beschreibung aus dem Frontmatter, sonst leer.
 	Description string `json:"description"`
-	// Origin ist die Herkunft: dist, local, override oder disabled.
+	// Origin ist die Herkunft: dist, local, override, disabled, oder für die
+	// Nutzer-Ebene user (eigene Datei für sich) und user+ (eigene Datei, die
+	// einen gleichnamigen Eintrag darunter ergänzt).
 	Origin string `json:"origin"`
 	// Location ist bei local, override und disabled der Ort des
 	// projekteigenen Teils als keph:-Verweis (keph:/k-playbook/<pfad>), wenn
-	// er in der Collection liegt; sonst leer.
+	// er in der Collection liegt, bei user und user+ der Ort der eigenen
+	// Datei (keph:/user/<user>/instructions/<pfad>); sonst leer.
 	Location string `json:"location,omitempty"`
 }
 
@@ -378,11 +384,14 @@ func BuildBriefingFrom(ctx context.Context, projectDir string, startDir string) 
 		{catalogKindNamed("reviews"), &briefing.Documents.Reviews},
 		{guidelinesKind, &briefing.Documents.Guidelines},
 	} {
-		entries, err := briefingEntries(layers, item.kind)
+		entries, problems, err := briefingEntries(layers, item.kind)
 		if err != nil {
 			return Briefing{}, briefingError(err)
 		}
 		*item.target = entries
+		// Was die Nutzer-Ebene unter on-demand/ übergeht, steht bei den
+		// bestehenden Problemen: Das Briefing hat dafür nur die unter always.
+		briefing.Documents.Always.Problems = append(briefing.Documents.Always.Problems, problems...)
 	}
 
 	briefing.Work = briefingWork(ctx, projectDir)
@@ -592,17 +601,18 @@ func briefingAssembled(ctx context.Context, layers DocLayers, dir string) (Brief
 }
 
 // briefingEntries listet die Einträge einer Sorte, nach Namen sortiert, mit
-// dem Muster der Sorte gefiltert wie im Katalog.
-func briefingEntries(layers DocLayers, kind catalogKind) ([]BriefingEntry, error) {
-	resolved, _, err := overlayDocDir(layers, kind.dirName, func(name string) bool { return isCatalogEntry(name, kind) })
+// dem Muster der Sorte gefiltert wie im Katalog. Das zweite Ergebnis sind die
+// Probleme der Nutzer-Ebene (overlayDocDir), leer bei Sorten ohne sie.
+func briefingEntries(layers DocLayers, kind catalogKind) ([]BriefingEntry, []string, error) {
+	resolved, problems, _, err := overlayDocDir(layers, kind.dirName, func(name string) bool { return isCatalogEntry(name, kind) })
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	entries := make([]BriefingEntry, 0, len(resolved))
 	for _, item := range resolved {
 		entries = append(entries, briefingEntry(kind.dirName, item))
 	}
-	return entries, nil
+	return entries, problems, nil
 }
 
 // briefingEntry macht aus einem aufgelösten Eintrag die Zeile im Briefing.

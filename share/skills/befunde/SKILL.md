@@ -30,6 +30,10 @@ Immer wenn eine Arbeit Wissen erzeugt, das die nächste Sitzung sonst neu erarbe
 Nicht anwenden bei reiner Umsetzung nach bekanntem Muster, bei Formatierungen und
 überall dort, wo nichts herausgefunden, sondern nur ausgeführt wurde.
 
+**Ein Fehler, der behoben werden soll, ist nie ein Befund.** Er wird behoben oder als Task,
+Todo oder Meldung angelegt, damit er nicht liegen bleibt; ein Befund hält nur Wissen für
+später fest. Wie das geht, steht in der Anweisung unter „Fehler sind keine Befunde“.
+
 ## Anweisung
 
 Verbindlich ist `k-playbook:/instructions/on-demand/befunde.md`. Lies sie mit

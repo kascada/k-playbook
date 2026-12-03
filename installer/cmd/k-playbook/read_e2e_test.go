@@ -424,3 +424,46 @@ func TestReadZeilenUndAbschnitt(t *testing.T) {
 		t.Fatal("--lines ohne Wert angenommen")
 	}
 }
+
+// read löst die eigenen Anweisungen wie das Briefing auf (Task 206): eine
+// eigene Datei ergänzt die Fassung darunter als Nachsatz, eine leere wird auf
+// stderr gemeldet, im JSON mit Herkunft und Ort.
+func TestReadNutzerEbene(t *testing.T) {
+	readProject(t)
+	stubUserInstructions(t, map[string]string{
+		"on-demand/thema.md":   "---\ntitle: Ignoriert\n---\n\nMeine Ergänzung.\n",
+		"always/2000-meins.md": "Meine Regel.\n",
+		"always/300-leer.md":   "",
+	})
+
+	stdout, stderr, err := runReadCaptured(t, "k-playbook:/instructions/on-demand/thema.md")
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if stdout != "---\ntitle: Thema\ndescription: D\n---\n\n## Thema\n\nMeine Ergänzung.\n" || stderr != "" {
+		t.Errorf("thema.md:\n%s\nstderr: %s", stdout, stderr)
+	}
+
+	stdout, stderr, err = runReadCaptured(t, "k-playbook:/instructions/always/")
+	if err != nil {
+		t.Fatalf("read always/: %v", err)
+	}
+	if !strings.HasSuffix(stdout, "## B lokal\n\nText.\n\nMeine Regel.\n") ||
+		!strings.Contains(stderr, "Hinweis: k-playbook:/instructions/always/300-leer.md (Nutzer keph:/user/kamran/instructions/always/300-leer.md): die eigene Datei ist leer") {
+		t.Errorf("always/:\n%s\nstderr: %s", stdout, stderr)
+	}
+
+	stdout, _, err = runReadCaptured(t, "--json", "k-playbook:/instructions/on-demand/thema.md")
+	if err != nil {
+		t.Fatalf("read --json: %v", err)
+	}
+	var result project.DocResult
+	if err := json.Unmarshal([]byte(stdout), &result); err != nil {
+		t.Fatalf("JSON: %v", err)
+	}
+	want := []project.DocPart{{Name: "thema.md", Origin: project.DocOriginDist},
+		{Name: "thema.md", Origin: project.DocOriginUserPlus, Location: "keph:/user/kamran/instructions/on-demand/thema.md"}}
+	if !reflect.DeepEqual(result.Parts, want) {
+		t.Errorf("parts: %+v", result.Parts)
+	}
+}

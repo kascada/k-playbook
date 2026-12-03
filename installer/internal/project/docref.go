@@ -33,7 +33,9 @@ import (
 // instructions/, includes/ und reviews/ aus der Collection des Projekts unter
 // k-playbook/ (projectlayer.go) und für commands/ aus .k-playbook/commands/.
 // Wer aufruft, sieht davon nichts; er bekommt den Inhalt mit lokal und
-// mitgeliefert schon gegeneinander aufgelöst.
+// mitgeliefert schon gegeneinander aufgelöst. Über beiden liegt für
+// instructions/always/ und instructions/on-demand/ die Nutzer-Ebene, rein
+// ergänzend und nur für den eigenen User (userlayer.go, Task 206).
 //
 // Die Überlagerungsregel ist eine für alle: overlayDocDir legt die beiden
 // Ebenen eines Verzeichnisses übereinander — gleicher Name gewinnt lokal, ein
@@ -282,6 +284,11 @@ type DocSource interface {
 type DocLayers struct {
 	Dist  DocSource
 	Local DocSource
+	// User ist die Nutzer-Ebene über beiden (userlayer.go): eigene
+	// Anweisungen unter user/<user>/instructions/ der Collection, gefragt nur
+	// für die Verzeichnisse in docUserLayerDirs; nil, wenn es keine gibt.
+	// Ihre Fehler brechen nichts ab, sie stehen unter problems.
+	User DocSource
 	// Project ist die Wurzel des Projekts (das Verzeichnis von
 	// K-PLAYBOOK.yaml); nil, wenn es keine gibt — dann ist jeder
 	// project:-Verweis not_found.
@@ -297,15 +304,23 @@ type DocLayers struct {
 // projekteigene Ebene (siehe NewProjectLocalDocSource — teils in der
 // Collection des Projekts, teils auf der Platte), das
 // Projekt selbst ab seiner Wurzel und, auf Abruf, seine Collection
-// (OpenKephDocs).
+// (OpenDocLayersKeph). Die Nutzer-Ebene liest über denselben gemerkten Zugang
+// wie keph:-Verweise, sie öffnet keinen eigenen.
 func ProjectDocLayers(projectDir string) DocLayers {
+	keph := memoKephDocs(func() (KephDocs, error) { return OpenDocLayersKeph(projectDir) })
 	return DocLayers{
 		Dist:    NewProjectDefaultsSource(projectDir),
 		Local:   NewProjectLocalDocSource(projectDir),
+		User:    NewKephUserDocSource(keph),
 		Project: NewDiskDocSource(projectDir),
-		Keph:    memoKephDocs(func() (KephDocs, error) { return OpenKephDocs(projectDir) }),
+		Keph:    keph,
 	}
 }
+
+// OpenDocLayersKeph ist der Zugang zur Collection hinter ProjectDocLayers —
+// für keph:-Verweise und die Nutzer-Ebene. Austauschbar, damit Tests den Node
+// nicht fragen.
+var OpenDocLayersKeph = OpenKephDocs
 
 // memoKephDocs öffnet den Zugang höchstens einmal je DocLayers — auch das
 // Ergebnis „nicht bereit“ bleibt stehen. Der Zugang fragt den Node; mehrere
@@ -485,9 +500,10 @@ type DocPart struct {
 	Name   string `json:"name"`
 	Origin string `json:"origin"`
 	// Location ist der Ort eines projekteigenen Teils (local, override, auch
-	// abgeschaltet) als keph:-Verweis, etwa keph:/k-playbook/reviews/x.md;
-	// leer beim Mitgelieferten und bei Teilen, die nicht in der Collection
-	// liegen.
+	// abgeschaltet) als keph:-Verweis, etwa keph:/k-playbook/reviews/x.md,
+	// bei der Nutzer-Ebene (user, user+) der Ort der eigenen Datei, etwa
+	// keph:/user/kamran/instructions/on-demand/x.md; leer beim
+	// Mitgelieferten und bei Teilen, die nicht in der Collection liegen.
 	Location string `json:"location,omitempty"`
 	Disabled bool   `json:"disabled,omitempty"`
 }
@@ -532,8 +548,8 @@ type DocInclude struct {
 	// Ref ist das Ziel in kanonischer Form, aufgelöst — relativ gegen das
 	// einbindende Dokument, ~ durch den User ersetzt.
 	Ref string `json:"ref"`
-	// Origin ist die Herkunft des Ziels: dist, local, override, project oder
-	// keph. Leer bei einem zusammengebauten Verzeichnis als Ziel; seine
+	// Origin ist die Herkunft des Ziels: dist, local, override, user, user+,
+	// project oder keph. Leer bei einem zusammengebauten Verzeichnis als Ziel; seine
 	// Teile stehen nicht einzeln hier.
 	Origin string `json:"origin,omitempty"`
 	// Location ist der Ort eines projekteigenen Ziels als keph:-Verweis, wie
@@ -770,8 +786,58 @@ func assembledDocDirsText() string {
 // resolveDocFile liefert eine Einzeldatei: lokal vor mitgeliefert, Inhalt
 // unverändert mit Frontmatter. Eine leere lokale Datei schaltet ab — kein
 // Fehler, sondern leerer Inhalt mit disabled. Eine Sorte aus
-// docDistOnlyKinds liest nur die mitgelieferte Ebene.
+// docDistOnlyKinds liest nur die mitgelieferte Ebene. Liegt die Datei in
+// einem Verzeichnis mit Nutzer-Ebene, kommt eine eigene Datei dazu
+// (resolveUserDocFile).
 func resolveDocFile(layers DocLayers, ref DocRef) (DocResult, error) {
+	result, err := resolveLowerDocFile(layers, ref)
+	if !isUserLayerFile(ref.Path) {
+		return result, err
+	}
+	return resolveUserDocFile(layers, ref, result, err)
+}
+
+// resolveUserDocFile legt die Nutzer-Ebene über eine Einzeldatei: Die eigene
+// Datei ergänzt die wirksame Fassung darunter als Nachsatz (user+), steht
+// allein, wenn es keine gibt oder sie abgeschaltet ist (user), und wird
+// übergangen und unter problems gemeldet, wenn sie leer oder nicht lesbar
+// ist. lower und lowerErr sind das Ergebnis der Ebenen darunter; ein anderer
+// Fehler als not_found bleibt der Fehler.
+func resolveUserDocFile(layers DocLayers, ref DocRef, lower DocResult, lowerErr error) (DocResult, error) {
+	if lowerErr != nil && DocRefErrorCode(lowerErr) != DocCodeNotFound {
+		return DocResult{}, lowerErr
+	}
+	lowerFound := lowerErr == nil
+	data, location, problem, found := readUserLayerFile(layers, ref.Path)
+	switch {
+	case problem != "" && !lowerFound:
+		return DocResult{}, docRefErrorf(DocCodeNotFound, "%s ist unbekannt: weder lokal noch mitgeliefert vorhanden — %s",
+			ref.String(), problem)
+	case problem != "":
+		lower.Problems = append(lower.Problems, problem)
+		return lower, nil
+	case !found:
+		return lower, lowerErr
+	}
+	part := DocPart{Name: path.Base(ref.Path), Origin: DocOriginUser, Location: location}
+	switch {
+	case !lowerFound:
+		return DocResult{Ref: ref.String(), Content: string(data), Parts: []DocPart{part}, Problems: []string{}}, nil
+	case lower.Disabled:
+		lower.Disabled = false
+		lower.Hint = ""
+		lower.Content = string(data)
+	default:
+		part.Origin = DocOriginUserPlus
+		lower.Content = string(appendUserSupplement([]byte(lower.Content), data))
+	}
+	lower.Parts = append(lower.Parts, part)
+	return lower, nil
+}
+
+// resolveLowerDocFile ist resolveDocFile ohne die Nutzer-Ebene: lokal vor
+// mitgeliefert.
+func resolveLowerDocFile(layers DocLayers, ref DocRef) (DocResult, error) {
 	result := DocResult{Ref: ref.String(), Parts: []DocPart{}, Problems: []string{}}
 	name := path.Base(ref.Path)
 
@@ -925,7 +991,8 @@ func readDocLayer(source DocSource, ref DocRef) ([]byte, error) {
 // Die Herkunft eines Eintrags, wie sie in Katalogen, Verweisen und Briefing
 // steht: nur mitgeliefert, nur lokal, oder lokal an Stelle eines
 // gleichnamigen mitgelieferten; dazu für die anderen Präfixe das Projekt und
-// die Collection, die beide nur eine Ebene haben.
+// die Collection, die beide nur eine Ebene haben. Die Herkunft der
+// Nutzer-Ebene, user und user+, steht in userlayer.go.
 const (
 	DocOriginDist     = "dist"
 	DocOriginLocal    = "local"
@@ -934,9 +1001,11 @@ const (
 	DocOriginKeph     = "keph"
 )
 
-// docDirEntry ist ein Eintrag eines Verzeichnisses, über beide Ebenen
+// docDirEntry ist ein Eintrag eines Verzeichnisses, über die Ebenen
 // aufgelöst: Name, Herkunft, ob lokal abgeschaltet, und der Inhalt der
-// wirksamen Ebene — nil, wenn abgeschaltet.
+// wirksamen Ebene — nil, wenn abgeschaltet. Bei user+ in einem nicht
+// zusammengebauten Verzeichnis trägt Content die Fassung darunter samt
+// eigenem Nachsatz.
 type docDirEntry struct {
 	Name     string
 	Origin   string
@@ -952,11 +1021,25 @@ type docDirEntry struct {
 // Eintrag ersetzt den mitgelieferten vollständig (override), ein leerer
 // lokaler schaltet ihn ab, Unterverzeichnisse, README.md und Dotfiles zählen
 // nie. keep filtert die Namen weiter — etwa auf das Muster einer Sorte —; nil
-// nimmt alle. Das zweite Ergebnis meldet, ob es das Verzeichnis in mindestens
+// nimmt alle. Das dritte Ergebnis meldet, ob es das Verzeichnis in mindestens
 // einer Ebene gibt. Die Einträge sind nach Namen sortiert. Ein Verzeichnis
 // einer Sorte aus docDistOnlyKinds hat keine lokale Ebene: Dort wird die
-// lokale Quelle nicht gefragt, jeder Eintrag ist mitgeliefert.
-func overlayDocDir(layers DocLayers, dir string, keep func(name string) bool) ([]docDirEntry, bool, error) {
+// lokale Quelle nicht gefragt, jeder Eintrag ist mitgeliefert. Nur für die
+// Verzeichnisse in docUserLayerDirs kommt die Nutzer-Ebene darüber
+// (overlayUserDir); was sie übergeht, ist das zweite Ergebnis, die Probleme —
+// für jedes andere Verzeichnis leer.
+func overlayDocDir(layers DocLayers, dir string, keep func(name string) bool) ([]docDirEntry, []string, bool, error) {
+	entries, found, err := overlayLowerDocDir(layers, dir, keep)
+	if err != nil || !isUserLayerDir(dir) || layers.User == nil {
+		return entries, nil, found, err
+	}
+	entries, problems, found := overlayUserDir(layers, dir, keep, entries, found)
+	return entries, problems, found, nil
+}
+
+// overlayLowerDocDir ist overlayDocDir ohne die Nutzer-Ebene: lokal über
+// mitgeliefert.
+func overlayLowerDocDir(layers DocLayers, dir string, keep func(name string) bool) ([]docDirEntry, bool, error) {
 	var local []string
 	localFound := false
 	if !isDistOnlyDocRef(dir) {
@@ -1029,6 +1112,10 @@ func docOriginText(origin string) string {
 		return "lokal und mitgeliefert"
 	case DocOriginLocal:
 		return "lokal"
+	case DocOriginUser:
+		return "Nutzer"
+	case DocOriginUserPlus:
+		return "Nutzer, ergänzend"
 	}
 	return "mitgeliefert"
 }
@@ -1046,10 +1133,11 @@ type docDirPart struct {
 
 // assembleDocDir ordnet ein Verzeichnis aus docAssembledDirs zum Zusammenbau:
 // überlagert wie jedes Verzeichnis (overlayDocDir), dann nur Dateien mit
-// Ziffer vorn, numerisch sortiert über beide Ebenen, bei gleicher Ziffer nach
-// Namen, in jedem Teil die Includes eingesetzt. Dateien ohne Ziffer und Teile,
-// deren Include scheiterte, kommen als Problem zurück und fehlen in den
-// Teilen. Das vierte Ergebnis meldet, ob es das Verzeichnis in einer Ebene
+// Ziffer vorn, numerisch sortiert über alle Ebenen, bei gleicher Ziffer nach
+// Namen — ein eigener Teil der Nutzer-Ebene mit gleichem Namen steht
+// unmittelbar hinter dem anderen —, in jedem Teil die Includes eingesetzt.
+// Dateien ohne Ziffer, übergangene eigene Dateien und Teile, deren Include
+// scheiterte, kommen als Problem zurück und fehlen in den Teilen. Das vierte Ergebnis meldet, ob es das Verzeichnis in einer Ebene
 // gibt. Wer den Text braucht, ruft ResolveDocRef; das Briefing braucht die
 // Teile mit Inhalt und Herkunft und baut denselben Text (joinDocDirParts).
 func assembleDocDir(ctx context.Context, layers DocLayers, dir string, opts DocReadOptions) ([]docDirPart, []DocInclude, []string, bool, error) {
@@ -1134,7 +1222,8 @@ func (x *docIncluder) resolveDir(ref DocRef) (DocResult, error) {
 // eines, wird der Teil mit Kette unter problems gemeldet und ausgelassen.
 func (x *docIncluder) assembleDir(dir string, chain []string, depth int) ([]docDirPart, bool, error) {
 	ref := DocSchemeKPlaybook + ":/" + dir + "/"
-	entries, found, err := overlayDocDir(x.layers, dir, nil)
+	entries, problems, found, err := overlayDocDir(x.layers, dir, nil)
+	x.problems = append(x.problems, problems...)
 	if err != nil || !found {
 		return nil, found, err
 	}
@@ -1311,8 +1400,12 @@ func (x *docIncluder) include(target DocRef, chain []string, depth int) (string,
 		}
 		chain = append(append([]string{}, chain...), result.Ref)
 	}
-	x.includes = append(x.includes, DocInclude{Ref: result.Ref, Origin: result.Parts[0].Origin, Location: result.Parts[0].Location,
+	// Der letzte Teil ist der wirksame: bei einer Ergänzung der Nutzer-Ebene
+	// die eigene Datei.
+	last := result.Parts[len(result.Parts)-1]
+	x.includes = append(x.includes, DocInclude{Ref: result.Ref, Origin: last.Origin, Location: last.Location,
 		Depth: depth, Disabled: result.Disabled})
+	x.problems = append(x.problems, result.Problems...)
 	if result.Disabled {
 		return "", nil
 	}

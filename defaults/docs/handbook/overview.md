@@ -43,7 +43,10 @@ carried by the instruction `k-playbook:/instructions/on-demand/befunde.md` and
 the `ks-befunde` skill, which write one document per finding to the project
 collection's `queue/findings/` while the work is still going on, and by
 `/k-danke`, which presents them at the end of the session and has the user
-choose what each one should become.
+choose what each one should become. A finding is knowledge for later only: the
+bug itself is never a finding. It is fixed in the session or created as a task,
+a todo or, when someone else has to fix it, a report via `/k-feedback`, so that
+it cannot get lost among the findings.
 
 **3 · Quality** — code quality analysis, code review, audits, remediation.
 `/k-review` runs a single recipe. The paused `/k-audit` path orchestrates a sweep

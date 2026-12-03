@@ -128,7 +128,10 @@ ab dem Arbeitsverzeichnis aufwärts.
             Inhalt, ein Hinweis auf stderr, Exit 0. Die lokale Fassung von
             instructions und reviews liegt in der Collection des Projekts
             unter keph:/k-playbook/<sorte>/, die von commands/ unter
-            .k-playbook/commands/.
+            .k-playbook/commands/. Unter instructions/on-demand/ ergänzt eine
+            eigene Anweisung des Users (keph:/user/<user>/instructions/) die
+            Datei als Nachsatz oder kommt mit neuem Namen hinzu; eine leere
+            schaltet nichts ab, sie wird übergangen und auf stderr gemeldet.
   k-playbook:/guidelines/<name>.md
             Eine Leitlinie. Nur mitgeliefert: eine lokale Fassung gibt es
             nicht, auch kein Abschalten durch eine leere Datei.
@@ -141,8 +144,9 @@ ab dem Arbeitsverzeichnis aufwärts.
             unter „Docs“ zeigt. Nur mitgeliefert, wie die Vorlagen.
   k-playbook:/instructions/always/
             Ein Verzeichnis (mit / am Ende): alle Teile mit Ziffer vorn aus
-            beiden Ebenen, numerisch sortiert, ohne Frontmatter zu einem Text
-            zusammengefügt. Dateien ohne Ziffer werden übergangen und auf
+            allen Ebenen — mitgeliefert, lokal und die eigenen Anweisungen
+            des Users, die nichts ersetzen —, numerisch sortiert, ohne
+            Frontmatter zu einem Text zusammengefügt. Dateien ohne Ziffer werden übergangen und auf
             stderr gemeldet. Zusammengebaut wird nur dieses Verzeichnis; jedes
             andere mit / am Ende — on-demand/, instructions/ selbst, reviews/,
             eine Datei mit /, auch bei project: und keph: — ist ein Fehler:

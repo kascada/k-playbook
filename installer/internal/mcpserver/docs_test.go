@@ -15,6 +15,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/kascada/k-playbook/installer/internal/kephalaion"
+	"github.com/kascada/k-playbook/installer/internal/kephalaion/kephtest"
 	"github.com/kascada/k-playbook/installer/internal/project"
 )
 
@@ -661,5 +662,35 @@ func TestDocListSeitenFilterUeberHuelle(t *testing.T) {
 	text := result.Content[0].(*mcp.TextContent).Text
 	if result.IsError || strings.Contains(text, `"updated"`) || strings.Contains(text, `"created"`) {
 		t.Fatalf("compact: %s", text)
+	}
+}
+
+// k_playbook_doc_read löst die eigenen Anweisungen des Users auf wie
+// `k-playbook read` (Task 206): eine eigene Datei ergänzt die abgeschaltete
+// Fassung darunter nicht, sie steht allein (user); im Verzeichnis always/ steht
+// ein eigener Teil mit Herkunft und Ort.
+func TestDocReadNutzerEbene(t *testing.T) {
+	root := newDocProject(t)
+	store := kephtest.New()
+	store.Put("user/kamran/instructions/on-demand/aus.md", "Meine Fassung.\n")
+	store.Put("user/kamran/instructions/always/2000-meins.md", "Meine Regel.\n")
+	original := project.OpenDocLayersKeph
+	project.OpenDocLayersKeph = func(string) (project.KephDocs, error) {
+		return project.KephDocs{Store: store, User: "kamran"}, nil
+	}
+	t.Cleanup(func() { project.OpenDocLayersKeph = original })
+
+	envelope, result := callDocRead(t, root, "k-playbook:/instructions/on-demand/aus.md")
+	if result.IsError || !envelope.OK || deref(envelope.Content) != "Meine Fassung.\n" || (envelope.Disabled != nil && *envelope.Disabled) {
+		t.Fatalf("aus.md: %#v", envelope)
+	}
+	parts := *envelope.Parts
+	if last := parts[len(parts)-1]; last.Origin != project.DocOriginUser || last.Location != "keph:/user/kamran/instructions/on-demand/aus.md" {
+		t.Errorf("parts: %+v", parts)
+	}
+
+	envelope, _ = callDocRead(t, root, "k-playbook:/instructions/always/")
+	if !strings.HasSuffix(deref(envelope.Content), "## Eigen\n\nText.\n\nMeine Regel.\n") {
+		t.Errorf("always/: %q", deref(envelope.Content))
 	}
 }

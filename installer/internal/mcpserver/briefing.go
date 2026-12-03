@@ -55,8 +55,9 @@ func addBriefingTool(server *mcp.Server) {
 			"Kephalaion-Werkzeugen) und user (wofür ~ in einem keph:-Verweis steht). documents: always (ref, content, parts), " +
 			"onDemand, reviews, guidelines — lokal und " +
 			"mitgeliefert schon gegeneinander aufgelöst, guidelines nur mitgeliefert (origin immer dist), je Eintrag ref, title, description und origin (dist, local, " +
-			"override, disabled), bei einem lokalen Eintrag aus der Collection des Projekts dazu location, sein " +
-			"keph:-Ort unter keph:/k-playbook/. work: die eigenen offenen Tasks (nach Nummer) und aktiven Arbeitsstände (zuletzt geänderte zuerst) aus der Projekt-Collection " +
+			"override, disabled, für die eigenen Anweisungen des Users user und user+), bei einem lokalen Eintrag aus der " +
+			"Collection des Projekts dazu location, sein keph:-Ort unter keph:/k-playbook/ bzw. keph:/user/<user>/instructions/; " +
+			"was beim Zusammenbau übergangen wurde, steht unter documents.always.problems. work: die eigenen offenen Tasks (nach Nummer) und aktiven Arbeitsstände (zuletzt geänderte zuerst) aus der Projekt-Collection " +
 			"mit Titel — und problem, wenn das Frontmatter nicht lesbar oder der Titel vermutlich an ‚ #‘ abgeschnitten " +
 			"ist —, je Liste höchstens 10 Einträge; total nennt je Liste die Zahl aller, den Rest liefert " +
 			"k_playbook_doc_list (kind tasks bzw. workbench) — und openFindings, die Zahl der offenen Befunde in queue/findings/ — offen heißt nicht in done/; " +

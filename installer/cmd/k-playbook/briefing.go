@@ -531,9 +531,9 @@ Gibt aus, was eine Sitzung zu Beginn wissen muss:
     Problem die eine Zeile „Umgebung: keine Probleme“;
   - die Anweisungen auf Abruf, Reviews und Leitlinien — lokal und
     mitgeliefert schon gegeneinander aufgelöst, je Eintrag Verweis und Titel;
-    die Herkunft (local, override, disabled) nur, wenn sie nicht dist ist,
-    bei einem projekteigenen Teil mit seinem keph:-Ort. Die Beschreibung
-    steht nur im JSON;
+    die Herkunft (local, override, disabled, user, user+) nur, wenn sie
+    nicht dist ist, bei einem projekteigenen Teil und einer eigenen
+    Anweisung mit ihrem keph:-Ort. Die Beschreibung steht nur im JSON;
   - aus der Projekt-Collection die eigenen offenen Tasks (nach Nummer) und
     aktiven Arbeitsstände (zuletzt geänderte zuerst), je höchstens 10: eine
     Kopfzeile mit der Zahl aller und dem Verzeichnis-Verweis, darunter je

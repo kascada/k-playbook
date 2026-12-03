@@ -1,6 +1,6 @@
 ---
 title: Befunde festhalten
-description: Wie ein Befund aus Analyse und Fehlersuche geschrieben wird — ein Dokument je Befund in queue/findings/, Kopf mit thema, sicherheit, sitzung, entstanden und ziel, Rumpf mit Befund, Beleg und Sackgassen; dazu Widerlegen, was nicht hineingehört und was /k-danke daran ändert.
+description: Wie ein Befund aus Analyse und Fehlersuche geschrieben wird — nur Wissen für später, nie ein Fehler, der behoben werden soll (der wird behoben oder Task, Todo, Meldung); ein Dokument je Befund in queue/findings/, Kopf mit thema, sicherheit, sitzung, entstanden und ziel, Rumpf mit Befund, Beleg und Sackgassen; dazu Widerlegen, was nicht hineingehört und was /k-danke daran ändert.
 ---
 
 ## Befunde festhalten
@@ -9,6 +9,31 @@ Herauszufinden, wie fremder Code funktioniert, welche Absicht dahinterstand und 
 zusammenhängt, kostet lange Suchen und echte Testläufe. Ein Befund hält das Ergebnis fest,
 damit es in die Wissensablage übernommen werden kann, statt beim nächsten Mal neu erarbeitet
 zu werden. Das gilt für Belegtes, für Widerlegtes und für ausgeschlossene Sackgassen.
+
+Ein Befund ist **nur Wissen für die Zukunft**. Er wird gelesen, nicht abgearbeitet: Niemand
+geht die Befunde durch, um etwas zu erledigen. Was jetzt gelöst werden muss, gehört deshalb
+nie in einen Befund — dort verschwindet es.
+
+### Fehler sind keine Befunde
+
+Ein Fehler, der behoben werden soll, wird behoben, nicht festgehalten. Dasselbe gilt für
+einen Verbesserungswunsch. Für jeden Fehler, den du findest, stellst du sicher, dass er
+behoben wird:
+
+| Lage | Was du tust |
+|---|---|
+| Der Fehler gehört zu deinem Auftrag. | Du behebst ihn in dieser Sitzung. |
+| Er gehört nicht dazu, das Projekt muss ihn beheben. | Ein Task mit `/k-task-create`, wenn er mehr als ein Einzelschritt ist, sonst ein Todo mit `k_playbook_todo_add`. |
+| Jemand anderes muss ihn beheben, etwa k-playbook, Kephalaion oder ein anderes Projekt. | Eine Meldung mit `/k-feedback`. |
+
+- **Das gilt auch während eines Tasks.** Findest du beim Ausführen eines Tasks einen Fehler
+  außerhalb seines Auftrags, behebst du ihn nicht nebenbei und schreibst ihn nicht als Befund,
+  sondern legst ein Todo an oder meldest ihn als Blocker, wenn er den Task aufhält.
+- **Nenne dem Nutzer jeden Fehler** und wo er jetzt steht: behoben, Task, Todo oder Meldung.
+  Ein Fehler, der nur in deiner Antwort steht, gilt als nicht gesichert.
+- **Der Kern darf zusätzlich ein Befund sein.** Was du beim Eingrenzen oder Beheben über den
+  Mechanismus lernst — warum der Fehler entsteht, welche Wege nicht tragen —, ist Wissen für
+  später und darf ein Befund werden. Er ersetzt die Behebung nie.
 
 Geschrieben wird **während** der Arbeit, nicht erst am Ende. Eine lange Sitzung wird
 zwischendurch komprimiert; wer bis zum Schluss wartet, hat die Einzelheiten der frühen
@@ -44,6 +69,8 @@ wurde, nicht sein Inhalt.
 
 Nicht hierher gehören:
 
+- **Fehler und Verbesserungswünsche**, die erledigt werden sollen. Sie werden behoben oder
+  stehen als Task, Todo oder Meldung (Abschnitt „Fehler sind keine Befunde“).
 - **Arbeitsstände** — wo ein laufendes Vorhaben steht, was offen ist, was als Nächstes kommt.
   Sie gehören in die Workbench (`keph:/user/~/workbench/`).
 - **Betriebsfallen und prüfbare Regeln als fertiger Text.** Was eine Falle oder eine Regel
@@ -128,9 +155,13 @@ und sagt, was stattdessen gilt und woran der Irrtum lag. Die Übernahme sieht be
 
 ### Abgeschlossen
 
-Eine Analyse gilt nur dann als abgeschlossen, wenn eines davon zutrifft:
+Eine Analyse gilt nur dann als abgeschlossen, wenn beides zutrifft:
 
-- Der Befund steht in `keph:/queue/findings/`, und die Antwort nennt seinen Verweis.
-- Kephalaion war nicht erreichbar, und die Antwort gibt den Befund vollständig wieder.
-- Es wurde geprüft und gesagt, warum nichts festzuhalten war.
-- Der Nutzer hat entschieden, dass nichts geschrieben werden soll.
+1. Jeder gefundene Fehler ist behoben oder steht als Task, Todo oder Meldung, und die
+   Antwort nennt ihn mit seinem Ort. Davon befreit nur die ausdrückliche Entscheidung des
+   Nutzers, einen Fehler liegen zu lassen.
+2. Für das Wissen trifft eines davon zu:
+   - Der Befund steht in `keph:/queue/findings/`, und die Antwort nennt seinen Verweis.
+   - Kephalaion war nicht erreichbar, und die Antwort gibt den Befund vollständig wieder.
+   - Es wurde geprüft und gesagt, warum nichts festzuhalten war.
+   - Der Nutzer hat entschieden, dass nichts geschrieben werden soll.

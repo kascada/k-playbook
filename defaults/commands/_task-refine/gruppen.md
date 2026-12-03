@@ -1,6 +1,6 @@
 ---
 title: Gruppenprüfung
-description: Modul für /k-task-refine und /k-task-run (Modus refine), vom Hauptkontext gelesen — mehrere Tasks in Gruppen zusammenhängender Tasks bilden, je Gruppe einen Sub-Agenten prüfen lassen (Rückfall je Client, Übergabe, Auswerten der Rückgaben, Fortsetzung) und danach den Überschneidungs-Critic laufen lassen; samt Tabelle, was je Aufrufer gilt.
+description: Modul für /k-task-refine und /k-task-run (Modus refine), vom Hauptkontext gelesen — mehrere Tasks in Gruppen zusammenhängender Tasks bilden, je Gruppe einen Sub-Agenten oder bei /k-task-run … refine in OpenCode eine Root-Session prüfen lassen (Rückfall je Client, Übergabe, Auswerten der Rückgaben, Fortsetzung) und danach den Überschneidungs-Critic laufen lassen; samt Tabelle, was je Aufrufer gilt.
 ---
 
 # Gruppenprüfung
@@ -8,7 +8,10 @@ description: Modul für /k-task-refine und /k-task-run (Modus refine), vom Haupt
 Dieses Modul liest der Hauptkontext, wenn mehrere Tasks gemeinsam durch den Review-Dialog
 gehen. Den Dialog selbst führt der Sub-Agent der Gruppe nach
 `k-playbook:/commands/_task-refine/dialog.md`; Rückgabeformat und Regeln des Sub-Agenten
-stehen dort. Der Hauptkontext moderiert nicht selbst, außer im Rückfall.
+stehen dort. Der Hauptkontext moderiert nicht selbst, außer im Rückfall. Für
+`/k-task-run … refine` in OpenCode übernimmt stattdessen die Root-Session nach dem unten
+verlinkten OpenCode-Modul; dessen Übergabe-, Warte-, Rückfrage- und Rückfallregeln ersetzen
+hier den gesamten Gruppen-Sub-Agenten-Weg einschließlich seiner Fortsetzungen.
 
 **Was je Aufrufer gilt.** `REVIEW_TARGETS` sind die zu prüfenden Tasks, `UEBRIGE_TASKS` die
 schon geprüften offenen Tasks, die nicht Ziel sind.
@@ -17,7 +20,7 @@ schon geprüften offenen Tasks, die nicht Ziel sind.
 |---|---|---|---|
 | Gruppen | `REVIEW_TARGETS` in Gruppen | die ungeprüften Tasks der Liste in Gruppen | eine Gruppe mit einem Task |
 | Überschneidungs-Critic | ja | ja | nein, auch keine Hinweise zur Reihenfolge |
-| Rückfall (Client kann keinen Sub-Agenten in einem Sub-Agenten starten) | Hauptkontext prüft die Gruppen selbst nach `dialog.md`, je Gruppe nacheinander | kein Selbstprüfen: Alle ungeprüften Tasks fallen auf die Rückfrage „Ohne Task-Refine“ zurück, Grund „refine: dieser Client kann keine Sub-Agenten in Sub-Agenten starten“ | wie in der Spalte davor |
+| Rückfall (Client kann keinen Sub-Agenten in einem Sub-Agenten starten) | Hauptkontext prüft die Gruppen selbst nach `dialog.md`, je Gruppe nacheinander | kein Selbstprüfen: In OpenCode zunächst Session-Weg nach dem OpenCode-Modul; nur wenn er fehlt oder scheitert, sicherer Rückfall auf „Ohne Task-Refine“ mit konkretem Grund daraus und bestätigter Rückgabe der Schreibhoheit. Bei anderen Clients Grund „refine: dieser Client kann keine Sub-Agenten in Sub-Agenten starten“ | wie in der Spalte davor |
 | `keine-subagenten`, `abgebrochen` ohne `Foreign-Change:`, fehlende oder formwidrige Rückgabe, abgelehnte Fortsetzung | `keine-subagenten`: Hauptkontext prüft die Gruppe selbst; `abgebrochen`: keine Fortsetzung, der Grund steht in der Zusammenfassung | dieser Task fällt auf die Rückfrage „Ohne Task-Refine“ zurück, die den Grund nennt | wie in der Spalte davor |
 | Ohne Rückfrage weiter | – | nur ein Task mit `Ergebnis: geprüft`, auch nach einer Fortsetzung | wie in der Spalte davor |
 
@@ -57,8 +60,11 @@ Sub-Agent selbst Sub-Agenten starten kann, denn er startet Critic und Editor:
   Sub-Agent, den er startet, ruft `mcp__k-playbook__*` auf (gemessen 2026-11-20). Der Lauf je
   Gruppe gilt.
 - **OpenCode:** Ein Sub-Agent `general` kann keinen Sub-Agenten starten — ihm fehlt das
-  Werkzeug `subagent` (gemessen 2026-11-20, v2.3.0, Grundeinstellung). Hier gilt der
-  Rückfall der Tabelle oben; bei `/k-task-refine` führt der Hauptkontext den Dialog nach
+  Werkzeug `subagent` (gemessen 2026-11-20, v2.3.0, Grundeinstellung).
+  Bei `/k-task-run … refine` liest und befolgt der Hauptkontext ausschließlich
+  `k-playbook:/commands/_task-refine/opencode-session.md` für die Gruppenprüfung; kein
+  Gruppen-Sub-Agent, keine Übergabe oder Fortsetzung nach dem Sub-Agenten-Weg unten.
+  Bei `/k-task-refine` führt der Hauptkontext den Dialog nach
   `dialog.md` von Anfang an selbst, je Gruppe nacheinander, mit den Tasks der Gruppe als
   `REVIEW_TARGETS`, und startet keinen Sub-Agenten je Gruppe. Critic und Editor startet er wie
   sonst. Danach folgt der Überschneidungs-Critic wie sonst.

@@ -157,7 +157,7 @@ func TestTaskCommandsKeineFremdenSchrittnummern(t *testing.T) {
 func TestTaskCommandsSubAgentenModuleSindFuerSichLesbar(t *testing.T) {
 	layers := repoDefaultsLayers(t)
 	schritt := regexp.MustCompile(`(?m)(\bSchritte? \d|\b5[a-g](\.[0-9])?\b)`)
-	for _, module := range []string{"_task-run/ausfuehrung.md", "_task-run/befund-leser.md", "_task-run/intent-check.md", "_task-refine/dialog.md"} {
+	for _, module := range []string{"_task-run/ausfuehrung.md", "_task-run/befund-leser.md", "_task-run/intent-check.md", "_task-refine/dialog.md", "_task-refine/opencode-session.md"} {
 		got := mustResolveDoc(t, layers, "k-playbook:/commands/"+module)
 		if m := schritt.FindString(got.Content); m != "" {
 			t.Errorf("%s verweist auf einen Schritt des Kerns: %q", module, m)
@@ -172,6 +172,28 @@ func TestTaskCommandsSubAgentenModuleSindFuerSichLesbar(t *testing.T) {
 			if !strings.Contains(got.Content, want) {
 				t.Errorf("%s ohne %q", module, want)
 			}
+		}
+	}
+}
+
+func TestTaskRefineOpenCodeSessionModul(t *testing.T) {
+	layers := repoDefaultsLayers(t)
+	const ref = "k-playbook:/commands/_task-refine/opencode-session.md"
+	got := mustResolveDoc(t, layers, ref)
+	if got.Disabled || got.Content == "" || len(got.Problems) != 0 {
+		t.Fatalf("%s: %+v", ref, got)
+	}
+	title, description := docTitleAndDescription("_task-refine/opencode-session.md", []byte(got.Content))
+	if title == "" || description == "" {
+		t.Errorf("Frontmatter title/description fehlt (title %q, description %q)", title, description)
+	}
+	gruppen := readRepoDefault(t, "commands/_task-refine/gruppen.md")
+	if !strings.Contains(gruppen, ref) {
+		t.Errorf("gruppen.md ohne %s", ref)
+	}
+	for _, want := range []string{"ohne `parentID`", "zwei Fortsetzungen", "zehn Minuten", "20 Statuszyklen", "Ergebnis: geprüft", "Schreibhoheit: zurückgegeben", "Nicht erprobt"} {
+		if !strings.Contains(got.Content, want) {
+			t.Errorf("opencode-session.md ohne %q", want)
 		}
 	}
 }

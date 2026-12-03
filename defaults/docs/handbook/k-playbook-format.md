@@ -54,6 +54,7 @@ The configuration names no paths. All locations derive from the project root, th
 | manually maintained docs | `keph:/docs/manual/` — in the project collection |
 | project-owned guidelines | `keph:/docs/guidelines/` — in the project collection. How guidelines are read from the collection is todo #40 |
 | project-owned instructions | `keph:/k-playbook/instructions/always/`, `keph:/k-playbook/instructions/on-demand/` — in the project collection |
+| own instructions of a user | `keph:/user/<user>/instructions/always/`, `keph:/user/<user>/instructions/on-demand/` — in the project collection; apply only to that user in this project, readable for everyone with read access to the collection; written through `/k-instructions` |
 | project-owned includes | `keph:/k-playbook/includes/` — in the project collection |
 | open tasks | `keph:/user/<user>/tasks/` — in the project collection; form in `k-playbook:/instructions/on-demand/tasks.md` |
 | completed tasks | `keph:/user/<user>/tasks/done/` — in the project collection |
@@ -151,11 +152,49 @@ error. An error of the collection — not ready, not listable, not readable — 
 `kephalaion_unavailable`, also when `<hub>:k-playbook` is readable: there is no silent
 fallback to the shipped layer alone.
 
-The origin values stay `dist`, `local`, `override` and `disabled`. A project-owned part from
+The origin values stay `dist`, `local`, `override` and `disabled`; the user layer below adds
+`user` and `user+`. A project-owned part from
 the collection carries its place as well: the field `location` with the `keph:` reference
 (`keph:/k-playbook/reviews/review-x.md`) in the briefing, in `k-playbook read --json`, in
 `k_playbook_doc_read` — for an assembled directory per part; the plain-text briefing shows it
 next to the origin (`[local keph:/k-playbook/…]`).
+
+### The user layer
+
+Instructions have a third layer above the two (task 206): the own instructions of the user
+Kephalaion names (`kephalaion.user`), under `keph:/user/<user>/instructions/always/` and
+`keph:/user/<user>/instructions/on-demand/` in the project collection. They apply only to that
+user and only in this project. The order is shipped, then project, then user, and the user
+layer only adds — it never replaces and never disables:
+
+| Case | Result | Origin |
+|---|---|---|
+| new name | added | `user` |
+| same name as an effective part in `always/` | both parts apply, the own one directly behind the other | `user+` |
+| same name as an effective file in `on-demand/` | the file below is delivered, followed by the own file as a personal supplement (its frontmatter removed, includes expanded) | `user+` |
+| same name as a disabled entry | the own file stands alone | `user` |
+| empty own file (same definition of empty) | skipped and reported under `problems`; disables nothing | — |
+
+Own `always/` parts follow the same naming rules — leading digits, sorted numerically across
+all layers, a name without digits is a problem; by convention they use numbers from 2000, behind
+the project's parts from 1000. The `location` of an own entry is its `keph:` reference with the
+real user (`keph:/user/kamran/instructions/on-demand/x.md`), shown in the plain-text briefing as
+`[user keph:/user/…]` or `[user+ keph:/user/…]`.
+
+Only `instructions/always/` and `instructions/on-demand/` have a user layer; the restriction
+sits inside the overlay itself, so review recipes, guidelines, commands, includes and the
+catalogs never see own files. The layer reads through the same remembered access to the
+collection as `keph:` references and opens none of its own. It never aborts the briefing or a
+read: without Kephalaion, without `kephalaion.user`, or without `user/<user>/instructions/` it is
+empty and silent; if listing or reading it fails while the collection is reachable, that is an
+entry under `problems` (in the briefing under `documents.always.problems`, also for
+`on-demand/`), and everything else is delivered unchanged.
+
+Own instructions are readable for everyone with read access to the collection: nothing
+confidential belongs there. What helps the team is a project rule under
+`keph:/k-playbook/instructions/`. `/k-instructions` lists, creates, changes and deletes own
+instructions, explains `always/` and `on-demand/`, and adds the sentence in an own `always/`
+part that says when an own on-demand instruction is to be read.
 
 The kind for rules is gone since task 135: nothing is shipped, read or listed for it.
 
@@ -210,8 +249,8 @@ k-playbook briefing
 ```
 
 Its output lists the instructions, reviews and guidelines that apply, already merged, and
-names the origin of every entry that is not shipped: `local`, `override`, or `disabled`
-(`--json` carries `origin` for every entry, `dist` included). See [The
+names the origin of every entry that is not shipped: `local`, `override`, `disabled`, `user`
+or `user+` (`--json` carries `origin` for every entry, `dist` included). See [The
 briefing](#the-briefing).
 
 Because commands and skills come from two sources, assistant destinations,
@@ -375,16 +414,18 @@ the message instead.
 ## Instructions
 
 What an assistant must read before working comes with the briefing: the text of
-`k-playbook:/instructions/always/`, assembled from two levels.
+`k-playbook:/instructions/always/`, assembled from three levels.
 
 | Where | Applies to | On update |
 |---|---|---|
 | `<hub>:k-playbook/defaults/instructions/` | every project using k-playbook | the hub fetches the new release |
 | `keph:/k-playbook/instructions/` in the project collection | this project only | remains |
+| `keph:/user/<user>/instructions/` in the project collection | this user in this project only | remains |
 
-The shipped parts come first, the project-owned ones after them; a project-owned
-document of the same name replaces the shipped one, an empty one disables it (see
-"Merge shipped and project-owned content").
+The shipped parts come first, the project-owned ones after them, the user's own ones last by
+convention; a project-owned document of the same name replaces the shipped one, an empty one
+disables it (see "Merge shipped and project-owned content"); an own document of the user only
+adds (see "The user layer").
 
 The entry point for a session is `k-playbook:/instructions/on-demand/k-playbook.md`: it
 sums up the layout, how instructions are assembled, overridden and disabled, and how an

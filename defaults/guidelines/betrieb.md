@@ -47,6 +47,7 @@ Schreibweise `.k-playbook/...` richtig; zum Schreiben wird der aufgelöste Pfad 
 | Projekteigener Skill | `.k-playbook/skills/` unter `project.dir` — versioniert; das Einrichten legt es nicht an, es entsteht mit dem ersten eigenen Skill | von Hand |
 | Projekteigene Vorgabe | `keph:/docs/guidelines/<thema>.md` — in der Projekt-Collection | von Hand, über Kephalaion `create` bzw. `write` |
 | Projekteigene Anweisung | `keph:/k-playbook/instructions/always/<nummer>-<thema>.md` (gilt in jeder Sitzung) oder `keph:/k-playbook/instructions/on-demand/<thema>.md` (auf Abruf) — in der Projekt-Collection | von Hand, über Kephalaion `create` bzw. `write` |
+| Eigene Anweisung eines Nutzers, gilt nur für ihn in diesem Projekt | `keph:/user/~/instructions/always/<nummer>-<thema>.md` (gilt in jeder Sitzung, Nummern ab 2000) oder `keph:/user/~/instructions/on-demand/<thema>.md` (auf Abruf) — in der Projekt-Collection, für alle mit Leserecht lesbar; ergänzt nur, ersetzt und schaltet nichts ab | `/k-instructions` über Kephalaion `create`, `write` bzw. `delete`, nur unter dem eigenen User |
 | Skripte, Werkzeugmatrizen | `~/.local/share/k-playbook/scripts/`, `~/.local/share/k-playbook/scripts/security-tools.tsv` — kein Ablageort, sie gehören dem Programm: nur lesen und aufrufen, nie schreiben | k-playbook |
 
 **Todos gehen ausschließlich über `/k-todo`, nie von Hand.** Ihre Ablage, die

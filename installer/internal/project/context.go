@@ -316,7 +316,7 @@ func buildContext(projectDir string, shared DocLayers) (Context, error) {
 // ein Fehler, kein stiller Eintrag ohne Befund.
 func resolveCatalog(projectDir string, layers DocLayers, kind catalogKind) ([]CatalogEntry, error) {
 	layers = DocLayers{Dist: layers.Dist, Local: layers.Local}
-	resolved, _, err := overlayDocDir(layers, kind.dirName, func(name string) bool { return isCatalogEntry(name, kind) })
+	resolved, _, _, err := overlayDocDir(layers, kind.dirName, func(name string) bool { return isCatalogEntry(name, kind) })
 	if err != nil {
 		return nil, fmt.Errorf("Katalog %s: %w", kind.name, err)
 	}

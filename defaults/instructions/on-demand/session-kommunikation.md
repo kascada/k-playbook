@@ -71,6 +71,23 @@ Auch nach unklarem Versandausgang erst die Zustellung prüfen, insbesondere bei 
 oder Tests mit Seiteneffekten. Wartezeiten begrenzen; einen offenen Auftrag als offen melden,
 nicht ohne Nutzerauftrag andere Arbeit abbrechen oder unbegrenzt pollen.
 
+Laut Nutzerbericht vom 1. Dezember 2026 wurde eine Session nach dem Start eines
+Sub-Agenten mit einem Zwischenstand idle. **Idle ist nicht fertig:** Auch ein erfolgreiches
+`wait` bestätigt nur den Ruhezustand, nicht den fachlichen Abschluss. Fertig ist ein Auftrag
+erst mit dem vereinbarten terminalen Ergebnis. Bei einem Zwischenstand zuerst Status,
+Nachrichten und laufende Kindaufträge prüfen; danach nötigenfalls dieselbe Session im
+vereinbarten begrenzten Umfang fortsetzen, keinen zweiten Auftrag an eine neue Session senden.
+Timeout oder ausgeschöpftes Wartebudget beenden keinen schreibenden Auftrag und geben dessen
+Schreibhoheit nicht zurück. Ist die Beendigung einschließlich schreibender Kinder unklar,
+bleibt der betroffene Schreibbereich angehalten.
+
+In einer Session ohne Zuschauer bleibt eine Berechtigungsabfrage liegen; Warten oder eine
+Fortsetzung beantwortet sie nicht. Prüfe ausstehende Berechtigungsanfragen anhand des Schemas
+der angebundenen Installation (in OpenCode 2.3.0 über
+`GET /api/session/{sessionID}/permission`, auch für Kind-Sessions). Ein nicht leeres `data`
+meldet ausstehende Anfragen; der allgemeine Session-Status allein unterscheidet sie nicht.
+Melde die Blockade dem Nutzer, ohne Berechtigungen selbst zu erteilen oder Regeln zu lockern.
+
 Die letzte Antwort ist nur ein erster Kandidat. Akzeptiere sie ausschließlich, wenn sie neuer
 als die gemerkte Grenze ist, die konkrete Auftrag-ID enthält und zum Auftrag gehört. Bei
 Bedarf weitere Nachrichten anhand der dokumentierten Pagination lesen; bei parallelem

@@ -752,3 +752,64 @@ func TestBriefingWorkListTotalUnterLaenge(t *testing.T) {
 		}
 	}
 }
+
+// stubUserInstructions setzt für die Dauer des Tests eine Collection mit den
+// eigenen Anweisungen des Users kamran ein, gelesen über den Zugang hinter
+// project.ProjectDocLayers — für Briefing und read.
+func stubUserInstructions(t *testing.T, files map[string]string) {
+	t.Helper()
+	store := kephtest.New()
+	for rel, content := range files {
+		store.Put("user/kamran/instructions/"+rel, content)
+	}
+	original := project.OpenDocLayersKeph
+	project.OpenDocLayersKeph = func(string) (project.KephDocs, error) {
+		return project.KephDocs{Store: store, User: "kamran"}, nil
+	}
+	t.Cleanup(func() { project.OpenDocLayersKeph = original })
+}
+
+// Die eigenen Anweisungen im Klartext (Task 206): unter „Auf Abruf“ mit der
+// Marke [user …] bzw. [user+ …] samt keph:-Ort, eigene Teile von always/ im
+// Text, eine leere eigene Datei als Hinweis.
+func TestBriefingKlartextNutzerEbene(t *testing.T) {
+	briefingProject(t)
+	stubUserInstructions(t, map[string]string{
+		"always/2000-meins.md": "---\ntitle: Meine Regel\n---\n\n## Meine Regel\n\nText.\n",
+		"on-demand/thema.md":   "---\ntitle: Ignoriert\n---\n\nMeine Ergänzung.\n",
+		"on-demand/eigen.md":   "---\ntitle: Eigen\n---\n\n## Eigen\n\nText.\n",
+		"on-demand/leer.md":    "",
+	})
+
+	stdout, err := runBriefingCaptured(t)
+	if err != nil {
+		t.Fatalf("briefing: %v", err)
+	}
+	for _, want := range []string{
+		"Es gelten: A · B lokal · Meine Regel\n",
+		"## B lokal\n\nText.\n\n## Meine Regel\n\nText.\n",
+		"Hinweis: k-playbook:/instructions/on-demand/leer.md (Nutzer keph:/user/kamran/instructions/on-demand/leer.md): die eigene Datei ist leer",
+		"  k-playbook:/instructions/on-demand/eigen.md  [user keph:/user/kamran/instructions/on-demand/eigen.md]  Eigen\n",
+		"  k-playbook:/instructions/on-demand/thema.md  [user+ keph:/user/kamran/instructions/on-demand/thema.md]  Thema\n",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("Ausgabe enthält nicht %q:\n%s", want, stdout)
+		}
+	}
+
+	stdout, err = runBriefingCaptured(t, "--json")
+	if err != nil {
+		t.Fatalf("briefing --json: %v", err)
+	}
+	var out struct {
+		Documents project.BriefingDocuments `json:"documents"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &out); err != nil {
+		t.Fatalf("JSON: %v", err)
+	}
+	parts := out.Documents.Always.Parts
+	last := parts[len(parts)-1]
+	if last.Origin != project.DocOriginUser || last.Location != "keph:/user/kamran/instructions/always/2000-meins.md" {
+		t.Errorf("letzter Teil von always: %+v", last)
+	}
+}
