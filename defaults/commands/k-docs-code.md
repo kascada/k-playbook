@@ -128,9 +128,10 @@ Thema und seine Stellen im Code.
 - Den bisherigen Text nimmst du als Anregung, nicht als Vorlage zum Abschreiben. Er sagt
   aber, welche Stellen zum Thema gehören.
 - **Zuordnung Pfad → Dokument.** Welches Dokument ein Pfad eines Auftrags betrifft, kommt aus
-  den Dokumenten: aus ihren Stellen im Code (`pfad:zeile`, vor allem unter
-  `## Key places in the code`), ihrem Thema und den Zusatzquellen ihrer `hints`. Ein Pfad kann
-  mehrere Dokumente betreffen. Ein Pfad, den kein Dokument abdeckt, führt in Schritt 4 zu
+  den Dokumenten: aus ihren Stellen im Code (`pfad:zeile`) in den Listen `Code:` aller
+  Abschnitte, ihrem Thema und den Zusatzquellen ihrer `hints`. Ein Dokument im alten Format
+  mit `## Key places in the code` liest du weiter, dort vor allem diesen Abschnitt, bis sein
+  nächster Lauf es ins neue Format umschreibt. Ein Pfad kann mehrere Dokumente betreffen. Ein Pfad, den kein Dokument abdeckt, führt in Schritt 4 zu
   `neu` oder zu einem bestehenden Thema.
 - **Zuständig** ist dieser Lauf nur für eigene Dokumente — `generated.by: k-docs-code` oder
   der Altwert `k-code2docs`. Im vollen Lauf sind das die, deren Thema im Scope liegt. Im

@@ -67,10 +67,16 @@ func TestDocsProducerVorlagen(t *testing.T) {
 		mustResolveDoc(t, layers, DocsTemplateRef(producer.templateDir()))
 	}
 	libs := readRepoDefault(t, "docs/generated/libs/README.md")
-	for _, needle := range []string{"/k-docs-tools", "keph:/docs/generated/versions/inventory.md", "`sources`", "`hints`",
+	for _, needle := range []string{"/k-docs-tools", "keph:/docs/generated/versions/inventory.md", "`sources`", "`hints`", "`keywords`",
 		"`k-playbook docs checkout libs`", "`k-playbook docs publish libs`"} {
 		if !strings.Contains(libs, needle) {
 			t.Errorf("Vorlage libs nennt %q nicht", needle)
+		}
+	}
+	// Task 205: Jede README-Vorlage, die den Kopf aufzählt, nennt auch keywords.
+	for _, rel := range []string{"docs/manual/README.md", "docs/guidelines/README.md", "docs/generated/code/README.md", "docs/generated/libs/README.md"} {
+		if text := readRepoDefault(t, rel); !strings.Contains(text, "`keywords`") || !strings.Contains(text, "`questions`") {
+			t.Errorf("%s nennt `keywords` oder `questions` nicht", rel)
 		}
 	}
 }
@@ -841,6 +847,62 @@ func TestDocsPublishHints(t *testing.T) {
 	result, err := work.Publish(context.Background(), "code", DocsPublishOptions{})
 	if err != nil || statuses(result)["sub/04-hints.md"] != DocsWritten || len(result.HintsChanged) != 0 {
 		t.Errorf("hints unverändert: %+v, %v", result, err)
+	}
+}
+
+// keywords (Task 205): Ein Dokument mit deutschen Suchwörtern samt Umlauten
+// geht unverändert durch checkout und publish. Anders als hints braucht ein
+// neu geschriebenes keywords kein allow_hints und wird nicht gemeldet.
+func TestDocsKeywordsRundweg(t *testing.T) {
+	root, store, work := docsWorkFixture(t)
+	doc := docsDoc("Sync", "questions: [ \"How does the sync work?\" ]\n",
+		"keywords: [ \"Datei weg\", \"Verlauf verschwunden\", \"Anmeldung geht nicht\", \"Änderungen übernehmen\", \"Größe\", \"replication\" ]\n")
+	store.Put("docs/generated/code/01-sync.md", doc)
+
+	result, err := work.Checkout(context.Background(), "code", DocsCheckoutOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Docs) != 1 {
+		t.Fatalf("geholt: %+v", result.Docs)
+	}
+	if got := readWorkFile(t, root, "01-sync.md"); got != doc {
+		t.Errorf("checkout hat keywords verändert: %q", got)
+	}
+	calls := len(store.Calls)
+	published, err := work.Publish(context.Background(), "code", DocsPublishOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if statuses(published)["01-sync.md"] != DocsUnchanged || len(published.HintsChanged) != 0 {
+		t.Errorf("unverändertes Dokument: %+v", published)
+	}
+	for _, call := range writeCalls(store, calls) {
+		if strings.Contains(call, "01-sync.md") {
+			t.Errorf("unverändertes Dokument geschrieben: %s", call)
+		}
+	}
+	if content, _ := store.Content("docs/generated/code/01-sync.md"); content != doc {
+		t.Errorf("Inhalt nach publish: %q", content)
+	}
+
+	// Ein Lauf schreibt keywords neu: ohne allow_hints geschrieben, Byte für
+	// Byte wie im Arbeitsverzeichnis.
+	if _, err := work.Checkout(context.Background(), "code", DocsCheckoutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	rewritten := docsDoc("Sync", "questions: [ \"How does the sync work?\" ]\n",
+		"keywords:\n  - Abgleich hängt\n  - Daten fehlen nach dem Öffnen\n  - Straße\n  - mirror\n")
+	writeWorkFile(t, root, "01-sync.md", rewritten)
+	published, err = work.Publish(context.Background(), "code", DocsPublishOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if statuses(published)["01-sync.md"] != DocsWritten || len(published.HintsChanged) != 0 {
+		t.Errorf("keywords neu geschrieben: %+v", published)
+	}
+	if content, _ := store.Content("docs/generated/code/01-sync.md"); content != rewritten {
+		t.Errorf("Inhalt nach publish: %q", content)
 	}
 }
 

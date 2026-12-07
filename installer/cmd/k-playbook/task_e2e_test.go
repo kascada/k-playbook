@@ -69,4 +69,19 @@ func TestTaskCreateSubkommando(t *testing.T) {
 	if _, err = runTaskCaptured(t, cliTaskBody, "--title", "T", "--name", "x", "--bogus"); err == nil {
 		t.Fatal("unbekanntes Argument angenommen")
 	}
+
+	stdout, err = runTaskCaptured(t, cliTaskBody, "--title", "Leicht", "--name", "leicht", "--rigor", "light")
+	var light project.TaskCreated
+	if err != nil || json.Unmarshal([]byte(stdout), &light) != nil {
+		t.Fatalf("--rigor light: %q %v", stdout, err)
+	}
+	if got := store.content["user/kamran/tasks/"+light.Name]; !strings.HasPrefix(got, "---\ntitle: \"Leicht\"\nrigor: light\n---\n") {
+		t.Fatalf("Inhalt mit rigor: %q", got)
+	}
+	if _, err = runTaskCaptured(t, cliTaskBody, "--title", "T", "--name", "x", "--rigor", "full"); err == nil || !strings.Contains(err.Error(), "invalid_input") {
+		t.Fatalf("ungültiger rigor: %v", err)
+	}
+	if _, err = runTaskCaptured(t, cliTaskBody, "--title", "T", "--name", "x", "--rigor"); err == nil {
+		t.Fatal("--rigor ohne Wert angenommen")
+	}
 }

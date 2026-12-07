@@ -4,7 +4,7 @@ Härtet Tasks und Instruction-Dateien vor der Ausführung über einen strukturie
 Zwei-Agenten-Dialog zwischen **Critic** und **Editor**. Critic und Editor sind read-only
 Advisors. Der Moderator routet zwischen ihnen, entscheidet Deadlocks, wendet akzeptierte
 Edits an und hängt ein Review-Log an. Ein finaler Alignment-Check prüft das Ergebnis gegen
-den angegebenen Intent.
+den angegebenen Intent. Für Tasks mit `rigor: light` gibt es einen leichten Modus (unten).
 
 - `/k-task-refine` — die eigenen offenen Tasks, die noch kein Review-Log tragen. Der
   Hauptkontext teilt sie in Gruppen zusammenhängender Tasks; jede Gruppe prüft ein eigener
@@ -17,6 +17,13 @@ den angegebenen Intent.
   auch `erneut` und `again`.
 - `/k-task-refine nochmal` — das Wort allein, ohne Ziel: alle eigenen offenen Tasks, auch die
   schon geprüften, in Gruppen wie ohne Argument.
+
+Ein Task mit `rigor: light` im Frontmatter (`k-playbook:/instructions/on-demand/tasks.md`,
+„Kopf“) wird im **leichten Modus** geprüft: genau eine Critic-Runde ohne Verweisprüfung, kein
+Editor — der Moderator übernimmt eindeutige Empfehlungen selbst —, keine Folgerunden, kein
+Alignment-Check, ein kurzes Review-Log mit derselben Kopfzeile. Ohne das Feld, mit `full` oder
+einem unbekannten Wert läuft der volle Dialog wie bisher. Dieser Command setzt oder ändert das
+Feld nie.
 
 Produces:
 
@@ -103,7 +110,15 @@ dann gelten diese Rückfragen, jede mit der Fertig-Meldung vorher:
 
 Merke die Ziele als `REVIEW_TARGETS`: je Eintrag der `keph:`-Verweis oder der absolute Pfad,
 dazu die Anzeigeform (der Verweis bzw. der projektrelative Pfad), ob es ein Task in der
-Collection oder eine Datei ist, und bei einem Task `REVISION`.
+Collection oder eine Datei ist, bei einem Task `REVISION` und der Modus.
+
+**Modus je Ziel.** Bevor Gruppen gebildet werden oder der Dialog beginnt, liest du je Task das
+Frontmatter — allein das, nie per Grep über das ganze Dokument: `k_playbook_doc_read` mit
+`lines: "1-10"`, ausgewertet bis zur zweiten Zeile `---` (`tasks.md`, „Kopf“, „Schalter
+`rigor`“). `rigor: light` ergibt den Modus `light`; fehlt das Feld oder steht `full`, ist er
+`voll`; ein anderer Wert ergibt `voll`, und du merkst dir den Wert für die Zusammenfassung.
+Eine Datei auf der Platte ist immer `voll`. Weicht die `revision` dieses Lesens von der
+gemerkten `REVISION` ab, gilt der Replica-Nachlauf aus der Revisionskette.
 
 ## Fertig-Meldung
 
@@ -117,7 +132,8 @@ include: _task/fertig-meldung.md
 ## Schritt 3 — Gruppen bilden (nur im Lauf mit Gruppen)
 
 Lies `k-playbook:/commands/_task-refine/gruppen.md` mit `k_playbook_doc_read` und bilde die
-Gruppen nach „Gruppen bilden“, Aufrufer `/k-task-refine`. Mit einem Ziel entfällt der Schritt;
+Gruppen nach „Gruppen bilden“, Aufrufer `/k-task-refine`, samt dem Modus je Gruppe („Modus der
+Gruppe“: `light` nur, wenn alle ihre Tasks `light` sind). Mit einem Ziel entfällt der Schritt;
 der Hauptkontext ist Moderator für alle `REVIEW_TARGETS`.
 
 ## Schritt 4 — Startübersicht ausgeben
@@ -128,16 +144,19 @@ Vor allem anderen an den Nutzer:
 Review gestartet
 ─────────────────────────────
 Tasks:   <Liste der Ziele in Anzeigeform>
+Modus:   <je Ziel: Anzeigeform — voll | light | voll (rigor: <wert> unbekannt)>
 Gruppen: <je Gruppe eine Zeile, siehe unten>
 Ablauf:  <je Gruppe ein Sub-Agent, parallel | Hauptkontext, Gruppen nacheinander | Hauptkontext>
 Projekt: <project.dir>
-Runden:  max. 5
+Runden:  max. 5 (voll), 1 (light)
 ```
 
 Eine Gruppenzeile nennt die Nummern, bei mehr als einem Task mit dem Grund, etwa
 `gemeinsam: <nr> + <nr> — beide ändern project:/defaults/commands/k-task-refine.md`, sonst
-`allein: <nr>`. Ohne Gruppen (Lauf mit Ziel) entfallen die Zeilen `Gruppen:`, und `Ablauf:`
-heißt `Hauptkontext`. Den Intent liest erst der Dialog; das Review-Log nennt ihn je Ziel.
+`allein: <nr>`, und am Ende den Modus der Gruppe: `— light`, `— voll` oder bei gemischten
+Tasks `— gemischt, voll`. Ohne Gruppen (Lauf mit Ziel) entfallen die Zeilen `Gruppen:`, und
+`Ablauf:` heißt `Hauptkontext`. Sind alle Ziele `voll`, darf die Zeile `Modus:` kurz `voll`
+heißen. Den Intent liest erst der Dialog; das Review-Log nennt ihn je Ziel.
 
 ## Schritt 5 — Prüfen
 
@@ -149,6 +168,11 @@ Die Weiche:
   der Sub-Agent der Gruppe für genau ihre Tasks.
 - **Lauf mit Ziel:** Lies `k-playbook:/commands/_task-refine/dialog.md` mit `k_playbook_doc_read`
   und führe den Dialog selbst für alle `REVIEW_TARGETS`; der Hauptkontext ist Moderator.
+  `MODUS` ist der Modus des Ziels; ein Verzeichnis auf der Platte ist `voll`.
+
+Den Modus gibt der Hauptkontext an den Dialog weiter: als `MODUS` im Auftrag an den
+Sub-Agenten einer Gruppe (`gruppen.md`, „Übergabe“), im Rückfall und im Lauf mit Ziel an sich
+selbst.
 
 ## Schritt 6 — Zusammenfassung
 
@@ -159,13 +183,14 @@ Issues und, im Lauf mit Gruppen, die Zahl der Überschneidungen). Dann an den Nu
 ```
 Review abgeschlossen
 ─────────────────────────────
-<je Ziel eine Zeile: Anzeigeform — Ergebnis — Runden <n>, gefixt <n>, offen <n>>
+<je Ziel eine Zeile: Anzeigeform — Ergebnis — Modus <voll|light> — Runden <n>, gefixt <n>, offen <n>>
 <im Lauf mit Gruppen: die Zeilen des Überschneidungs-Critics unverändert, oder "Überschneidungen: keine"
  bzw. "Überschneidungen: nicht geprüft (eine Gruppe, keine anderen offenen Tasks)">
 ```
 
 Das Ergebnis je Ziel ist `geprüft`, `abgebrochen` mit Grund oder `ohne Review-Log` (der Nutzer
-hat abgebrochen oder nach einem fremden Schreiber nicht weitergemacht).
+hat abgebrochen oder nach einem fremden Schreiber nicht weitergemacht). Trug ein Task einen
+unbekannten Wert in `rigor`, nennt seine Zeile ihn: `Modus voll (rigor: <wert> unbekannt)`.
 
 Folge-Command: **`/k-task-run`** — führt die gehärteten Tasks aus und legt in jedem das
 Ergebnis der Ausführung ab; mit demselben Verweis oder derselben Nummer genau diesen. Nennt die

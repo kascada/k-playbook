@@ -5,10 +5,11 @@ description: "Project documentation generated from the source code, one document
 
 # Documentation from the code
 
-Each document describes one topic of the code — purpose, flow, important places as
-`path:line`, edge cases. Who wrote it is in the front matter under `generated.by`
+Each document describes one topic of the code — purpose, flow, edge cases — and names places
+in the code as `path:line`; documents by `k-docs-code` list them at the end of the section
+they support, with the enclosing symbol. Who wrote it is in the front matter under `generated.by`
 (`k-docs-code` or `ks-overlay-repo-analyse`); `questions` lists the questions the document
-answers.
+answers, `keywords` German search words and synonyms that weigh low in search.
 
 Only the `hints` in the front matter are maintained by hand: short sentences on what the next
 run should watch for. Everything else is rewritten by the next run.

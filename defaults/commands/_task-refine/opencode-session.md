@@ -1,11 +1,13 @@
 ---
 title: "Refinement über eine OpenCode-Root-Session"
-description: "Nur für /k-task-run … refine in OpenCode: je Gruppe eine eigenständige Moderator-Session, zugeordnete terminale Antworten, begrenztes Warten und sichere Rückgabe der Schreibhoheit vor Ausführung oder Rückfall."
+description: "Nur für /k-task-run … refine und das automatische leichte Refine von /k-task-run in OpenCode: je Gruppe eine eigenständige Moderator-Session, zugeordnete terminale Antworten, begrenztes Warten und sichere Rückgabe der Schreibhoheit vor Ausführung oder Rückfall."
 ---
 
 # Refinement über eine OpenCode-Root-Session
 
-Dieses Modul liest ausschließlich der Hauptkontext von `/k-task-run … refine` in OpenCode.
+Dieses Modul liest ausschließlich der Hauptkontext von `/k-task-run … refine` in OpenCode,
+ebenso beim automatischen leichten Refine von `/k-task-run` (ungeprüfte Tasks mit
+`rigor: light`, ohne das Wort `refine`).
 Bei `/k-task-refine` bleibt das Selbstprüfen je Gruppe unverändert. Claude Code liest dieses
 Modul nicht und behält seinen Gruppen-Sub-Agenten. Die folgenden Regeln ersetzen für diesen
 Fall Übergabe und Auswertung des Gruppen-Sub-Agenten; Gruppenbildung und
@@ -53,11 +55,13 @@ Ausgabe.“ Danach die Felder `Von` (bestätigte Ursprungssession oder ausdrück
 `Auftrag-ID`, `Auftrag`, `Umfang`, `Ergebnis` und `Antwort` aus der Session-Anweisung. Einsetzen:
 
 - `projectDir`, `REVIEW_TARGETS`, je Task `keph:`-Verweis, `REVISION` und vorher gezählte Anzahl
-  `^## Review-Log`.
+  `^## Review-Log`, dazu `MODUS` der Gruppe (`voll` oder `light`, nach „Modus der Gruppe“ in
+  `gruppen.md`).
 - Anleitung `k-playbook:/commands/_task-refine/dialog.md`, gelesen mit `k_playbook_doc_read`;
   die Session übernimmt den Moderator und die Regeln „Als Sub-Agent einer Gruppe“, einschließlich
   Rückfragen und Zwischenstand. Ausdrücklich erlaubt ist das Starten der read-only Advisors
-  Critic, Editor und Alignment-Critic als eigene General-Purpose-Sub-Agenten (`general`). Keine
+  Critic, Editor und Alignment-Critic als eigene General-Purpose-Sub-Agenten (`general`); im
+  Modus `light` nur der eine Critic, nach `k-playbook:/commands/_task-refine/leicht.md`. Keine
   sonstige Weiterdelegation oder automatische Rücknachricht.
 - Lesewege: `k-playbook:` und `keph:` ausschließlich mit `k_playbook_doc_read` (`projectDir`),
   ersatzweise `k-playbook read`; `project:` direkt von der Platte ab `projectDir`.

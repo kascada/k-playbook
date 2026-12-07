@@ -3,7 +3,8 @@
 Führt Tasks aus der Projekt-Collection aus. Ohne Argument die eigenen offenen Tasks in
 Nummernreihenfolge; mit Argument einen `keph:`-Verweis oder eine Tasknummer. Steht dahinter
 — oder allein — das Wort `refine`, gehen ungeprüfte Tasks vorher ungefragt durch
-`/k-task-refine` (Schritt 3).
+`/k-task-refine` (Schritt 3); ein Task mit `rigor: light` tut das auch ohne das Wort, leicht,
+und läuft ohne Nachbessern (4a).
 
 In einem Projekt ändert zu einer Zeit höchstens ein `/k-task-run` den Arbeitsbaum: Der Lauf
 nimmt vor der ersten Änderung die Sperre bei k-playbook und prüft an festen Stellen nach, ob er
@@ -22,7 +23,8 @@ Produces:
 - Bei `PR required: true` einen Pull Request über `gh` (5f.1); hat der Lauf Code geändert, je
   Erzeuger höchstens einen Doku-Auftrag in `keph:/queue/docs/`, und je übernommenem
   Review-Befund ein Todo (Schritt 7).
-- Mit `refine` an jedem ungeprüften Task das `## Review-Log` von `/k-task-refine` (Schritt 3).
+- Mit `refine` an jedem ungeprüften Task, sonst an jedem ungeprüften leichten, das
+  `## Review-Log` von `/k-task-refine` (Schritt 3).
 
 **Module.** Sonderfälle und Aufträge an Sub-Agenten stehen in Modulen, Verweisen
 `k-playbook:/commands/_task-run/<datei>.md`, `_task/…` und `_task-refine/…`. Der Hauptkontext
@@ -131,21 +133,20 @@ Hauptkontext sie erneut.
 ## Schritt 3 — Task-Refine-Status prüfen
 
 Prüfe für jeden gesammelten Task mit `k_playbook_doc_grep` (`^## Review-Log`, `count_only`), ob er ein
-`## Review-Log` trägt; gelesen wird dafür nichts. Tragen **alle** Tasks eins: weiter, ohne
-Rückfrage.
+`## Review-Log` trägt, und lies seinen `MODUS` (`light` oder `voll`) allein aus dem Frontmatter
+nach `tasks.md`, „Schalter `rigor`“; mehr wird nicht gelesen. Tragen **alle** Tasks eins: weiter.
 
-Fehlt es mindestens einem: erst die Fertig-Meldung (`Rückfrage: ohne Task-Refine`), dann liest
-der Hauptkontext `k-playbook:/commands/_task-run/ohne-refine.md` und fragt wie dort (`ja`:
-weiter mit Schritt 4, `nein`: abbrechen, `zuerst reviewen`: abbrechen und wörtlich
-`/k-task-refine <TASK_REF>` je Task nennen).
+**Modus `refine`.** Mit `REFINE = ja` gehen alle ungeprüften Tasks, sonst nur die ungeprüften
+mit `MODUS = light`, ungefragt zuerst durch die Gruppenprüfung
+`k-playbook:/commands/_task-refine/gruppen.md`, vor dem Nehmen der Sperre. Der Hauptkontext
+liest dafür `k-playbook:/commands/_task-run/refine-modus.md` und folgt ihm (Fälle, Modus der
+Gruppe, Zeilen `Refine: …` auch für Schritt 7, erneutes „Intent und Tools lesen“); er
+moderiert nicht selbst. Ohne `refine` bleibt Schritt 3 für volle Tasks wie unten.
 
-**Modus `refine`.** Mit `REFINE = ja` gehen die ungeprüften Tasks zuerst durch die
-Gruppenprüfung `k-playbook:/commands/_task-refine/gruppen.md`, vor dem Nehmen der Sperre. Der
-Hauptkontext liest dafür `k-playbook:/commands/_task-run/refine-modus.md` und folgt ihm: ohne
-Argument die ungeprüften Tasks der Liste in Gruppen mit Überschneidungs-Critic, mit Argument
-eine Gruppe mit einem Task; danach die Zeilen `Refine: …` (auch für Schritt 7) und das erneute
-„Intent und Tools lesen“. Er moderiert nicht selbst. Die Rückfrage oben gilt dann nur den Tasks,
-die dort zurückfielen, mit dem Grund je Task; sonst weiter mit Schritt 4. Ohne `refine` bleibt Schritt 3 wie oben.
+Fehlt danach einem Task das Review-Log: erst die Fertig-Meldung (`Rückfrage: ohne Task-Refine`),
+dann liest der Hauptkontext `k-playbook:/commands/_task-run/ohne-refine.md` und fragt einmal wie
+dort, Zurückgefallene mit Grund (`ja`: weiter mit Schritt 4, `nein`: abbrechen,
+`zuerst reviewen`: abbrechen und wörtlich `/k-task-refine <TASK_REF>` je Task nennen).
 
 ## Schritt 4 — Diff und Review vorbereiten
 
@@ -170,8 +171,8 @@ Task-Dokument ist nie Teil des Diffs.
 
 ### Sperre nehmen
 
-Vor dem ersten Task, vor der ersten Änderung am Arbeitsbaum — nach Schritt 3, im Modus
-`refine` also nach dem Refine —, nimmt der Hauptkontext die Sperre: `k_playbook_lock` mit
+Vor dem ersten Task, vor der ersten Änderung am Arbeitsbaum — nach Schritt 3, also nach einem
+Refine —, nimmt der Hauptkontext die Sperre: `k_playbook_lock` mit
 `action: acquire`, `purpose` = `/k-task-run <TASK_FILE> [, <TASK_FILE> …]` und `session` = die
 Kennung aus der Zeile `Sitzung:` des Briefings.
 
@@ -216,6 +217,7 @@ letzte Zeile `## Ausführung` vor der ersten Kennzeile, ohne Kennzeile die erste
 `## Ausführung`. Dann `k_playbook_doc_read` mit `lines: "1-<zeile vor dem Schnitt>"`, ohne
 Schnitt `lines: "1-"`. Das `## Review-Log` kann übersprungene Punkte und Deadlocks tragen, die
 für die Rückfragen in 5b gebraucht werden. Mehr liest der Hauptkontext von diesem Task nicht.
+`MODUS` nimmt er aus dessen Kopf (für 4a und Schritt 6).
 
 ### 5a.1 — Ausführungskontext und Branch-Preflight
 
@@ -368,6 +370,8 @@ Maßgeblich ist das letzte Review des Laufs, auch nach 4a und nach „(a)“. Ei
 ≠ `nur seit Fortsetzung` liest der Hauptkontext `k-playbook:/commands/_task-run/nachbessern.md`
 und folgt ihm (mit `TASK_REF`, `REVISION`, Rahmen aus 5c, `SNAPSHOT`, `REVIEW_SCOPE`,
 `DIFF_REVIEW_MODULE`, Befundzeilen). Sonst, nach der Schleife und nach „(a) beheben lassen“: entfällt.
+Bei `MODUS = light` entfällt 4a: kritische Befunde gehen direkt in die Stopp-Abfrage, wichtige
+in die Todo-Abfrage.
 
 **5. Stopp-Abfrage** — nach dem Review, vor dem Verschieben nach `done/`, vor 5f.1 und vor
 dem nächsten Task. Sie kommt, sobald ein Ausgang der Tabelle eine Abfrage verlangt: erst die
@@ -399,12 +403,13 @@ Sperre freigeben (`release` mit `LOCK_TOKEN`), erst dann Schritt 6.
 
 ## Schritt 6 — Intent-Alignment-Check
 
-Sind alle Tasks nach `done/` gewandert **und** trägt der letzte Task einen `## Intent`, liest
+Sind alle Tasks nach `done/` gewandert, trägt der letzte Task einen `## Intent` **und** ist
+nicht jeder ausgeführte Task `light`, liest
 der Hauptkontext `k-playbook:/commands/_task-run/intent-alignment.md` und folgt ihm: Es startet
 den Critic, hängt `**Intent-Alignment:** <Ja / Teilweise / Nein> - <Begründung>` an den letzten
 Task an und warnt vor der abschließenden Zusammenfassung mit
 `WARNUNG: Intent nicht vollständig erreicht: <Begründung>`, wenn das Alignment nicht Ja ist.
-Ohne Intent entfällt dieser Schritt still.
+Sonst entfällt dieser Schritt still.
 
 ## Schritt 7 — Abschließende Zusammenfassung
 

@@ -10,7 +10,9 @@ Stopp-Abfrage, wenn das Review **gültig** ist (Ausgang „gültig, ohne kritisc
 „gültig, mit kritischem Befund“ der Tabelle „Ausgänge des Reviews“), `Kritisch:` oder `Wichtig:`
 mindestens eine Befundzeile trägt und `REVIEW_SCOPE` nicht `nur seit Fortsetzung` ist. Bei
 einem ungültigen Review, fehlendem oder abgeschaltetem Rezept und ohne Diff läuft keine
-Schleife. Er hat `TASK_REF`, `REVISION`, den Rahmen aus 5c (Ausführungswurzel, `projectDir`,
+Schleife. Für einen Task mit `rigor: light` (`MODUS = light`) wird dieses Modul nicht gelesen:
+Seine kritischen Befunde gehen direkt in die Stopp-Abfrage, die wichtigen in die
+Todo-Abfrage. Er hat `TASK_REF`, `REVISION`, den Rahmen aus 5c (Ausführungswurzel, `projectDir`,
 Branch, Preflight), `SNAPSHOT`, `REVIEW_SCOPE`, `DIFF_REVIEW_MODULE` und die Rückgabe des
 Reviews mit ihren Befundzeilen — mehr sieht er von den Befunden nicht.
 

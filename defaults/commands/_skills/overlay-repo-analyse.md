@@ -332,7 +332,12 @@ dazu vorgeschlagene neue `hints` — und warte auf Bestätigung.
 ### Frontmatter und Inhalt
 
 Jede Datei trägt den Kopf aus dem Abschnitt „Der Kopf“ der Docs-Ablage im ersten Schritt —
-`title`, `description`, `generated`, `hints`, `questions`, bei Bedarf `sources`; mehr nicht.
+`title`, `description`, `generated`, `hints`, `questions`, `keywords`, bei Bedarf `sources`;
+mehr nicht. `keywords` schreibst du in jedem Dokument, das du schreibst oder umschreibst,
+neu, nach seinem Inhalt und nach der Inhaltsregel aus „Der Kopf“: 5–15 Suchwörter oder kurze
+Wendungen, vor allem deutsch, wie Nutzer fragen, dazu englische Synonyme, die nicht im Text
+stehen; nichts, was schon im Titel steht, keine ganzen Sätze. Ein Dokument, das der Lauf
+unverändert lässt, bekommt keine. `keywords` ist das einzige Feld, das deutsch sein darf.
 Wie dieser Skill ihn belegt, zeigt die Vorlage
 `k-playbook:/commands/_skills/overlay-repo-analyse/overlay-doc.md.template` (lies sie mit
 `k_playbook_doc_read`): `generated: { by: ks-overlay-repo-analyse, at: <GENERATED_AT> }`,

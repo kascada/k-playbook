@@ -2531,8 +2531,12 @@ setzen `kephtest.Store` ein. Subkommando (`cmd/k-playbook/docs.go`) und MCP-Werk
   darin `code` (`/k-docs-code`, Skill `ks-overlay-repo-analyse`) und `libs` (`/k-docs-tools`,
   Task 120); das Inventar steht nicht darin, es ist ein Dokument und schreibt selbst.
 - **Ein Kopf.** Jedes Dokument unter `docs/` trägt denselben Frontmatter — `title`,
-  `description`, `generated` (`by`, `at`, optional `stats`), `hints`, `questions`, `sources`,
-  `verified` —, beschrieben einmal in `defaults/commands/_shared/docs.md` (Task 120).
+  `description`, `generated` (`by`, `at`, optional `stats`), `hints`, `questions`,
+  `keywords`, `sources`, `verified` —, beschrieben einmal in
+  `defaults/commands/_shared/docs.md` (Task 120). `keywords` (Task 205) ist optional und das
+  einzige Feld, das deutsch sein darf: Suchwörter und Synonyme, die Kephalaion niedrig
+  gewichtet; ein Erzeuger schreibt es bei jedem Schreiben neu, `publish` behandelt es wie
+  jedes andere Feld ohne Freigabe.
   `publish` prüft davon nur `title`, `description` und unveränderte `hints`; fremde Felder
   lehnt es nicht ab, damit unveränderte Dokumente im alten Kopf nicht blockieren. Das
   Inventar trägt seine Zahlen unter `generated.stats`; `inventory.ReadStatus` liest sie dort

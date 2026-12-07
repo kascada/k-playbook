@@ -10,7 +10,8 @@ Each document describes one library or tool from the version inventory
 migration, pitfalls, idioms and anti-patterns; it does not replace the official
 documentation. The inventory item and version it was read against are in the front matter
 under `sources`; where the inventory differs by now, the inventory is right. Who wrote it is
-under `generated.by` (`k-docs-tools`); `questions` lists the questions the document answers.
+under `generated.by` (`k-docs-tools`); `questions` lists the questions the document answers,
+`keywords` German search words and synonyms that weigh low in search.
 
 Only the `hints` in the front matter are maintained by hand: short sentences on what the next
 run should watch for. Everything else is rewritten by the next run.

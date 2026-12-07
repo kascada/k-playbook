@@ -28,6 +28,8 @@ What belongs elsewhere:
 
 The same as every document under `docs/`: `title` and a one-sentence `description` are
 required. `questions` lists the questions the guideline answers; they weigh high in search.
+`keywords` lists German search words and synonyms, which weigh low in search; it is the only
+field that may be German.
 `sources` names what the guideline governs and what enforces it, such as the stylesheet and
 its test. `generated` is absent, and `verified` is set only by a person.
 

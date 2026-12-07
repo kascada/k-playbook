@@ -24,6 +24,11 @@ schon geprüften offenen Tasks, die nicht Ziel sind.
 | `keine-subagenten`, `abgebrochen` ohne `Foreign-Change:`, fehlende oder formwidrige Rückgabe, abgelehnte Fortsetzung | `keine-subagenten`: Hauptkontext prüft die Gruppe selbst; `abgebrochen`: keine Fortsetzung, der Grund steht in der Zusammenfassung | dieser Task fällt auf die Rückfrage „Ohne Task-Refine“ zurück, die den Grund nennt | wie in der Spalte davor |
 | Ohne Rückfrage weiter | – | nur ein Task mit `Ergebnis: geprüft`, auch nach einer Fortsetzung | wie in der Spalte davor |
 
+Ohne das Wort `refine` schickt `/k-task-run` nur seine ungeprüften Tasks mit `rigor: light`
+hierher, ungefragt (`k-playbook:/commands/_task-run/refine-modus.md`). Dann gelten die beiden
+Spalten von `/k-task-run` ebenso; `UEBRIGE_TASKS` sind dort alle übrigen Tasks der Liste,
+auch ungeprüfte volle.
+
 Startübersicht und Zusammenfassung gehören dem Command: `/k-task-refine` hat sie in seinem
 Text, `/k-task-run` hat eigene.
 
@@ -51,6 +56,13 @@ Gruppe. Ein Task ohne Zusammenhang ist eine Gruppe für sich. Halte je Gruppe mi
 einem Task den Grund in einem Halbsatz fest. Die Tasks einer Gruppe bleiben nach Nummer
 sortiert, die Gruppen nach ihrer kleinsten Nummer.
 
+**Modus der Gruppe.** Der Aufrufer hat je Task den Modus aus dem Frontmatter-Feld `rigor`
+bestimmt (`voll` oder `light`). Eine Gruppe ist `light` nur, wenn alle ihre Tasks `light` sind;
+eine Gruppe mit gemischten Tasks läuft im vollen Modus — der strengere gewinnt. Die
+Gruppenzeile der Startübersicht nennt den Modus, bei einer gemischten Gruppe mit dem Zusatz
+„gemischt, voll“. Der Modus entscheidet nicht über den Zusammenhang: Gruppen werden wie oben
+gebildet, ohne Rücksicht auf ihn.
+
 ## Gruppen prüfen
 
 **Rückfall je Client.** Den Lauf je Gruppe in einem Sub-Agenten gibt es nur, wo ein
@@ -61,7 +73,8 @@ Sub-Agent selbst Sub-Agenten starten kann, denn er startet Critic und Editor:
   Gruppe gilt.
 - **OpenCode:** Ein Sub-Agent `general` kann keinen Sub-Agenten starten — ihm fehlt das
   Werkzeug `subagent` (gemessen 2026-11-20, v2.3.0, Grundeinstellung).
-  Bei `/k-task-run … refine` liest und befolgt der Hauptkontext ausschließlich
+  Bei `/k-task-run … refine` und beim automatischen leichten Refine von `/k-task-run` liest
+  und befolgt der Hauptkontext ausschließlich
   `k-playbook:/commands/_task-refine/opencode-session.md` für die Gruppenprüfung; kein
   Gruppen-Sub-Agent, keine Übergabe oder Fortsetzung nach dem Sub-Agenten-Weg unten.
   Bei `/k-task-refine` führt der Hauptkontext den Dialog nach
@@ -87,7 +100,7 @@ Der Auftrag an den Sub-Agenten einer Gruppe
   mehreren gemeinsam, als `REVIEW_TARGETS` —, startet Critic und Editor selbst, wendet Edits an
   und hängt an jeden Task der Gruppe das Review-Log an. Den Command-Text liest er nicht,
 - nennt je Task der Gruppe den `keph:`-Verweis und die Revision sowie `projectDir`
-  (`project.dir`),
+  (`project.dir`) und den Modus der Gruppe als `MODUS` (`voll` oder `light`),
 - bei einer Fortsetzung zusätzlich: den `Zwischenstand:` des vorigen Sub-Agenten, die
   Revisionen aus seinen Zeilen `Revision:` bzw. `Foreign-Change:` und die Antwort des Nutzers
   als Entscheidung.

@@ -170,7 +170,7 @@ func TestTaskCreateTitelQuoting(t *testing.T) {
 		`Pfad a\b`:    `title: "Pfad a\\b"`,
 	}
 	for title, want := range cases {
-		doc := composeTask("007", title, "Satz.")
+		doc := composeTask("007", title, "", "Satz.")
 		if !strings.Contains(doc, want+"\n---\n\n# Task 007 — "+title+"\n\nSatz.\n") {
 			t.Errorf("%q: %q", title, doc)
 		}
@@ -270,5 +270,45 @@ func TestCreateTaskTrockenlaufOhneKephalaion(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(got.Warnings, "\n"), "Kephalaion ist nicht bereit") {
 		t.Fatalf("Hinweis fehlt: %v", got.Warnings)
+	}
+}
+
+func TestCreateTaskRigor(t *testing.T) {
+	docs, store, dir := taskTestDocs(t)
+	got, err := createTaskWith(context.Background(), docs, dir, TaskCreateOptions{Title: "T", Name: "leicht", Body: taskBodyOK, Rigor: "light"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if content := store.docs["user/kamran/tasks/"+got.Name].content; !strings.HasPrefix(content, "---\ntitle: \"T\"\nrigor: light\n---\n\n# Task 001 — T\n") {
+		t.Fatalf("mit rigor: %q", content)
+	}
+	dry, err := createTaskWith(context.Background(), docs, dir, TaskCreateOptions{Title: "T", Name: "leicht", Body: taskBodyOK, Rigor: " light ", DryRun: true})
+	if err != nil || !strings.HasPrefix(dry.Rendered, "---\ntitle: \"T\"\nrigor: light\n---\n") {
+		t.Fatalf("Trockenlauf mit rigor: %q %v", dry.Rendered, err)
+	}
+
+	plain, err := createTaskWith(context.Background(), docs, dir, TaskCreateOptions{Title: "T", Name: "voll", Body: taskBodyOK})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if content := store.docs["user/kamran/tasks/"+plain.Name].content; strings.Contains(content, "rigor") ||
+		!strings.HasPrefix(content, "---\ntitle: \"T\"\n---\n") {
+		t.Fatalf("ohne rigor: %q", content)
+	}
+
+	before := len(store.creates)
+	for _, value := range []string{"full", "Light", "heavy"} {
+		_, err = createTaskWith(context.Background(), docs, dir, TaskCreateOptions{Title: "T", Name: "x", Body: taskBodyOK, Rigor: value})
+		wantCode(t, err, DocCodeInvalidInput)
+	}
+	if len(store.creates) != before {
+		t.Fatalf("ungültiger rigor hat angelegt: %v", store.creates)
+	}
+
+	// Ein ungültiger rigor kommt gesammelt mit den übrigen Verstößen, nicht allein.
+	_, err = createTaskWith(context.Background(), docs, dir, TaskCreateOptions{Title: "", Name: "x", Body: taskBodyOK, Rigor: "full"})
+	wantCode(t, err, DocCodeInvalidInput)
+	if msg := err.Error(); !strings.Contains(msg, "rigor") || !strings.Contains(msg, "title ist leer") {
+		t.Fatalf("Verstöße nicht gesammelt: %v", err)
 	}
 }

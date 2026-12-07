@@ -764,7 +764,7 @@ func TestDefaultsKDocsCodeIstHuelleUndText(t *testing.T) {
 	for _, needle := range []string{
 		"k_playbook_docs_checkout", "k_playbook_docs_publish", "keph:/docs/generated/code/", ".k-playbook/",
 		"discard: true", "allow_hints",
-		"generated: { by: k-docs-code", "questions:", "hints", "kephalaion_unavailable", "outcome_unknown",
+		"generated: { by: k-docs-code", "questions:", "keywords:", "hints", "kephalaion_unavailable", "outcome_unknown",
 		"generated.by: ks-overlay-repo-analyse", "unverändert liegen",
 		"k_playbook_docs_exclude_add", "NEW_EXCLUDES", "Modul zum Scope", "Kopf in der Ablage oben",
 		"<die Scope-Zeilen aus dem Modul zum Scope>",
@@ -826,6 +826,24 @@ func TestDefaultsKDocsCodeIstHuelleUndText(t *testing.T) {
 			t.Errorf("k-docs-code.md samt Modulen trägt die Programmregel %q", rule)
 		}
 	}
+	// Task 209: Die Vorlage trägt die Stellen je Abschnitt in einer Liste `Code:`
+	// mit Symbol; den Sammelabschnitt gibt es nur noch in k-docs-code.md, das
+	// Dokumente im alten Format beim Übergang weiter liest.
+	writer := squashSpace(readRepoDefault(t, "commands/_docs-code/schreiben.md"))
+	if strings.Contains(writer, "## Key places in the code") {
+		t.Error("_docs-code/schreiben.md nennt noch `## Key places in the code`")
+	}
+	for _, needle := range []string{
+		"Code: - `pfad/zur/datei.go:45` (`Typ.Methode`) — ", "### <Ein Gedanke", "**Stellen je Abschnitt.**",
+		"**Verweisform.**", "und die Zeile liegt im genannten Symbol", "alle Stellen `pfad:zeile` samt Symbol und alle Bezeichner",
+	} {
+		if !strings.Contains(writer, needle) {
+			t.Errorf("_docs-code/schreiben.md nennt %q nicht", needle)
+		}
+	}
+	if !strings.Contains(squashed, "in den Listen `Code:` aller Abschnitte") {
+		t.Error("k-docs-code.md liest für die Zuordnung Pfad → Dokument nicht die Listen `Code:`")
+	}
 	// Vom alten Lauf — Argument als Zusatzpfad, ORDERS aus dem Preflight,
 	// Abschluss nach einem aufgeräumten publish — bleibt im Text nichts.
 	for _, stale := range []string{"`EXTRA_PATH` aus `$ARGUMENTS`", "`ORDERS`", "<die Zeilen „Aufträge“ aus dem Abschnitt „Doku-Aufträge“>",
@@ -884,7 +902,7 @@ func assertSharedDocsKopf(t *testing.T, shared string) {
 	}
 	head := shared[kopf:]
 	order := []string{"\ntitle: ", "\ndescription: ", "\ngenerated: { by: <erzeuger>, at: <GENERATED_AT>, stats: { … } }",
-		"\nhints: ", "\nquestions: ", "\nsources:\n  - resource: ", "\n    item: ", "\n    version: ", "\nverified: "}
+		"\nhints: ", "\nquestions: ", "\nkeywords: ", "\nsources:\n  - resource: ", "\n    item: ", "\n    version: ", "\nverified: "}
 	last := -1
 	for _, field := range order {
 		at := strings.Index(head, field)
@@ -896,6 +914,7 @@ func assertSharedDocsKopf(t *testing.T, shared string) {
 	}
 	for _, needle := range []string{"`title` — Pflicht", "`description` — Pflicht, ein Satz", "`stats` ist optional",
 		"kein Suchinhalt", "`verified` — trägt nur ein Mensch ein", "Darüber hinaus schreibt kein Erzeuger ein Kopffeld",
+		"`keywords` — optional: 5–15 Suchwörter", "einzige Ausnahme ist `keywords`",
 		"`type`", "`tags`", "`status`", "`inventory:`"} {
 		if !strings.Contains(squashSpace(head), needle) {
 			t.Errorf("Kopf nennt %q nicht", needle)
@@ -1036,7 +1055,7 @@ func TestDefaultsKDocsToolsIstHuelleUndText(t *testing.T) {
 	}
 	for _, line := range strings.Split(block, "\n") {
 		key, _, _ := strings.Cut(line, ":")
-		if line != "" && !strings.HasPrefix(line, " ") && !slices.Contains([]string{"title", "description", "generated", "hints", "questions", "sources", "verified"}, key) {
+		if line != "" && !strings.HasPrefix(line, " ") && !slices.Contains([]string{"title", "description", "generated", "hints", "questions", "keywords", "sources", "verified"}, key) {
 			t.Errorf("Vorlage trägt das fremde Kopffeld %q", key)
 		}
 	}
@@ -1230,14 +1249,14 @@ func TestDefaultsOverlaySkillIstHuelleUndText(t *testing.T) {
 		t.Error("Skill-Text sagt nicht, dass er den Scope der Docs-Erzeuger nicht anwendet")
 	}
 	doc := readRepoDefault(t, "commands/_skills/overlay-repo-analyse/overlay-doc.md.template")
-	if !strings.Contains(doc, "generated: { by: ks-overlay-repo-analyse") || !strings.Contains(doc, "questions: [") || strings.Contains(doc, "](./") {
+	if !strings.Contains(doc, "generated: { by: ks-overlay-repo-analyse") || !strings.Contains(doc, "questions: [") || !strings.Contains(doc, "keywords: [") || strings.Contains(doc, "](./") {
 		t.Errorf("Vorlage overlay-doc.md.template:\n%s", doc)
 	}
 	// Die Vorlage belegt nur Felder des gemeinsamen Kopfs.
 	if block, ok := inventory.FrontmatterBlock([]byte(doc)); ok {
 		for _, line := range strings.Split(block, "\n") {
 			key, _, _ := strings.Cut(line, ":")
-			if line != "" && !strings.HasPrefix(line, " ") && !slices.Contains([]string{"title", "description", "generated", "hints", "questions", "sources", "verified"}, key) {
+			if line != "" && !strings.HasPrefix(line, " ") && !slices.Contains([]string{"title", "description", "generated", "hints", "questions", "keywords", "sources", "verified"}, key) {
 				t.Errorf("Vorlage overlay-doc.md.template trägt das fremde Kopffeld %q", key)
 			}
 		}

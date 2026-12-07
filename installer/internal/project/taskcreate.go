@@ -36,7 +36,15 @@ type TaskCreateOptions struct {
 	DryRun bool
 	// NoIntent hebt die Pflicht zu einem Abschnitt Intent auf.
 	NoIntent bool
+	// Rigor ist der Wert des Frontmatter-Felds rigor (Task 210): leer oder
+	// TaskRigorLight; jeder andere Wert ist invalid_input.
+	Rigor string
 }
+
+// TaskRigorLight ist der einzige Wert, den das Feld rigor beim Anlegen
+// annimmt: der schlanke Ablauf von /k-task-create, /k-task-refine und
+// /k-task-run für diesen Task. Ohne das Feld gilt der volle Ablauf.
+const TaskRigorLight = "light"
 
 // TaskCreated ist die Antwort von CreateTask.
 type TaskCreated struct {
@@ -95,9 +103,13 @@ func createTaskWith(ctx context.Context, docs *UserDocs, projectDir string, opts
 	}
 	title := strings.TrimSpace(opts.Title)
 	body := strings.TrimSpace(strings.ReplaceAll(opts.Body, "\r\n", "\n"))
+	rigor := strings.TrimSpace(opts.Rigor)
 
 	checker := taskRefChecker{projectDir: projectDir, docs: docs}
 	violations, warnings := checkTask(ctx, title, body, opts.NoIntent, checker)
+	if rigor != "" && rigor != TaskRigorLight {
+		violations = append(violations, fmt.Sprintf("rigor %q ist nicht erlaubt: erlaubt ist nur %q, ohne Wert gilt der volle Ablauf", rigor, TaskRigorLight))
+	}
 	if docs == nil {
 		warnings = append(warnings, "Kephalaion ist nicht bereit: die keph:-Verweise und ein doppelter Kurzname bleiben ungeprüft")
 	} else {
@@ -113,7 +125,7 @@ func createTaskWith(ctx context.Context, docs *UserDocs, projectDir string, opts
 			Name:     taskNumberPlaceholder + "-" + name + ".md",
 			Warnings: warnings,
 			DryRun:   true,
-			Rendered: composeTask(taskNumberPlaceholder, title, body),
+			Rendered: composeTask(taskNumberPlaceholder, title, rigor, body),
 		}, nil
 	}
 
@@ -122,7 +134,7 @@ func createTaskWith(ctx context.Context, docs *UserDocs, projectDir string, opts
 		return TaskCreated{}, fmt.Errorf("Sorten-Tabelle ohne %s", TaskKindName)
 	}
 	created, doc, err := docs.createNumberedWith(ctx, kind, kind.dirFor(docs.user), name,
-		func(number int) string { return composeTask(fmt.Sprintf("%03d", number), title, body) }, kephError)
+		func(number int) string { return composeTask(fmt.Sprintf("%03d", number), title, rigor, body) }, kephError)
 	if err != nil {
 		return TaskCreated{}, err
 	}
@@ -131,9 +143,14 @@ func createTaskWith(ctx context.Context, docs *UserDocs, projectDir string, opts
 
 // composeTask baut den Text eines Tasks: Frontmatter, Überschrift, Rumpf; er
 // endet mit genau einem Zeilenumbruch. number ist die dreistellige Nummer
-// oder der Platzhalter.
-func composeTask(number, title, body string) string {
-	return "---\ntitle: " + quoteYAMLTitle(title) + "\n---\n\n# Task " + number + " — " + title + "\n\n" + body + "\n"
+// oder der Platzhalter; rigor steht, wenn gesetzt, als zweite Zeile des
+// Frontmatters nach title, ohne Wert gibt es keine Zeile.
+func composeTask(number, title, rigor, body string) string {
+	head := "---\ntitle: " + quoteYAMLTitle(title) + "\n"
+	if rigor != "" {
+		head += "rigor: " + rigor + "\n"
+	}
+	return head + "---\n\n# Task " + number + " — " + title + "\n\n" + body + "\n"
 }
 
 // quoteYAMLTitle setzt einen Wert in doppelte Anführungszeichen: ein \ wird

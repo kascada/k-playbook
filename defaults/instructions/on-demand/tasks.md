@@ -1,6 +1,6 @@
 ---
 title: Tasks
-description: Wie ein Task in der Projekt-Collection angelegt, aufgebaut, gelesen und geschrieben wird — Ablage unter user/~/tasks/, Name und Nummer, fremde und erledigte Verweise, Kopf mit title, Aufbau samt Verweisform, Lebenslauf bis done/, die Kennzeilen und Fortschrittszeilen von /k-task-run, der Schreibweg über die doc-Operationen mit since_revision samt Replica-Nachlauf und outcome_unknown, und was ohne Kephalaion gilt.
+description: Wie ein Task in der Projekt-Collection angelegt, aufgebaut, gelesen und geschrieben wird — Ablage unter user/~/tasks/, Name und Nummer, fremde und erledigte Verweise, Kopf mit title und dem Schalter rigor (Wert light) für den schlanken Ablauf, Aufbau samt Verweisform, Lebenslauf bis done/, die Kennzeilen und Fortschrittszeilen von /k-task-run, der Schreibweg über die doc-Operationen mit since_revision samt Replica-Nachlauf und outcome_unknown, und was ohne Kephalaion gilt.
 ---
 
 ## Tasks
@@ -15,7 +15,8 @@ Kephalaion-Revisionen seines Dokuments, nicht in Git.
 
 - **Anlegen** mit `k_playbook_task_create` (CLI: `k-playbook task create`): `title`, `name`
   (Kurzname in 2–4 Worten, klein, Bindestriche; k-playbook normalisiert ihn) und `body`, der
-  Rumpf in Markdown ohne Frontmatter und ohne die Überschrift. Das Werkzeug vergibt die Nummer,
+  Rumpf in Markdown ohne Frontmatter und ohne die Überschrift, dazu optional `rigor`
+  (unter „Kopf“). Das Werkzeug vergibt die Nummer,
   baut Frontmatter und die Überschrift `# Task <NNN> — <Titel>` und legt den Task mit fertigem
   Inhalt in einem Zug an; die Antwort nennt den `keph:`-Verweis mit dem echten User, etwa
   `keph:/user/kamran/tasks/007-audiosocket-server.md`. Mit `dryRun` kommt derselbe Text samt
@@ -61,15 +62,50 @@ jeder YAML-Leser genau diesen Text, auch bei „: “ oder „ #“. Unquotiert 
 Frontmatter unlesbar, und „ #“ beginnt einen Kommentar, der den Rest des Titels abschneidet;
 `k_playbook_doc_list` und das Briefing melden das unlesbare Frontmatter unter `problem`, den
 abgeschnittenen Titel nur, soweit er erkennbar ist. Aufzählungs- und Strukturwerte (etwa
-`sicherheit`, `erzeuger`, `generated`, `pfade`) bleiben, wie die Vorlage sie zeigt. Sonst ist
-nichts Pflicht und nichts vorgesehen. Der Zustand eines Tasks steht nicht im Kopf: offen oder
-erledigt sagt der Ort (`done/`), alles Weitere sagen die Kennzeilen im Rumpf.
+`sicherheit`, `erzeuger`, `generated`, `pfade`) bleiben, wie die Vorlage sie zeigt. Außer
+`title` ist nichts Pflicht; vorgesehen ist sonst nur der Schalter `rigor` (unten). Der Zustand
+eines Tasks steht nicht im Kopf: offen oder erledigt sagt der Ort (`done/`), alles Weitere
+sagen die Kennzeilen im Rumpf.
 
 ```markdown
 ---
 title: "<Titel>"
 ---
 ```
+
+**Schalter `rigor`.** Optional, mit dem einzigen Wert `light`, unquotiert, als zweite Zeile
+nach `title`. Er schaltet für diesen Task den schlanken Ablauf ein: `/k-task-create` legt ohne
+Rückfrage zum Entwurf an und zeigt danach den angelegten Text, `/k-task-refine` prüft in einer
+Critic-Runde ohne Editor, `/k-task-run` schickt einen ungeprüften Task ohne Zutun durch dieses
+leichte Refine und lässt das Nachbessern weg. Die Sicherungen bleiben: Sperre, Revisionskette,
+Snapshot, das Code-Review mit Stopp bei kritischen Befunden, die Rückfragen vor der Delegation
+und der Doku-Nachzug. Was genau entfällt, sagen die drei Commands. Fehlt das Feld oder steht
+`full`, gilt der volle Ablauf wie bisher; finden Refine oder Run einen anderen Wert, gilt
+ebenfalls der volle Ablauf, und ihre Zusammenfassung nennt den Wert.
+
+```markdown
+---
+title: "<Titel>"
+rigor: light
+---
+```
+
+- **Wer es setzt.** Nur auf den ausdrücklichen Wunsch nach dem schlanken Ablauf (Anlegen,
+  Refine, Run) für diesen Task, nie aus eigenem Ermessen eines Assistenten. Beim Anlegen setzt
+  `/k-task-create` den Parameter `rigor: "light"` von `k_playbook_task_create` (CLI
+  `--rigor light`): bei `/k-task-create <kurzname> light` oder wenn das Gespräch es verlangt.
+  Der häufigste Fall: Der Assistent schlägt vor, einen Task anzulegen, und der Nutzer
+  antwortet etwa „ja, mach das in light“ — das ist der Wunsch nach dem schlanken Ablauf für
+  diesen Task. Wörter wie „leicht“ oder „schlank“, die die Lösung meinen, reichen nicht; im
+  Zweifel wird es nicht gesetzt. Nachträglich setzt es `k_playbook_doc_set_field` mit
+  `key: rigor`, `value: light` (zurück zum vollen Ablauf mit `unset`), ebenfalls nur auf
+  diesen Wunsch.
+- **Wer es nicht setzt.** Kein anderer Command setzt oder ändert das Feld: weder
+  `/k-task-refine` — auch kein Edit von Moderator oder Editor — noch `/k-task-run` oder
+  `/k-remediation`.
+- **Wo es gelesen wird.** Allein aus dem Frontmatter: `k_playbook_doc_read` mit
+  `lines: "1-10"`, ausgewertet nur bis zur zweiten Zeile `---`. Nie per Grep über das ganze
+  Dokument — ein Task darf `rigor: light` im Rumpf zitieren, wie dieser Abschnitt.
 
 ### Aufbau
 
@@ -173,8 +209,10 @@ ohne Fortschrittsverfolgung.
    nennt die Zahl aller, `k_playbook_doc_list` (Sorte `tasks`) liefert sie.
 2. **Geprüft** — `/k-task-refine` hat ein `## Review-Log (<datum>)` angehängt. Geprüft heißt
    allein, dass eine Zeile mit `## Review-Log` am Anfang im Dokument steht; ob der Task danach
-   geändert wurde, spielt keine Rolle. Ein Task ohne diesen Block wurde nie gegengelesen;
-   `/k-task-run` fragt dann nach, und `/k-task-refine` ohne Argument nimmt nur solche Tasks.
+   geändert wurde, spielt keine Rolle; das leichte Refine bei `rigor: light` schreibt dieselbe
+   Kopfzeile. Ein Task ohne diesen Block wurde nie gegengelesen; `/k-task-run` fragt dann nach
+   — bei `rigor: light` schickt es ihn stattdessen ungefragt durch das leichte Refine —, und
+   `/k-task-refine` ohne Argument nimmt nur solche Tasks.
 3. **Ausgeführt** — `/k-task-run` hat `## Ausführung` mit der Kennzeile „ausgeführt“, Diff
    und Review angehängt. Solange das Dokument nicht in `done/` liegt, ist der Task nicht
    abgeschlossen (Review, Befunde oder eine Stopp-Abfrage offen). Bevor `/k-task-run` den

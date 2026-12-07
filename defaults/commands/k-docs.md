@@ -108,8 +108,11 @@ gelesen, wo eine Prüfung unten es verlangt.
   Kopfs aus der Ablage oben (`type`, `tags`, `status`, `lib`, `version`, `version-pin`,
   `severity`, `last-reviewed`, ein eigener Block wie `inventory:` oder ein anderes Feld),
   ist das ein **alter Kopf**: je Dokument eine Zeile mit den Feldern. Der nächste Lauf
-  seines Erzeugers schreibt ihn neu; ein Handdokument zieht der Nutzer nach.
-- **Sprache.** Die Doku unter `keph:/docs/` ist englisch. Sind `title` oder `description`
+  seines Erzeugers schreibt ihn neu; ein Handdokument zieht der Nutzer nach. `keywords`
+  gehört zum Kopf und ist kein alter Kopf; ein fehlendes `keywords` meldest du nicht, es
+  kommt mit den Läufen der Erzeuger nach.
+- **Sprache.** Die Doku unter `keph:/docs/` ist englisch; einzige Ausnahme ist `keywords`,
+  das deutsch sein darf und hier nicht geprüft wird. Sind `title` oder `description`
   eines Dokuments erkennbar nicht englisch, etwa deutsch, ist das eine Lücke: je Dokument
   eine Zeile. Ein erzeugtes Dokument wird erst englisch, wenn ein Lauf seines Erzeugers es
   umschreibt — bei `code` braucht das einen Auftrag (`code` einreihen); ein Handdokument

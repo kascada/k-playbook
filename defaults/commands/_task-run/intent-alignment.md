@@ -1,13 +1,15 @@
 ---
 title: Intent-Alignment-Check
-description: Modul für /k-task-run, vom Hauptkontext gelesen in Schritt 6, wenn alle Tasks nach done/ gewandert sind und der letzte Task einen Intent trägt — Zusammenfassungen sammeln, den Critic (intent-check.md) starten, das Ergebnis an den letzten Task anhängen und bei Abweichung warnen.
+description: Modul für /k-task-run, vom Hauptkontext gelesen in Schritt 6, wenn alle Tasks nach done/ gewandert sind, der letzte Task einen Intent trägt und nicht alle ausgeführten Tasks rigor light tragen — Zusammenfassungen sammeln, den Critic (intent-check.md) starten, das Ergebnis an den letzten Task anhängen und bei Abweichung warnen.
 ---
 
 # Intent-Alignment-Check
 
 Dieses Modul liest der Hauptkontext von `/k-task-run` in Schritt 6. Er hat den Intent des
 letzten Tasks (wörtlich, aus Schritt 2), `TASK_REF_DONE` und `REVISION` (die `revision` aus der
-Antwort von `k_playbook_doc_done`).
+Antwort von `k_playbook_doc_done`). Tragen alle ausgeführten Tasks des Laufs `rigor: light`
+(`MODUS = light`), wird es nicht gelesen; ist auch nur einer voll, läuft der Check wie hier
+beschrieben — der strengere Modus gewinnt.
 
 Dieser Schritt liest keinen Task. Den Intent hat der Hauptkontext aus Schritt 2; was
 ausgeführt wurde, sind die Zusammenfassungen aus den Rückgaben der Sub-Agenten in diesem

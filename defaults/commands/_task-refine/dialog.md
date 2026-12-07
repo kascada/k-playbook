@@ -1,6 +1,6 @@
 ---
 title: Review-Dialog
-description: Modul für /k-task-refine und die Sub-Agenten seiner Gruppen — der Critic/Editor-Dialog über Tasks und Instruction-Dateien bis zum Review-Log, samt den Regeln und dem Rückgabeformat für den Sub-Agenten einer Gruppe. Für sich vollständig lesbar.
+description: Modul für /k-task-refine und die Sub-Agenten seiner Gruppen — der Critic/Editor-Dialog über Tasks und Instruction-Dateien bis zum Review-Log, samt den Regeln und dem Rückgabeformat für den Sub-Agenten einer Gruppe; Modus light in leicht.md. Für sich vollständig lesbar.
 ---
 
 # Review-Dialog
@@ -15,10 +15,13 @@ Claude Code: `general-purpose`); ihre Prompts stehen unten und sind vollständig
 
 **Eingaben.** `REVIEW_TARGETS` (je Ziel der `keph:`-Verweis oder der absolute Pfad, die
 Anzeigeform, ob Task in der Collection oder Datei, bei einem Task `REVISION`), `projectDir`
-(`project.dir`); der Sub-Agent einer Gruppe bekommt sie im Auftrag, in Claude Code
-lädt er die Werkzeuge `mcp__k-playbook__*` zuerst mit der Werkzeugsuche. Verbindlich für den
-Schreibweg eines Tasks ist `k-playbook:/instructions/on-demand/tasks.md`; lies sie mit
-`k_playbook_doc_read`.
+(`project.dir`) und `MODUS` (`voll` oder `light`); der Sub-Agent einer Gruppe bekommt sie im
+Auftrag, in Claude Code lädt er die Werkzeuge `mcp__k-playbook__*` zuerst mit der
+Werkzeugsuche. Verbindlich für den Schreibweg eines Tasks ist
+`k-playbook:/instructions/on-demand/tasks.md`; lies sie mit `k_playbook_doc_read`.
+
+**Modus.** Fehlt `MODUS`, gilt `voll`. Mit `MODUS = light` liest du zusätzlich
+`k-playbook:/commands/_task-refine/leicht.md` (`k_playbook_doc_read`); es sagt, was entfällt.
 
 ## Regeln
 
@@ -36,6 +39,9 @@ Schreibweg eines Tasks ist `k-playbook:/instructions/on-demand/tasks.md`; lies s
 - **Use the fast path when possible.** If one Critic round yields only clear,
   non-controversial fixes and the Editor proposal is clean, apply once, reread, run the final
   alignment check, and stop.
+- **Das Feld `rigor` bleibt.** Kein Edit, auch kein eigener des Moderators, setzt, ändert
+  oder entfernt das Frontmatter-Feld `rigor` eines Tasks; ein solcher Vorschlag wird abgelehnt
+  und vermerkt (`tasks.md`, „Kopf“).
 
 include: k-playbook:/commands/_task/revisionskette.md
 
@@ -61,8 +67,8 @@ Die Tasks der Gruppe sind die `REVIEW_TARGETS`; mehrere werden gemeinsam geprüf
 - Bei einer Fortsetzung bekommst du den `Zwischenstand:` des vorigen Sub-Agenten, die
   Revisionen aus seinen Zeilen `Revision:` bzw. `Foreign-Change:` und die Antwort des Nutzers
   als Entscheidung. Du setzt an der Stelle des Zwischenstands fort, zählst die Runden weiter
-  (höchstens 5 insgesamt) und hängst je Task ein einziges, vollständiges Review-Log an, das auch
-  den Zwischenstand enthält.
+  (höchstens 5 insgesamt, bei `light` eine) und hängst je Task ein einziges, vollständiges
+  Review-Log an, das auch den Zwischenstand enthält.
 
 **Rückgabe**, genau dieses Format, ohne Task-Inhalte und Diffs — je Task der Gruppe ein Block:
 
@@ -132,7 +138,9 @@ Check for:
 - WARNUNG  — potentially problematic or unclear framing
 - FEHLEND  — important constraint or context not specified
 
+<if MODUS is voll>
 References: Read k-playbook:/instructions/on-demand/verweise-nachziehen.md with k_playbook_doc_read and check every reference in the targets against it. A relative link or a bare path where a reference is meant is an issue like any other (WARNUNG); recommend the form with prefix. If the prefix is ambiguous by that file, say so instead of guessing. Leave evidence untouched as that file says (Review-Log, ## Ausführung and what follows it).
+</if>
 
 Output format (table, no intro text):
 | ID | Kategorie | Datei | Stelle | Problem | Empfehlung |

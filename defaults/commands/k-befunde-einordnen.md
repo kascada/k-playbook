@@ -269,11 +269,13 @@ Die Protokollzeile folgt nur auf eine eindeutige Antwort.
 
 Für jedes Ziel unter `keph:/docs/manual/`:
 
-- Doku unter `keph:/docs/` ist englisch.
+- Doku unter `keph:/docs/` ist englisch; einzige Ausnahme ist das Kopffeld `keywords`, das
+  deutsch sein darf und meist deutsch ist.
 - Der Kopf eines Handdoku-Dokuments steht in `k-playbook:/commands/_shared/docs.md`,
   Abschnitt „Der Kopf“: Lies ihn mit `k_playbook_doc_read` und `section: "### Der Kopf"`
-  (Handdoku: `title`, `description`, `questions`, `sources`; kein `generated`, kein
-  `verified`). Ebenso steht dort, was nicht in die Doku gehört — Ticket-, Testlauf- und
+  (Handdoku: `title`, `description`, `questions`, `keywords`, `sources`; kein `generated`,
+  kein `verified`). `keywords` schreibst du nach der Inhaltsregel dort neu, wenn du ein
+  Dokument anlegst oder einen Abschnitt einarbeitest, nach dem Inhalt des ganzen Dokuments. Ebenso steht dort, was nicht in die Doku gehört — Ticket-, Testlauf- und
   Reviewprotokolle, der Stand laufender Vorhaben.
 - Bestehende Handdoku änderst du mit `k_playbook_doc_replace` bzw. `k_playbook_doc_append`,
   neue legst du mit Kephalaion `create` an.

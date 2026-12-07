@@ -82,3 +82,30 @@ func TestTaskCreateVerstoesseUndFehler(t *testing.T) {
 		t.Fatalf("ohne projectDir: %+v", answer)
 	}
 }
+
+func TestTaskCreateRigor(t *testing.T) {
+	root := newDocProject(t)
+	store := useMemDocs(t)
+
+	light, isErr := callTaskCreate(t, taskCreateInput{ProjectDir: root, Title: "T", Name: "leicht", Body: mcpTaskBody, Rigor: "light"})
+	if isErr || !light.OK {
+		t.Fatalf("rigor light: %+v", light)
+	}
+	if got := store.content["user/kamran/tasks/"+light.Name]; !strings.HasPrefix(got, "---\ntitle: \"T\"\nrigor: light\n---\n") {
+		t.Fatalf("Inhalt mit rigor: %q", got)
+	}
+
+	plain, isErr := callTaskCreate(t, taskCreateInput{ProjectDir: root, Title: "T", Name: "voll", Body: mcpTaskBody})
+	if isErr || !plain.OK || strings.Contains(store.content["user/kamran/tasks/"+plain.Name], "rigor") {
+		t.Fatalf("ohne rigor: %+v %q", plain, store.content["user/kamran/tasks/"+plain.Name])
+	}
+
+	count := len(store.content)
+	bad, isErr := callTaskCreate(t, taskCreateInput{ProjectDir: root, Title: "T", Name: "x", Body: mcpTaskBody, Rigor: "full"})
+	if !isErr || bad.OK || bad.Error == nil || bad.Error.Code != "invalid_input" || !strings.Contains(bad.Error.Message, "rigor") {
+		t.Fatalf("ungültiger rigor: %+v", bad)
+	}
+	if len(store.content) != count {
+		t.Fatalf("ungültiger rigor hat angelegt: %v", store.content)
+	}
+}

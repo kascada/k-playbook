@@ -19,6 +19,7 @@ type taskCreateInput struct {
 	Body       string `json:"body" jsonschema:"Pflicht. Der Rumpf in Markdown, ohne Frontmatter und ohne die Überschrift \"# Task <NNN> — <Titel>\": ein Einleitungssatz, dann die Abschnitte Intent, Referenzen, Tools, Ziel, Kontext, Zu bauen in dieser Reihenfolge (Aufbau: k-playbook:/instructions/on-demand/tasks.md)."`
 	DryRun     bool   `json:"dryRun,omitempty" jsonschema:"Nur prüfen und rendern, nichts anlegen. Die Antwort trägt den Text, der später geschrieben wird, mit <NNN> anstelle der Nummer."`
 	NoIntent   bool   `json:"noIntent,omitempty" jsonschema:"Hebt die Pflicht zu einem Abschnitt Intent auf, etwa bei rein mechanischer Arbeit oder bei einem Task, der in einer Reihe nicht der letzte ist."`
+	Rigor      string `json:"rigor,omitempty" jsonschema:"Optional, nur der Wert light: schreibt rigor: light als zweite Frontmatter-Zeile nach title — der schlanke Ablauf von /k-task-create, /k-task-refine und /k-task-run für diesen Task. Nur auf den ausdrücklichen Wunsch danach setzen, im Zweifel nicht; ohne Wert gilt der volle Ablauf, jeder andere Wert ist invalid_input."`
 }
 
 // taskCreateEnvelope ist die Antwortform; die Felder des Ergebnisses fehlen
@@ -41,7 +42,7 @@ func addTaskCreateTool(server *mcp.Server) {
 			"Verstöße kommen gesammelt als invalid_input: Einleitungssatz, Reihenfolge der Abschnitte (Intent, " +
 			"Referenzen, Tools, Ziel, Kontext, Zu bauen) ohne leere, Intent (außer mit noIntent), Verweise mit Präfix " +
 			"unter Referenzen, relative Markdown-Links, Verweise auf keph:/queue/…, Standardwerkzeuge unter Tools, " +
-			"fortlaufende Etappen, ein sauberer Titel. Warnungen (warnings) verhindern nichts: fehlende project:- und " +
+			"fortlaufende Etappen, ein sauberer Titel, rigor leer oder light. Warnungen (warnings) verhindern nichts: fehlende project:- und " +
 			"keph:-Verweise unter Referenzen, eine Etappenzahl außerhalb 4–8, ein gleichnamiger eigener offener Task. " +
 			"Antwort: ref, number, name, revision, warnings; mit dryRun stattdessen der gerenderte Text (rendered) und " +
 			"nichts angelegt. kephalaion_unavailable heißt: beim Hub ist nichts angekommen, kein Rückfall auf die " +
@@ -62,6 +63,7 @@ func taskCreateTool(ctx context.Context, _ *mcp.CallToolRequest, input taskCreat
 	}
 	created, err := project.CreateTaskVia(ctx, projectDir, project.TaskCreateOptions{
 		Title: input.Title, Name: input.Name, Body: input.Body, DryRun: input.DryRun, NoIntent: input.NoIntent,
+		Rigor: input.Rigor,
 	}, openUserDocs)
 	if err != nil {
 		return fail(projectDir, docErrorCode(err), err), nil, nil

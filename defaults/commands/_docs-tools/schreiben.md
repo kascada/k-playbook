@@ -46,8 +46,14 @@ seinen Dateinamen. Keine `README.md`, keine anderen Dateien als `.md`.
 
 Der Kopf trägt genau diese Felder: `title` und `description` sind Pflicht, `generated` nennt
 `by: k-docs-tools` und `GENERATED_AT`, `hints` werden unverändert übernommen (nie geändert;
-neue nur als Vorschlag), `questions` beantwortet genau dieser Steckbrief, `sources` führt die
-Quellen, `verified` setzt nur ein Mensch; weitere Kopffelder gibt es nicht. Die Vorlage:
+neue nur als Vorschlag), `questions` beantwortet genau dieser Steckbrief, `keywords` sind die
+Suchwörter nach der Inhaltsregel aus „Der Kopf“ der Docs-Ablage, `sources` führt die Quellen,
+`verified` setzt nur ein Mensch; weitere Kopffelder gibt es nicht. `keywords` schreibst du in
+jedem Steckbrief, den du schreibst oder umschreibst, neu, nach seinem Inhalt: 5–15
+Suchwörter oder kurze Wendungen, vor allem deutsch, wie Nutzer fragen, dazu englische
+Synonyme, die nicht im Text stehen; nichts, was schon im Titel steht, keine ganzen Sätze. Ein
+Steckbrief, den der Lauf unverändert lässt, bekommt keine. `keywords` ist das einzige Feld,
+das deutsch sein darf. Die Vorlage:
 
 ```markdown
 ---
@@ -56,6 +62,7 @@ description: "Projektrelevante Pitfalls und Idiome für <Name>."
 generated: { by: k-docs-tools, at: <GENERATED_AT> }
 hints: [ <unverändert übernommen; das Feld fehlt, wenn das Dokument keine hatte> ]
 questions: [ "<Frage, die genau dieser Steckbrief beantwortet>", … ]
+keywords: [ "<Suchwort oder kurze Wendung, meist deutsch>", … ]
 sources:
   - resource: keph:/docs/generated/versions/inventory.md
     item: <gegenstand>

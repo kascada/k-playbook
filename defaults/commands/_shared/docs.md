@@ -1,6 +1,6 @@
 ---
 title: Die Docs-Ablage in der Projekt-Collection
-description: Was für jeden Docs-Command gilt — die Ablage unter keph:/docs/ in der Collection des Projekts, ein Schreiber ändert nur seine Dokumente in generated/<erzeuger>/, Erzeuger mit mehreren Dokumenten schreiben über k-playbook docs checkout/publish, der eine Kopf jedes Dokuments (title, description, generated samt stats, hints, questions, sources, verified), die Verweise auf die Regeln eines schreibenden Laufs, auf den Scope und auf die Doku-Aufträge, dauerhafte Ausschlüsse in docs.exclude, README.md (aus den Vorlagen unter k-playbook:/docs/, geschrieben vom Programm) und index.md schreibt kein Command-Text, und ohne Kephalaion gibt es keinen Rückfall auf die Platte.
+description: Was für jeden Docs-Command gilt — die Ablage unter keph:/docs/ in der Collection des Projekts, ein Schreiber ändert nur seine Dokumente in generated/<erzeuger>/, Erzeuger mit mehreren Dokumenten schreiben über k-playbook docs checkout/publish, der eine Kopf jedes Dokuments (title, description, generated samt stats, hints, questions, keywords, sources, verified), die Verweise auf die Regeln eines schreibenden Laufs, auf den Scope und auf die Doku-Aufträge, dauerhafte Ausschlüsse in docs.exclude, README.md (aus den Vorlagen unter k-playbook:/docs/, geschrieben vom Programm) und index.md schreibt kein Command-Text, und ohne Kephalaion gibt es keinen Rückfall auf die Platte.
 ---
 
 Die Projektdokumentation liegt in der Collection des Projekts unter `keph:/docs/`; das ist
@@ -62,6 +62,7 @@ description: "<Ein Satz: was dieses Dokument erklärt.>"
 generated: { by: <erzeuger>, at: <GENERATED_AT>, stats: { … } }
 hints: [ "<worauf der nächste Lauf achten soll>", … ]
 questions: [ "<Frage, die genau dieses Dokument beantwortet>", … ]
+keywords: [ "<Suchwort oder kurze Wendung, meist deutsch>", … ]
 sources:
   - resource: <keph:-Verweis oder URL>
     item: <Eintrag darin>
@@ -85,11 +86,23 @@ verified: <nur ein Mensch>
 - `questions` — die Fragen, die ein Neuer in der ersten Woche stellt und die genau dieses
   Dokument beantwortet. Eine Frage, eine Datei: Verteilt sich eine Antwort über mehrere
   Dokumente, ist der Zuschnitt falsch.
+- `keywords` — optional: 5–15 Suchwörter oder kurze Wendungen, vor allem deutsch, so wie
+  Nutzer fragen — Fachbegriffe, Umgangssprache und Symptome wie „Datei weg“, „Verlauf
+  verschwunden“, „Anmeldung geht nicht“ —, dazu englische Synonyme, die nicht im Text stehen.
+  Nicht hinein gehören Wörter, die schon im Titel stehen, und ganze Sätze; dafür gibt es
+  `questions`. Kephalaion sucht darin mit niedrigem Gewicht, `questions` ersetzt es nicht.
+  Kein von Hand gepflegter Teil wie `hints`: Ein Erzeuger schreibt `keywords` bei jedem
+  Schreiben oder Umschreiben eines Dokuments neu, nach dessen Inhalt; ein Dokument, das ein
+  Lauf unverändert lässt, bekommt keine. `publish` braucht dafür keine Freigabe. Fehlt das
+  Feld, ist das keine Lücke; es kommt mit den Läufen nach und nach.
 - `sources` — die Quellen außer dem Code, gegen die gelesen wurde; fehlt, wenn es keine gab.
   Je Eintrag ist `resource` Pflicht, ein `keph:`-Verweis oder eine URL; `item` nennt einen
   Eintrag darin, `version` den Stand, gegen den gelesen wurde.
 - `verified` — trägt nur ein Mensch ein. Ein Erzeuger setzt es nie und übernimmt es nicht
   von sich aus.
+
+Die Doku unter `keph:/docs/` ist englisch, der Kopf eingeschlossen; einzige Ausnahme ist
+`keywords`, das deutsch sein darf und meist deutsch ist.
 
 Darüber hinaus schreibt kein Erzeuger ein Kopffeld. Die Felder älterer Fassungen — `type`,
 `tags`, `status`, `lib`, `version`, `version-pin`, `severity`, `last-reviewed`, ein eigener
