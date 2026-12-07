@@ -92,7 +92,10 @@ entstanden: <ältestes Datum der aufgegangenen Aufträge>
   legt zwei Aufträge an. Die Zeile steht genau so im Kopf, `erzeuger: code` bzw.
   `erzeuger: tools`, weil der Erzeuger mit `k_playbook_doc_grep` danach sucht.
 - `pfade` sind die geänderten Dateien oder Verzeichnisse, relativ zu `project.repoRoot`, je
-  einer pro Zeile.
+  einer pro Zeile. Ein Pfad außerhalb von `project.repoRoot` — unter einer Wurzel aus
+  `docs.include` — steht als `project:/<pfad>` ab `project.dir`; ein nackter wäre mehrdeutig,
+  wenn es denselben Namen innen und außen gibt. Liegt ein `project:/`-Pfad doch in
+  `project.repoRoot`, schreibt ihn das Programm in die nackte Form um.
   - Für `code` bestimmen sie, welche Dokumente drankommen; sie begrenzen nicht, was der
     Verarbeiter dafür liest. Deshalb so fein wie möglich: ein Verzeichnis nur, wenn wirklich
     alles darin betroffen ist.
@@ -145,7 +148,8 @@ Queue wandern nach `done/`.
   schreibt `dokument` und `aktion`. Den Ablauf trägt `k-playbook:/commands/k-docs-code.md`.
 
 `code` ist einzureihen, wenn sich Code des Projekts geändert hat, den `/k-docs-code` erfasst:
-Quelltext unter `project.repoRoot` außerhalb von `environment.docs.exclude` (aus dem Abruf
+Quelltext unter `project.repoRoot` oder einer Wurzel aus `environment.docs.include`,
+außerhalb von `environment.docs.exclude` (aus dem Abruf
 `environment`: `k_playbook_briefing` mit `part: "environment"`, ersatzweise `k-playbook briefing --part environment`; im Briefing steht es nicht). `tools` ist
 einzureihen, wenn sich die Bibliotheken oder Werkzeuge des Projekts geändert haben: eine neue
 oder entfernte Abhängigkeit, ein Versionssprung, ein anderes Werkzeug im Build.

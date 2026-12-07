@@ -18,6 +18,8 @@ Produces:
   `keph:/queue/docs/`. Die Code-Doku selbst schreibt erst `/k-docs-code`.
 - Mit `alle` zuletzt die `README.md` unter `keph:/docs/`, die fehlen oder von ihrer Vorlage
   abweichen — geschrieben vom Programm (`k_playbook_docs_readme`), nicht von Hand.
+- Bei `include` nach Bestätigung die gewählten Pfade in `docs.include` von `K-PLAYBOOK.yaml`
+  — geschrieben vom Programm (`k_playbook_docs_include_add`), nicht von Hand.
 
 ## Schritt 1 — Briefing und Ablage
 
@@ -28,8 +30,9 @@ include: _shared/docs.md
 Aus dem Briefing brauchst du `kephalaion` (`ok`, `address`, `message`),
 `project.dir`, `session` und `now` (`date`, `timestamp`). Ohne
 `kephalaion.ok: true` endet der Command hier, wie die Ablage oben sagt.
-`environment.docs` (`exclude`, `problems`) steht nicht im Briefing; du holst es in Schritt 2
-über den Abruf `environment`.
+`environment.docs` (`exclude` und `problems`, `docs.include` als `include` und
+`includeProblems`) steht nicht im Briefing; du holst es in Schritt 2 über den Abruf
+`environment`.
 
 Die Erzeuger und ihre Verzeichnisse:
 
@@ -92,8 +95,15 @@ Dazu auf der Platte, nur nachsehen:
 - `<project.dir>/.k-playbook/work/docs/<erzeuger>/` — ein Arbeitsverzeichnis, das
   noch liegt, ist ein Lauf, der nicht veröffentlicht hat. Nenne Erzeuger und Alter der
   Merkdatei `<erzeuger>.checkout.json`.
-- `environment.docs.problems` — verworfene Einträge in `docs.exclude`. Hol dafür jetzt den
-  Abruf `environment`: `k_playbook_briefing` mit `part: "environment"`, ersatzweise `k-playbook briefing --part environment`.
+- `environment.docs.problems` — verworfene Einträge in `docs.exclude` —, und
+  `environment.docs.includeProblems` — verworfene oder fehlende in `docs.include`. Hol dafür
+  jetzt den Abruf `environment`: `k_playbook_briefing` mit `part: "environment"`, ersatzweise
+  `k-playbook briefing --part environment`.
+- Die Skriptorte außerhalb des Scans: `k_playbook_docs_scope` mit `projectDir` =
+  `project.dir` (ersatzweise `k-playbook docs scope --json`), read-only. Daraus nur die
+  `candidates` der Art `outside` (`path` ab `project.dir`, `count`) und `candidateProblems`;
+  die übrigen Felder braucht dieser Command nicht. Fehlt `candidates` in der Antwort, ist die
+  Installation älter: die Zeile `Nicht im Scan` zeigt `—`.
 
 `not_found` für `docs` heißt: Es gibt noch keine Projektdoku; das ist ein Stand, kein
 Fehler. `kephalaion_unavailable` heißt: nicht erreichbar; dann endet der Command wie in der
@@ -172,6 +182,7 @@ Aufträge    <N> (<N> code, <N> tools), ältester <entstanden> | keine
 README      <N> Vorlagen, <N> fehlen, <N> weichen ab | alle aktuell | keine Vorlagen
 Befunde     <N> (<Kategorien>) | keine
 Offen       Arbeitsverzeichnis: <erzeuger> seit <alter> | —
+Nicht im Scan  <path> (<count> Skripte), … | —
 
 Mögliche Aktionen:
   1. inventory  Versionsinventar erheben            → /k-doc-inventory
@@ -180,6 +191,7 @@ Mögliche Aktionen:
   3. tools      Steckbriefe der Libraries und Tools → /k-docs-tools   <N> Aufträge offen
   4. alle       1 und 3 nacheinander, 2 einreihen, danach die README aus den Vorlagen
   5. status     nur diesen Bericht
+  6. include    Skriptorte aus „Nicht im Scan“ in docs.include aufnehmen
 
 Was soll ich tun?
 ```
@@ -198,6 +210,11 @@ erhebt es zuerst. Bei 2 und 3 steht die Zahl der offenen Aufträge des Erzeugers
   steht bei 2 „voller Lauf eingereiht → /k-docs-code“.
 - **`tools`** listet seine Aufträge im Preflight und schließt sie nach einem erfolgreichen
   `publish` ab.
+- **`Nicht im Scan`** ist nur Information: Kandidaten der Art `outside` — Einträge in
+  `project.dir` außerhalb von `project.repoRoot` mit Skripten, die keine Wurzel aus
+  `docs.include` abdeckt. Du fragst nie von selbst danach; ein abgelehnter Kandidat wird nicht
+  gespeichert und steht beim nächsten Lauf wieder da. `candidateProblems` nennst du in
+  derselben Zeile. Aktion 6 steht nur, wenn es Kandidaten der Art `outside` gibt.
 
 ## Schritt 5 — Weitergeben
 
@@ -205,7 +222,7 @@ Ohne `$ARGUMENTS` zeigst du den Bericht und wartest auf die Wahl. Kein Erzeuger 
 selbst.
 
 Mit Argument entfällt die Frage nach dem Bericht, nicht der Bericht: Das erste Wort wählt die
-Aktion. Einen Rest nimmt nur `tools`, auch innerhalb von `alle`.
+Aktion. Einen Rest nehmen nur `tools`, auch innerhalb von `alle`, und `include`.
 
 - `status` → Bericht, dann Ende.
 - `inventory` → lies `k-playbook:/commands/k-doc-inventory.md` mit `k_playbook_doc_read`
@@ -221,6 +238,7 @@ Aktion. Einen Rest nimmt nur `tools`, auch innerhalb von `alle`.
 
 - `tools` → lies `k-playbook:/commands/k-docs-tools.md` und befolge ihn mit dem Rest der
   Argumente.
+- `include` → **„Skriptorte aufnehmen“** unten.
 - `alle` → zuerst „Vollen Lauf einreihen“ für `code`, dann
   nacheinander `inventory` und `tools`, in genau dieser Reihenfolge: Die Steckbriefe bauen
   auf dem Inventar auf. `code` wird nur eingereiht, die Code-Doku läuft hier nicht. Der Rest
@@ -258,6 +276,23 @@ roher Auftrag mit `pfade: .` wird nicht verdoppelt, gleich aus welcher Sitzung e
 3. Sag ausdrücklich: Die Code-Doku ist noch nicht gelaufen. `/k-docs-code` arbeitet den
    Auftrag ab — ohne Wartezeit, ein Auftrag mit `pfade: .` hat keine.
 
+**Skriptorte aufnehmen.** Nur für Kandidaten der Art `outside` aus Schritt 2; einen anderen
+Pfad nimmst du hier nicht auf. Ohne solche Kandidaten sag das und ende.
+
+1. Zeige die Auswahl: die Kandidaten nummeriert, mit `count`. Ein Rest nach `include` wählt
+   Kandidaten nach `path` vor; ein Pfad darin, der kein solcher Kandidat ist, wird mit Grund
+   abgewiesen. Frag, welche aufgenommen werden; ohne Bestätigung wird nichts geschrieben.
+2. Nach Bestätigung `k_playbook_docs_include_add` mit `projectDir` = `project.dir` und
+   `paths` = den gewählten `path` (ersatzweise `k-playbook docs include add <pfad>… --json`).
+   Nenne `include`, `added`, `rejected` mit `reason` und `missing` aus der Antwort.
+   `unsupported` heißt: `docs.include` steht in einer Form, die das Programm nicht sicher
+   ergänzt; nichts ist eingetragen — Zeile und Grund nennen, der Nutzer stellt die Liste
+   selbst um. Die Datei liest und bearbeitest du nie selbst.
+3. Lade danach das Briefing neu (`k-playbook:/instructions/on-demand/briefing-felder.md`,
+   „Neu laden“), wie nach einem Ausschluss.
+4. Sag: Beschrieben werden die neuen Wurzeln erst mit dem nächsten vollen Lauf von
+   `/k-docs-code` (`code` reiht ihn ein); eingereiht wird hier nichts.
+
 ## Schritt 6 — Abschluss
 
 Im Statuslauf:
@@ -271,6 +306,10 @@ Im Statuslauf:
 Nach `code`: der Auftrag mit Verweis — eingereiht oder schon offen gewesen —, welche feinen
 Aufträge er aufnimmt, und ausdrücklich: Die Code-Doku ist noch nicht gelaufen. Folge-Command:
 `/k-docs-code`.
+
+Nach `include`: die aufgenommenen Pfade, die verworfenen mit Grund, und ausdrücklich: Geschrieben
+wurde nur `docs.include` in `K-PLAYBOOK.yaml`. Folge-Command: `/k-docs code`, wenn der Nutzer
+den vollen Lauf will.
 
 Nach einer Weitergabe gilt der Abschluss des Erzeugers. Bei `alle` danach eine Zeile je
 Erzeuger: `inventory` und `tools` gelaufen, übersprungen oder abgebrochen, mit Grund; `code`
@@ -286,9 +325,9 @@ Schreiben kann angekommen sein: nicht wiederholen, mit `check: true` nachsehen.
   kein Bericht; `kephalaion.message` nennen und auf die Projekt-Collection auf der
   Setup-Seite (`/k-gui`) verweisen. Kein Rückfall auf die Platte.
 - Unbekanntes Argument → die gültigen nennen: `status`, `inventory`, `code`, `tools`,
-  `alle`.
+  `alle`, `include`.
 - Ein Rest nach `code` → die Meldung aus Schritt 5; nichts wird eingereiht.
-- `k_playbook_docs_order_add` ist unbekannt (`invalid_input` für das Werkzeug), `k-playbook
+- `k_playbook_docs_order_add` oder `k_playbook_docs_include_add` ist unbekannt (`invalid_input` für das Werkzeug), `k-playbook
   docs` meldet `unbekanntes Kommando` oder `unbekannter Unterbefehl`, oder `k_playbook_doc_list`
   meldet `invalid_input` für die Sorte `docs` → die Installation ist älter als dieser Command:
   melden, `/k-upgrade` nennen, keinen Auftrag von Hand anlegen.
@@ -302,7 +341,7 @@ Schreiben kann angekommen sein: nicht wiederholen, mit `check: true` nachsehen.
 ## Anti-Muster (nicht tun)
 
 - **Erzeuger von selbst starten.** Der Bericht ist read-only; geschrieben wird erst nach
-  einer Wahl.
+  einer Wahl. Auch `include` bietet der Bericht nur an, er fragt nicht von selbst.
 - **`/k-docs-code` starten.** Für `code` wird nur eingereiht; den Lauf startet der Nutzer.
 - **Einen zweiten Auftrag mit `pfade: .` anlegen** oder einen vorhandenen Auftrag ändern.
   Zusammengelegt und zerlegt wird allein in `/k-docs-code`.

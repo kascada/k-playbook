@@ -322,8 +322,9 @@ then nothing is written and the interface says so.
 | `k_playbook_docs_checkout` | fetch `keph:/docs/generated/<erzeuger>/` (all `.md` except `README.md`) into the working directory `.k-playbook/work/docs/<erzeuger>/` and write the checkout record beside it, including the source state (branch, commit, checksums of changed files); reports an existing working directory instead of overwriting it, with `existing.stand` comparing the source state, `discard` fetches anew. `erzeuger` is one of the producer table, today `code` (`/k-docs-code`, skill `ks-overlay-repo-analyse`) and `libs` (`/k-docs-tools`, task 120); the input schema lists them as `enum` |
 | `k_playbook_docs_publish` | publish that working directory: create, write and delete against the revisions of the checkout, report `conflict` instead of overwriting, enforce frontmatter and unchanged `hints` (`allow_hints`), write the directory's `README.md` from its template `k-playbook:/docs/generated/<erzeuger>/README.md`, clean up only when nothing is open -- then also `.k-playbook/work/docs/` and `.k-playbook/work/` if they are left empty; `stand` compares the source state with the checkout; `check: true` writes nothing and reports the plan, all rejections, changed `hints` and foreseeable conflicts (task 195) |
 | `k_playbook_docs_readme` | write the `README.md` of the directories under `keph:/docs/` from their templates `k-playbook:/docs/<pfad>/README.md` -- each one that is missing or differs (create, otherwise write with its revision); without `pfad` all templates, with `pfad` one; `check: true` writes nothing and reports `missing`, `differs` or `unchanged`; like `k-playbook docs readme` (task 137) |
-| `k_playbook_docs_exclude_add` | add `patterns` to the block `docs.exclude` of `K-PLAYBOOK.yaml` -- the permanent exclusions of the docs producers' code scan, read back as `environment.docs.exclude` (the partial call of the briefing); creates the block if missing, leaves everything outside it unchanged, rejects absolute patterns, those leaving `project.repo_root` and those with a line break or other control character with a reason, skips duplicates, and leaves the file untouched when nothing is new; inserts only the new lines, every other line stays; a form it cannot extend safely, such as the flow form, is `unsupported` and nothing is written; like `k-playbook docs exclude add` |
-| `k_playbook_docs_scope` | compute the scope of the docs producers that scan the code (`/k-docs-code`, `/k-docs-tools`) by rules that stand only in the program, not in the command texts (tasks 179 and 180; `k-playbook:/commands/_docs/scope.md` calls it), locally and without Kephalaion: `scanRoot` (`project.repoRoot`), `stand` (branch, commit, whether `git status --porcelain` is empty), the effective exclusions by origin under `exclude` and, with `pfad` (exactly one extra path, `EXTRA_PATH`), `extra`; `check` reports per path whether it exists (`exists`, with a corrected `suggest` when the repository directory is prefixed twice) and whether it is excluded and why; like `k-playbook docs scope` |
+| `k_playbook_docs_exclude_add` | add `patterns` to the block `docs.exclude` of `K-PLAYBOOK.yaml` -- the permanent exclusions of the docs producers' code scan, read back as `environment.docs.exclude` (the partial call of the briefing); creates the block if missing, leaves everything outside it unchanged, rejects absolute patterns, those leaving `project.repo_root`, those with a line break or other control character and `project:/<path>` patterns under no root from `docs.include` with a reason, skips duplicates, and leaves the file untouched when nothing is new; inserts only the new lines, every other line stays; a form it cannot extend safely, such as the flow form, is `unsupported` and nothing is written; like `k-playbook docs exclude add` |
+| `k_playbook_docs_include_add` | add `paths` to the list `docs.include` of `K-PLAYBOOK.yaml` -- extra roots of the docs producers' code scan, relative to `project.dir`, also outside `project.repo_root`, read back as `environment.docs.include` (task 211); checked and inserted like `k_playbook_docs_exclude_add`, rejected paths under `rejected` with a reason, valid paths that do not exist written and named under `missing`; like `k-playbook docs include add` |
+| `k_playbook_docs_scope` | compute the scope of the docs producers that scan the code (`/k-docs-code`, `/k-docs-tools`) by rules that stand only in the program, not in the command texts (tasks 179 and 180; `k-playbook:/commands/_docs/scope.md` calls it), locally and without Kephalaion: `scanRoot` (`project.repoRoot`), `stand` (branch, commit, whether `git status --porcelain` is empty), the effective exclusions by origin under `exclude`, the roots from `docs.include` under `include`, the script locations under `candidates` (task 211) and, with `pfad` (exactly one extra path, `EXTRA_PATH`), `extra`; `check` (also in the form `project:/<path>`) reports per path whether it exists (`exists`, with a corrected `suggest` when the repository directory is prefixed twice) and whether it is excluded and why; like `k-playbook docs scope` |
 | `k_playbook_docs_orders` | read the open documentation orders of a producer (`erzeuger`: `code` or `tools`) from `keph:/queue/docs/` and rate them (task 179): per order raw or split, waiting (with the remaining minutes) or ready; for `code` also the run (`full`, `partial`, `resume`, `none`), the merged raw orders (`rawOrders`), the open split orders (`splitOrders`), the waiting ones (`waiting`) and `nothingToDo`; an order without a valid path carries `incomplete` (task 193); like `k-playbook docs orders` |
 | `k_playbook_docs_order_add` | queue a raw documentation order or extend the open one of the same session (task 179): answer `created`, `extended`, `covered` or `skipped` with a reason (`no_generated_docs`, `kephalaion_unavailable`), plus `corrected` and `missing` for corrected and nonexistent paths (task 193); like `k-playbook docs order add` |
 | `k_playbook_docs_orders_split` | write the split orders of `/k-docs-code` from the lines the user confirmed and close what they absorbed (task 179): per document `created`, `extended`, `skipped` or `failed`, then the raw orders to `done/`; like `k-playbook docs orders split --json` |
@@ -1283,7 +1284,22 @@ reason, nothing is written (details in
 list afterwards), `added`, `rejected` (each `pattern`, `reason`), `changed`. Rejected patterns
 are not a tool error (`ok: true`); the CLI ends with exit 1 after the output. A command calls
 the tool only after the user confirmed saving and reloads the briefing afterwards, because
-`K-PLAYBOOK.yaml` was written.
+`K-PLAYBOOK.yaml` was written. A pattern in the form `project:/<path>` (task 211) names a path
+outside `project.repo_root` from `project.dir`; one under no root from `docs.include` would not
+take effect and is rejected.
+
+**Extra roots.** `k_playbook_docs_include_add` (task 211) writes `docs.include` the same way:
+`project.AddDocsInclude` (`project/docs_include.go`), the subcommand
+`k-playbook docs include add <path>… [--json]` (after `--` every argument counts as a path).
+Inputs: `projectDir` and `paths`; without a non-empty path the answer is `invalid_input`. Each
+path is checked as when reading ([`k-playbook-format.md`](./k-playbook-format.md#docs)):
+absolute, leaving `project.dir`, `.`, a glob pattern, a leading `!`, a control character, a
+path in `/.k-playbook/`, `keph-backup/` or `.git/`, `project.repo_root` itself or a path
+containing it → under `rejected` with `reason`. A path already in the list in cleaned form is
+skipped; a valid path that does not exist is written and named under `missing`. Fields on
+success: `config`, `include` (the valid list afterwards), `added`, `rejected`, `missing`,
+`changed`; `unsupported` as for `exclude add`. `/k-docs` calls it for its action `include`
+after confirmation and reloads the briefing afterwards.
 
 **Scope and documentation orders (task 179).** The four tools `k_playbook_docs_scope`,
 `k_playbook_docs_orders`, `k_playbook_docs_order_add` and `k_playbook_docs_orders_split` take
@@ -1300,9 +1316,11 @@ All four take `projectDir` (required by contract). Answers carry the usual envel
 
 - **`k_playbook_docs_scope`** needs no Kephalaion binding. Inputs: `pfad` (optional,
   exactly one extra path, relative to `project.dir` or absolute) and `check` (a list of paths,
-  relative to `project.repoRoot` or absolute). Answer: `scanRoot`, `projectDir`, `stand` (`git`, `branch`,
+  relative to `project.repoRoot`, as `project:/<path>` relative to `project.dir`, or absolute).
+  Answer: `scanRoot`, `projectDir`, `stand` (`git`, `branch`,
   `commit`, `clean`, `message` when there is no git work tree), `extra` (`path`, `abs`, `exists`,
-  `inProject`, `alwaysExcluded`), `exclude` and `checks`. `exclude` has `always` (never scanned:
+  `inProject`, `alwaysExcluded`), `exclude`, `include`, `candidates`, `candidateProblems` and
+  `checks`. `exclude` has `always` (never scanned:
   `/k-playbook/` and `/.k-playbook/` only directly under `project.dir` -- a deeper directory of
   that name is scanned like any other --, `keph-backup/` and `.git/` on every level), `hidden` (`excluded`,
   `excepted`: a hidden extra path), `further` (the fixed list `venv/`, `node_modules/`, `dist/`,
@@ -1319,6 +1337,35 @@ All four take `projectDir` (required by contract). Answers carry the usual envel
   `excluded`, `reason` (`always`, `hidden`, `further`, `gitignore`, `config`, `outside`) and `by`
   (the pattern). Patterns follow `.gitignore` rules (`*`, `?`, `**`, classes, trailing `/`,
   anchoring, `!`); the fixed list applies on every level.
+
+  **Include roots** (task 211). `include` lists every valid entry of `docs.include` with
+  `path`, `abs`, `exists`, `inRepoRoot`, `problems` (missing; itself excluded, so it adds
+  nothing; inside `project.repoRoot` and scanned anyway) and, when the root lies in another git
+  repository than `scanRoot`, `repo` (`root`, `branch`, `commit`, `clean`, `message`) for
+  display only -- the producers always describe that work tree. A root counts as part of the
+  scan with the same exclusions; hidden paths are excluded only below it, so a hidden root is
+  listed under `hidden.excepted`. For a root the `.gitignore` files below it and from it upward
+  to the top of its repository apply, at most up to `project.dir`. Outside `project.repoRoot`
+  the `file` of a `.gitignore`, a `by` and a checked path are written as `project:/<path>`;
+  `check` reports a path outside `project.repoRoot` and under no root as `outside` ("unter
+  keinem Pfad aus docs.include"). The CLI text adds a line `Einbezogen` with the roots and their
+  problems.
+
+  **Candidates** (task 211). `candidates` names script locations, computed locally from the
+  versioned files (`git ls-files`), each with `kind`, `path` (from `project.dir`, a directory
+  ends with `/`) and `count`, the number of script files: files ending in `.sh`, `.bash`,
+  `.py`, `.ts`, `.js`, `.mjs`, files starting with a shebang, and `Makefile`, `justfile`,
+  `Taskfile.yml`/`Taskfile.yaml`. Kind `outside`: a top-level entry of `project.dir` outside
+  `project.repoRoot` with script files, not hidden, not always or further excluded and covered
+  by no root from `docs.include`, from the repository of `project.dir`; `docs.exclude` does not
+  hide it. Only these lie outside the scan; `/k-docs` shows them as `Nicht im Scan` and offers
+  the action `include`. Kind `inside`: a directory in the scan named `scripts`, `bin`, `tools`,
+  `hack` or `smoke` on any level (the outermost one counts), with script files that are not
+  excluded, from the repository of `project.repoRoot` and, below an include root, from the
+  repository of that root; `/k-docs-code` takes them as the script locations of a full run.
+  Without git there are no candidates of the affected kind, and `candidateProblems` says why. A
+  candidate is information only: nothing about it is stored. The CLI text adds a line
+  `Kandidaten    außen: … · innen: …`.
 - **`k_playbook_docs_orders`** reads the open orders (without `done/`) of `erzeuger` and rates
   them. Each order carries `ref`, `kind` (`raw` or `split`), `title`, `erzeuger`, `dokument` and
   `aktion` (split only), `pfade`, `anlass`, `sitzung`, `entstanden`, `created`, `updated`, `revision`, `lines`
@@ -1344,7 +1391,11 @@ All four take `projectDir` (required by contract). Answers carry the usual envel
   orders of the requested `erzeuger`. For `tools` there is only `orders` and `nothingToDo`, no
   waiting time. Without a ready Kephalaion binding: `kephalaion_unavailable`, no fallback to disk.
 - **`k_playbook_docs_order_add`** inputs: `erzeuger`, `pfade` (relative to `project.repoRoot`,
-  `.` is the full run), `anlass` (one sentence), `sitzung` (the identifier from the briefing,
+  `.` is the full run; a path outside `project.repoRoot` below a root from `docs.include` as
+  `project:/<path>`, which `missingPaths` checks against `project.dir` and the roots, while a
+  `project:/` path inside `project.repoRoot` is rewritten to the bare form, also when reading
+  and in `orders split`; `project.repoRoot` itself keeps the `project:/` form, since the bare
+  form would be `.`, and counts as existing without a root from `docs.include`; task 211), `anlass` (one sentence), `sitzung` (the identifier from the briefing,
   required because an order per session and producer is the rule; the program does not know it)
   and optional `title` (default: the `anlass`). Answer `status`: `created` (a new order stands in
   the queue; `ref`, `revision`), `extended` (the open raw order of the same session got the united
@@ -1432,7 +1483,7 @@ unknown `part` is `invalid_input` (the subcommand: an error, no briefing).
 | `environment.github` | the personal access file against the repository of the working directory, as in `k-playbook github show --json`: `file`, `present`, `problems`, `remote`, `repo`, `projectServices`, `services` (see `github-access.md`, *In the briefing*) |
 | `environment.baseTools` | the base tools k-playbook calls itself: `present`, `error`, `missing`, `ok`, `installCommand` |
 | `environment.versionSources` | the state of the source configuration `keph:/k-playbook/inventory.md` (see `version-inventory.md`) |
-| `environment.docs` | `exclude` and `problems` of the block `docs:` |
+| `environment.docs` | `exclude`, `problems`, `include` and `includeProblems` of the block `docs:` |
 | `environment.remediation` | the remediation policy |
 
 The partial call is not a briefing: it assigns no session identifier, returns neither

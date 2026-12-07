@@ -23,7 +23,7 @@ const (
 type docsScopeInput struct {
 	ProjectDir string   `json:"projectDir,omitempty" jsonschema:"Pflicht. Verzeichnis, ab dem aufwärts nach K-PLAYBOOK.yaml gesucht wird. Relative Pfade werden relativ zum Arbeitsverzeichnis des MCP-Servers aufgelöst."`
 	Path       string   `json:"pfad,omitempty" jsonschema:"EXTRA_PATH: genau ein zusätzlicher Pfad für den Scope, relativ zu project.dir oder absolut; er muss existieren und innerhalb von project.dir liegen. Leer: kein zusätzlicher Pfad."`
-	Check      []string `json:"check,omitempty" jsonschema:"Pfade (relativ zu project.repoRoot oder absolut), für die gemeldet wird, ob sie ausgeschlossen sind und warum."`
+	Check      []string `json:"check,omitempty" jsonschema:"Pfade (relativ zu project.repoRoot, absolut oder als project:/<pfad> ab project.dir), für die gemeldet wird, ob sie ausgeschlossen sind und warum."`
 }
 
 type docsScopeEnvelope struct {
@@ -68,7 +68,7 @@ func docsOrderProducerSchema[T any]() *jsonschema.Schema {
 type docsOrderAddInput struct {
 	ProjectDir string   `json:"projectDir,omitempty" jsonschema:"Pflicht. Verzeichnis, ab dem aufwärts nach K-PLAYBOOK.yaml gesucht wird. Relative Pfade werden relativ zum Arbeitsverzeichnis des MCP-Servers aufgelöst."`
 	Producer   string   `json:"erzeuger" jsonschema:"Pflicht. Der Erzeuger des Auftrags: code (/k-docs-code) oder tools (/k-docs-tools)."`
-	Paths      []string `json:"pfade" jsonschema:"Pflicht. Die geänderten Dateien oder Verzeichnisse, relativ zu project.repoRoot, so fein wie möglich; . heißt ganzes Projekt (der volle Lauf, den /k-docs einreiht)."`
+	Paths      []string `json:"pfade" jsonschema:"Pflicht. Die geänderten Dateien oder Verzeichnisse, relativ zu project.repoRoot, so fein wie möglich; außerhalb davon als project:/<pfad> ab project.dir; . heißt ganzes Projekt samt der Pfade aus docs.include (der volle Lauf, den /k-docs einreiht)."`
 	Anlass     string   `json:"anlass" jsonschema:"Pflicht. Ein Satz: was sich geändert hat, nicht was die Doku sagen soll."`
 	Session    string   `json:"sitzung" jsonschema:"Pflicht. Die Kennung der Sitzung aus dem Briefing (Feld session, im Klartext die Zeile Sitzung:). Ein Auftrag je Sitzung und Erzeuger."`
 	Title      string   `json:"title,omitempty" jsonschema:"Der Titel des Auftrags; ohne Angabe ist es der Anlass."`
@@ -103,12 +103,26 @@ func addDocsOrderTools(server *mcp.Server) {
 		Description: "Rechnet den Scope der Docs-Erzeuger, die den Code durchsuchen (/k-docs-code, /k-docs-tools), nach den Regeln " +
 			"in k-playbook:/commands/_docs/scope.md — nur lokal, ohne Kephalaion. Antwort: scanRoot " +
 			"(project.repoRoot), stand (git, branch, commit, clean: `git status --porcelain` leer), bei pfad extra (path, abs, " +
-			"exists, inProject, alwaysExcluded) und exclude: always (nie im Scan: /k-playbook/ und /.k-playbook/ nur direkt unter " +
-			"project.dir, keph-backup/ und .git/ auf jeder Ebene), hidden (excluded, excepted), further (die weiteren festen Ausschlüsse), gitignore (je .gitignore unter " +
-			"project.repoRoot file und patterns), config (docs.exclude) und rejected (verworfene Einträge mit reason); gitignoreTruncated (nur gesetzt, wenn die Grenze von 200 .gitignore gegriffen hat: die Zahl der nicht gelesenen). pfad ergänzt " +
+			"exists, inProject, alwaysExcluded), include (die Wurzeln aus docs.include, zusätzlich im Scan beider Erzeuger: path ab " +
+			"project.dir, abs, exists, inRepoRoot, problems — fehlt, selbst ausgeschlossen, ohnehin im Scan —, und repo mit root, " +
+			"branch, commit, clean, wenn die Wurzel in einem anderen Repo liegt als scanRoot: nur zur Anzeige, beschrieben wird dort " +
+			"der Arbeitsbaum), candidates (Kandidaten für Skriptorte, rein lokal aus den versionierten Dateien, git ls-files: " +
+			"kind outside — ein Eintrag der obersten Ebene von project.dir außerhalb von project.repoRoot, nicht versteckt, nicht " +
+			"unter docs.include, mit Skriptdateien; nur diese Art liegt außerhalb des Scans, docs.exclude blendet sie nicht aus — " +
+			"oder inside — ein Verzeichnis scripts, bin, tools, hack oder smoke im Scan, aus dem Repo von project.repoRoot bzw. der " +
+			"Wurzel aus docs.include —, path ab project.dir, count der Skriptdateien: Endung .sh, .bash, .py, .ts, .js, .mjs, " +
+			"Shebang oder Name Makefile, justfile, Taskfile.yml/.yaml; nur Information), candidateProblems (ohne git keine " +
+			"Kandidaten) und exclude: always (nie im Scan: /k-playbook/ und /.k-playbook/ nur direkt unter " +
+			"project.dir, keph-backup/ und .git/ auf jeder Ebene), hidden (excluded, excepted — auch versteckte Wurzeln aus " +
+			"docs.include; unter einer solchen Wurzel gilt versteckt nur unterhalb von ihr), further (die weiteren festen Ausschlüsse), gitignore (je .gitignore unter " +
+			"project.repoRoot und für jede Wurzel aus docs.include die darunter und aufwärts bis zur Wurzel ihres Repos, höchstens " +
+			"project.dir: file — außerhalb von project.repoRoot als project:/<pfad> — und patterns), config (docs.exclude; die Form " +
+			"project:/<pfad> gilt unter den Wurzeln aus docs.include) und rejected (verworfene Einträge mit reason, auch project:/-Einträge " +
+			"unter keiner Wurzel); gitignoreTruncated (nur gesetzt, wenn die Grenze von 200 .gitignore gegriffen hat: die Zahl der nicht gelesenen). pfad ergänzt " +
 			"den Scope um genau einen Pfad; fehlt er, liegt er außerhalb von project.dir oder in einem immer ausgeschlossenen " +
 			"Verzeichnis, ist das invalid_input. check meldet je Pfad checks (path, exists — ob es ihn gibt —, suggest — der berichtigte Pfad bei doppelt " +
-			"vorangestelltem Repo-Verzeichnis —, excluded, reason: always, hidden, further, gitignore, config oder outside, by). Ob ein anderer Stand beschrieben wird und was der Nutzer im Preflight ergänzt, bleibt bei der " +
+			"vorangestelltem Repo-Verzeichnis —, excluded, reason: always, hidden, further, gitignore, config oder outside — außerhalb " +
+			"von scanRoot und unter keiner Wurzel aus docs.include —, by). Ob ein anderer Stand beschrieben wird und was der Nutzer im Preflight ergänzt, bleibt bei der " +
 			"Sitzung. Hülle über `k-playbook docs scope`.",
 	}, docsScopeTool)
 	mcp.AddTool(server, &mcp.Tool{
@@ -146,7 +160,8 @@ func addDocsOrderTools(server *mcp.Server) {
 			"keph:/docs/generated/<erzeuger>/ liegt noch kein Dokument) oder kephalaion_unavailable (Anbindung nicht bereit, " +
 			"nicht auf die Platte eingereiht; das ist kein Fehler des Werkzeugs, der Abschluss nennt den Nachzug als offen) —, " +
 			"dazu ref, revision, pfade und message, corrected (from, to: ein doppelt vorangestelltes Repo-Verzeichnis, " +
-			"berichtigt) und missing (Pfade, die es auch danach nicht gibt; angenommen, der Status bleibt). Fehlende Eingaben sind invalid_input. Hülle über `k-playbook docs order add`.",
+			"berichtigt) und missing (Pfade, die es auch danach nicht gibt, project:/<pfad> außerhalb von project.repoRoot auch unter keiner Wurzel aus " +
+			"docs.include; angenommen, der Status bleibt). Ein project:/<pfad> in project.repoRoot wird nackt, project.repoRoot selbst bleibt so stehen und gilt als vorhanden. Fehlende Eingaben sind invalid_input. Hülle über `k-playbook docs order add`.",
 	}, docsOrderAddTool)
 	mcp.AddTool(server, &mcp.Tool{
 		Name: docsToolOrdersSplit,

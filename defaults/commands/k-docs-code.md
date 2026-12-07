@@ -60,14 +60,15 @@ Lauf. Sind nur wartende offen, nenne sie mit ihrer Restzeit und `/k-docs code` a
 sofort zu laufen. Nichts wurde geholt oder geschrieben.
 
 **Scope.** Lies `k-playbook:/commands/_docs/scope.md` und rufe `k_playbook_docs_scope` auf,
-mit `check` = den Pfaden der Aufträge (ohne `.`). Fünf Abweichungen hat dieser Command:
+mit `check` = den Pfaden der Aufträge (ohne `.`, auch `project:/<pfad>`). Fünf Abweichungen hat dieser Command:
 
 - **Kein `EXTRA_PATH`:** `pfad` bleibt weg, die Zeile `Zusätzlich` zeigt immer `—`. Ein
-  versteckter Pfad kommt nur über einen `hint` in den Scan; ein Pfad, den `docs.exclude`
-  ausnimmt, ist auch für Zusatzquellen aus `hints` nicht erreichbar.
+  versteckter Pfad kommt nur über einen `hint` oder `docs.include` in den Scan; ein Pfad, den
+  `docs.exclude` ausnimmt, ist auch für Zusatzquellen aus `hints` nicht erreichbar. Eine
+  Zusatzquelle außerhalb von `project.repoRoot` steht als `project:/<pfad>`.
 - **Die Dokumente kommen aus den Aufträgen.** Die `pfade` bestimmen, welche Dokumente
   drankommen, nicht der Scan.
-- **Gelesen wird innerhalb von `SCAN_ROOT`:** Für das Dokument eines Auftrags liest du die
+- **Gelesen wird innerhalb von `SCAN_ROOT` und der Include-Wurzeln:** Für das Dokument eines Auftrags liest du die
   bisherige Fassung und was sein Thema braucht, auch außerhalb der Pfade. Der Rest des
   Projekts wird nur im vollen Lauf gescannt.
 - **Die Ausschlüsse gelten** auch für die Pfade eines Auftrags (`checks`): Ein ausgenommener
@@ -157,7 +158,7 @@ einsetzt. In der Wiederaufnahme ohne rohe Aufträge entfällt die Analyse.
 **Zerlegen.** Jeder Auftrag aus `RAW_ORDERS` wird in Aufträge je Dokument geteilt:
 
 - Im vollen Lauf bekommt jedes Dokument, für das der Lauf zuständig ist, und jedes neue Thema
-  eine Zeile: `neu`, `umschreiben` oder `entfällt`.
+  eine Zeile: `neu`, `umschreiben` oder `entfällt`; jeder Skriptort ist zugeordnet (Modul).
 - Im Teil-Lauf bekommen die Dokumente, die ein Pfad des Auftrags nach der Zuordnung aus
   Schritt 3 betrifft, `umschreiben`. Ein Pfad, den kein Dokument abdeckt, führt zu `neu` oder
   gehört zu einem bestehenden Thema, das dann `umschreiben` bekommt. Ein Dokument, dessen
@@ -282,7 +283,8 @@ ergänzt hat. Kompakte Zusammenfassung:
   unverändert; dazu die unberührten Dokumente anderer Schreiber.
 - Geänderte `hints` (nur mit Bestätigung) und die offen gebliebenen Unklarheiten aus
   Schritt 5.
-- Der beschriebene Stand aus Schritt 1 (Branch bzw. `<ref>` und Commit).
+- Der beschriebene Stand aus Schritt 1 (Branch bzw. `<ref>` und Commit); je Include-Wurzel
+  mit `repo`: ihr Arbeitsbaum, mit Branch und Commit.
 - Offene Dateien mit Grund, falls `publish` nicht aufgeräumt hat.
 - Eine Abweichung des Codes seit dem checkout (`stand`), wie im Modul zu `publish`.
 - Die Doku-Aufträge, je mit Verweis:

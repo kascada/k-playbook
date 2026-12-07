@@ -299,7 +299,8 @@ mehreren Dokumenten in ein Arbeitsverzeichnis und gleicht sie zurück ab (Task 1
 `publish --check` ist der Prüfmodus, der nichts schreibt (Task 195);
 `docs readme [<pfad>] [--check] [--json]` schreibt die `README.md` unter `keph:/docs/` aus
 ihren Vorlagen (Task 137); `docs exclude add <muster>… [--json]` trägt dauerhafte Ausschlüsse
-für den Code-Scan in `docs.exclude` von `K-PLAYBOOK.yaml` ein (Task 116). Einzelheiten unter
+für den Code-Scan in `docs.exclude` von `K-PLAYBOOK.yaml` ein (Task 116), `docs include add
+<pfad>… [--json]` zusätzliche Wurzeln in `docs.include` (Task 211). Einzelheiten unter
 „Erzeugte Doku: checkout und publish“ und „README aus Vorlagen“.
 
 `docs scope [<pfad>] [--check <pfad>…] [--json]` rechnet den Scope der Code-Erzeuger
@@ -650,8 +651,10 @@ installer/
 │   │                            done/reopen (Hüllen über project.UserDocs)
 │   ├── docswork.go              Werkzeuge k_playbook_docs_checkout/publish (Hüllen über
 │   │                            project.DocsWork), k_playbook_docs_readme (Hülle über
-│   │                            project.DocsReadmes) und k_playbook_docs_exclude_add
-│   │                            (Hülle über project.AddDocsExclude)
+│   │                            project.DocsReadmes), k_playbook_docs_exclude_add
+│   │                            (Hülle über project.AddDocsExclude) und
+│   │                            k_playbook_docs_include_add (Hülle über
+│   │                            project.AddDocsInclude)
 │   ├── docsorders.go            Werkzeuge k_playbook_docs_scope (Hülle über project.DocsScope),
 │   │                            k_playbook_docs_orders/order_add/orders_split (Hüllen über
 │   │                            project.DocsOrders)
@@ -836,8 +839,8 @@ Projekt (Task 157).
 ## Config lesen ohne YAML-Parser
 
 `ReadConfig()` liest zeilenweise statt mit einem YAML-Parser. Gelesen werden nur wenige
-Skalare — `schema_version`, `project.repo_root`, `project.vcs` — und die Liste
-`docs.exclude` (`parseDocsExclude`, ebenfalls zeilenweise), und der zeilenweise
+Skalare — `schema_version`, `project.repo_root`, `project.vcs` — und die Listen
+`docs.exclude` und `docs.include` (`parseDocsList`, ebenfalls zeilenweise), und der zeilenweise
 Zugriff lässt Kommentare, Reihenfolge und unbekannte Blöcke unangetastet, wenn später
 zurückgeschrieben wird. Die Datei gehört dem Projekt und kann Werte tragen, die das
 Werkzeug nicht kennt.
@@ -2595,7 +2598,7 @@ setzen `kephtest.Store` ein. Subkommando (`cmd/k-playbook/docs.go`) und MCP-Werk
   Zeilenumbruch oder anderem Steuerzeichen (`checkDocsExcludePattern`) landet mit
   Grund in `environment.docs.problems` statt in `environment.docs.exclude`. `AddDocsExclude` prüft
   ebenso, überspringt Doppelte, lässt die Datei bei nichts Neuem byte-gleich und fügt sonst
-  nur die neuen Zeilen hinter den letzten Eintrag ein (`planDocsExcludeEdit`); jede andere
+  nur die neuen Zeilen hinter den letzten Eintrag ein (`planDocsListEdit`); jede andere
   Zeile, auch `include:`, Kommentare und Verworfenes, bleibt stehen. Nur ein fehlender Block
   entsteht über `replaceTopLevelBlock`. Eine Form, die sich nicht sicher ergänzen lässt —
   etwa die Flussform `exclude: [docs/]` —, ist `unsupported`, geschrieben wird nichts.
@@ -2604,6 +2607,27 @@ setzen `kephtest.Store` ein. Subkommando (`cmd/k-playbook/docs.go`) und MCP-Werk
   Konfiguration trägt den Block nur als Kommentar (`docsBlockExample`); damit
   `SetRemediationMode` ihn nicht mitnimmt, gehören Kommentare ohne Einrückung am Ende eines
   ersetzten Blocks seit Task 116 zum Folgenden.
+- **Zusätzliche Wurzeln und Kandidaten** (Task 211). `docs.include` nennt Dateien oder
+  Verzeichnisse relativ zu `project.dir`, auch außerhalb von `project.repo_root` — etwa
+  Hilfsskripte neben einem Repo-Verzeichnis. `parseDocsList` (`project/docs_exclude.go`) liest
+  `exclude` und `include` mit derselben Zeilenlogik, `checkDocsIncludePath`
+  (`project/docs_include.go`) verwirft absolute Pfade, `..`, `.`, Globs, `!`, Steuerzeichen,
+  immer ausgeschlossene Verzeichnisse sowie `project.repo_root` selbst und was es enthält; ein
+  fehlender Pfad bleibt stehen und steht unter `environment.docs.includeProblems`.
+  `AddDocsInclude` schreibt wie `AddDocsExclude` über `insertDocsList`. Für Pfade außerhalb von
+  `project.repo_root` gilt die Form `project:/<pfad>` ab `project.dir` — in `docs.exclude` (nur
+  unter einer Include-Wurzel wirksam, sonst unter `problems` und von `exclude add` abgewiesen),
+  in den `pfade` der Doku-Aufträge (`cleanDocsOrderPath`, `normalizePaths`, `missingPaths` in
+  `project/docsorders.go`) und in `hints`; ein nackter Pfad wäre mehrdeutig, wenn es denselben
+  Namen innen und außen gibt. `DocsScope` (`project/docsscope.go`) nimmt jede Wurzel mit
+  denselben Ausschlüssen in den Scan; `.gitignore` gelten unter ihr und von ihr aufwärts bis zur
+  Wurzel ihres Repos, höchstens bis `project.dir`; liegt sie in einem anderen Repo, meldet
+  `include[].repo` dessen Stand nur zur Anzeige — `docsstand.go` hält den Stand weiter nur für
+  `project.repo_root` fest, eine bewusste Lücke. `candidates`
+  (`project/docsscope_candidates.go`) nennt Skriptorte aus `git ls-files`: `outside` je Eintrag
+  der obersten Ebene von `project.dir` außerhalb von `project.repo_root` (für `/k-docs`,
+  Aktion `include`), `inside` je Verzeichnis `scripts`, `bin`, `tools`, `hack` oder `smoke` im
+  Scan (für den vollen Lauf von `/k-docs-code`). Gespeichert wird von den Kandidaten nichts.
 
 Vertrag der Werkzeuge: [`../../defaults/docs/handbook/mcp.md`](../../defaults/docs/handbook/mcp.md), Abschnitt „Generated Docs:
 Checkout and Publish“; welche Kephalaion-Aufrufe dahinter stehen:

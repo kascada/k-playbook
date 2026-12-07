@@ -452,15 +452,17 @@ Unterkommandos:
             k-playbook docs readme schreibt die README.md unter keph:/docs/
             aus den Vorlagen.
             k-playbook docs exclude add <muster>… trägt dauerhafte Ausschlüsse
-            für den Code-Scan in docs.exclude von K-PLAYBOOK.yaml ein.
+            für den Code-Scan in docs.exclude von K-PLAYBOOK.yaml ein,
+            k-playbook docs include add <pfad>… zusätzliche Pfade in
+            docs.include.
             k-playbook docs scope rechnet den Scope der Erzeuger, die den
             Code durchsuchen.
             k-playbook docs orders <code|tools> liest die offenen
             Doku-Aufträge, k-playbook docs order add reiht einen ein,
             k-playbook docs orders split schreibt die zerlegten.
             Dasselbe wie die MCP-Werkzeuge k_playbook_docs_checkout, _publish,
-            _readme, _exclude_add, _scope, _orders, _order_add und
-            _orders_split.
+            _readme, _exclude_add, _include_add, _scope, _orders, _order_add
+            und _orders_split.
   upgrade   Aktualisiert Kephalaion und das Programm und zieht das Projekt
             nach: k-playbook upgrade [--check] [--json]. Zuerst Kephalaion
             (kephalaion upgrade --auto; fehlt es im PATH, wird es

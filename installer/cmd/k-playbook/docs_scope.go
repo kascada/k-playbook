@@ -62,6 +62,14 @@ func runDocsScope(args []string) error {
 	return nil
 }
 
+// joinOrDash verbindet eine Liste mit Komma, leer ist sie „—“.
+func joinOrDash(items []string) string {
+	if len(items) == 0 {
+		return "—"
+	}
+	return strings.Join(items, ", ")
+}
+
 // printDocsScope schreibt den Scope ohne --json in den Zeilen des Preflights.
 func printDocsScope(out io.Writer, result project.DocsScopeResult) {
 	stand := "kein git-Arbeitsbaum"
@@ -72,6 +80,15 @@ func printDocsScope(out io.Writer, result project.DocsScopeResult) {
 	if result.Extra != nil {
 		extra = result.Extra.Path
 	}
+	var outside, inside []string
+	for _, candidate := range result.Candidates {
+		text := fmt.Sprintf("%s (%d)", candidate.Path, candidate.Count)
+		if candidate.Kind == project.DocsCandidateOutside {
+			outside = append(outside, text)
+		} else {
+			inside = append(inside, text)
+		}
+	}
 	hidden := "ausgeschlossen (.*)"
 	if len(result.Exclude.Hidden.Excepted) > 0 {
 		hidden += "; ausgenommen: " + strings.Join(result.Exclude.Hidden.Excepted, ", ")
@@ -79,6 +96,25 @@ func printDocsScope(out io.Writer, result project.DocsScopeResult) {
 	fmt.Fprintf(out, "Scope         %s (project.repoRoot)\n", result.ScanRoot)
 	fmt.Fprintf(out, "Stand         %s\n", stand)
 	fmt.Fprintf(out, "Zusätzlich    %s\n", extra)
+	included := []string{}
+	for _, include := range result.Include {
+		included = append(included, include.Path)
+	}
+	fmt.Fprintf(out, "Einbezogen    %s\n", joinOrDash(included))
+	for _, include := range result.Include {
+		if include.Repo != nil {
+			repo := include.Repo
+			fmt.Fprintf(out, "              %s: anderes Repo %s — %s @ %s, %s (beschrieben wird der Arbeitsbaum)\n", include.Path,
+				project.DisplayPath(repo.Root), repo.Branch, repo.Commit, map[bool]string{true: "sauber", false: "geändert"}[repo.Clean])
+		}
+		for _, problem := range include.Problems {
+			fmt.Fprintf(out, "              %s: %s\n", include.Path, problem)
+		}
+	}
+	fmt.Fprintf(out, "Kandidaten    außen: %s · innen: %s\n", joinOrDash(outside), joinOrDash(inside))
+	for _, problem := range result.CandidateProblems {
+		fmt.Fprintf(out, "              %s\n", problem)
+	}
 	fmt.Fprintf(out, "Immer außen   %s\n", strings.Join(result.Exclude.Always, ", "))
 	fmt.Fprintf(out, "Versteckt     %s\n", hidden)
 	config := "—"

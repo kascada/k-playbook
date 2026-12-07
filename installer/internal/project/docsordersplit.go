@@ -150,6 +150,7 @@ func (o *DocsOrders) Split(ctx context.Context, in DocsSplitInput) (DocsSplitRes
 		if err != nil {
 			return DocsSplitResult{}, fmt.Errorf("%s: %w", name, err)
 		}
+		pfade = o.normalizePaths(pfade)
 		if len(pfade) == 0 {
 			return DocsSplitResult{}, docRefErrorf(DocCodeInvalidInput, "%s: kein Pfad angegeben", name)
 		}

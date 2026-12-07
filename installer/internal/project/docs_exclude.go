@@ -33,10 +33,20 @@ type DocsExcludeProblem struct {
 // deuten.
 type ContextDocs struct {
 	// Exclude sind die Muster aus docs.exclude, die die Prüfung bestanden haben,
-	// in der Reihenfolge der Datei und ohne Doppelte.
+	// in der Reihenfolge der Datei und ohne Doppelte. Ein Muster gilt relativ zu
+	// project.repoRoot; ein Pfad außerhalb steht als project:/<pfad> ab
+	// project.dir und wirkt nur unter einer Wurzel aus Include.
 	Exclude []string `json:"exclude"`
-	// Problems sind die verworfenen Einträge mit Grund.
+	// Problems sind die verworfenen Einträge mit Grund, auch ein
+	// project:/-Eintrag, der unter keiner Wurzel aus Include liegt.
 	Problems []DocsExcludeProblem `json:"problems"`
+	// Include sind die Pfade aus docs.include, die die Prüfung bestanden haben:
+	// zusätzliche Wurzeln des Code-Scans, relativ zu project.dir, in der
+	// Reihenfolge der Datei und ohne Doppelte (docs_include.go).
+	Include []string `json:"include"`
+	// IncludeProblems sind die verworfenen Einträge von docs.include mit Grund,
+	// dazu die gültigen, die es nicht gibt — diese bleiben in Include.
+	IncludeProblems []DocsExcludeProblem `json:"includeProblems"`
 }
 
 // contextDocs baut den Abschnitt aus der gelesenen Konfiguration. Nennt der
@@ -46,10 +56,24 @@ type ContextDocs struct {
 // eingeschaltet ist: Der Export ist kein Quelltext, und eine
 // Änderung darin löst so auch keinen Doku-Auftrag aus. In docs.exclude der
 // Datei wird er nicht geschrieben.
+//
+// Ein gültiger Eintrag von docs.include, den es unter project.dir nicht gibt,
+// bleibt in Include und steht zusätzlich unter IncludeProblems: gemeldet, nicht
+// verworfen.
 func contextDocs(projectDir string, config Config) ContextDocs {
-	docs := ContextDocs{Exclude: []string{}, Problems: []DocsExcludeProblem{}}
+	docs := ContextDocs{Exclude: []string{}, Problems: []DocsExcludeProblem{},
+		Include: []string{}, IncludeProblems: []DocsExcludeProblem{}}
 	docs.Exclude = append(docs.Exclude, config.DocsExclude...)
 	docs.Problems = append(docs.Problems, config.DocsProblems...)
+	docs.Include = append(docs.Include, config.DocsInclude...)
+	docs.IncludeProblems = append(docs.IncludeProblems, config.DocsIncludeProblems...)
+	if projectDir != "" {
+		for _, entry := range config.DocsInclude {
+			if _, err := os.Lstat(filepath.Join(projectDir, filepath.FromSlash(docsIncludeClean(entry)))); err != nil {
+				docs.IncludeProblems = append(docs.IncludeProblems, DocsExcludeProblem{Pattern: entry, Reason: docsIncludeMissingReason})
+			}
+		}
+	}
 	if entry, ok := maintenanceDocsExclude(projectDir, config); ok && !containsString(docs.Exclude, entry) {
 		docs.Exclude = append(docs.Exclude, entry)
 	}
@@ -59,27 +83,40 @@ func contextDocs(projectDir string, config Config) ContextDocs {
 // docsBlockComment steht im geschriebenen Block unter docs:, nicht darüber:
 // alles über dem Schlüssel liegt außerhalb dessen, was replaceTopLevelBlock
 // ersetzt, und sammelte sich mit jedem Eintragen ein weiteres Mal an.
-const docsBlockComment = `  # Vom Code-Scan der Docs-Erzeuger ausgenommen, zusätzlich zu den festen
-  # Ausschlüssen. Muster wie in .gitignore, relativ zu project.repo_root.
+const docsBlockComment = `  # exclude: vom Code-Scan der Docs-Erzeuger ausgenommen, zusätzlich zu den
+  # festen Ausschlüssen. Muster wie in .gitignore, relativ zu project.repo_root;
+  # außerhalb davon als project:/<pfad> ab project.dir, nur unter einem Pfad
+  # aus include. include: zusätzlich gescannte Pfade, relativ zu project.dir.
 `
 
 // docsBlockExample ist der Block, wie ihn eine neue Konfiguration trägt: ganz
 // als Kommentar, mit Beispiel und ohne Einträge. Ohne Block ändert sich nichts.
 const docsBlockExample = `# docs:
-#   # Vom Code-Scan der Docs-Erzeuger ausgenommen, zusätzlich zu den festen
-#   # Ausschlüssen. Muster wie in .gitignore, relativ zu project.repo_root.
-#   # Eintragen mit ` + "`k-playbook docs exclude add <muster>…`" + `.
+#   # exclude: vom Code-Scan der Docs-Erzeuger ausgenommen, zusätzlich zu den
+#   # festen Ausschlüssen. Muster wie in .gitignore, relativ zu project.repo_root;
+#   # außerhalb davon als project:/<pfad> ab project.dir, nur unter einem Pfad
+#   # aus include. Eintragen mit ` + "`k-playbook docs exclude add <muster>…`" + `.
+#   # include: zusätzlich gescannte Pfade (Dateien oder Verzeichnisse), relativ
+#   # zu project.dir. Eintragen mit ` + "`k-playbook docs include add <pfad>…`" + `.
 #   exclude:
 #     - docs/
 #     - vendor/
+#   include:
+#     - scripts/
 `
 
-// docsBlock rendert den Block mit den Einträgen in dieser Reihenfolge.
+// docsBlock rendert den Block mit den Einträgen von exclude in dieser
+// Reihenfolge.
 func docsBlock(patterns []string) string {
+	return docsListBlock("exclude", patterns)
+}
+
+// docsListBlock rendert den Block docs: mit genau einer Liste key.
+func docsListBlock(key string, patterns []string) string {
 	var builder strings.Builder
 	builder.WriteString("docs:\n")
 	builder.WriteString(docsBlockComment)
-	builder.WriteString("  exclude:\n")
+	builder.WriteString("  " + key + ":\n")
 	for _, pattern := range patterns {
 		fmt.Fprintf(&builder, "    - %s\n", docsYAMLScalar(pattern))
 	}
@@ -99,6 +136,11 @@ var windowsDrive = regexp.MustCompile(`^[A-Za-z]:[\\/]`)
 // Muster mit Schrägstrich in der Mitte ist in .gitignore ohnehin gebunden.
 // Ein vorangestelltes ! (Wiedereinschluss) wird für die Prüfung abgenommen.
 //
+// Die Form project:/<pfad> nennt ein Muster ab project.dir, für Pfade
+// außerhalb von project.repo_root (Task 211). Für sie gilt dasselbe: kein
+// absoluter Pfad dahinter, kein .. über project.dir hinaus, nicht leer. Ob sie
+// unter einer Wurzel aus docs.include liegt, prüft docsExcludeEffective.
+//
 // Ein Muster steht in genau einer Zeile: Mit Zeilenumbruch, Wagenrücklauf oder
 // einem anderen Steuerzeichen (auch Tabulator und die Unicode-Zeilentrenner)
 // wird es verworfen. Roh eingefügt ergäbe ein Zeilenumbruch eine Zeile außerhalb
@@ -110,6 +152,9 @@ func checkDocsExcludePattern(pattern string) string {
 		return "enthält einen Zeilenumbruch oder ein anderes Steuerzeichen; ein Muster steht in genau einer Zeile"
 	}
 	body := strings.TrimPrefix(pattern, "!")
+	if rest, ok := strings.CutPrefix(body, docsProjectPrefix); ok {
+		return checkDocsProjectPattern(rest)
+	}
 	slashed := strings.ReplaceAll(body, `\`, "/")
 	if strings.HasPrefix(slashed, "/") || filepath.IsAbs(body) || windowsDrive.MatchString(body) ||
 		slashed == "~" || strings.HasPrefix(slashed, "~/") {
@@ -137,7 +182,15 @@ func isDocsExcludeLineBreaker(r rune) bool {
 //
 // Zurück kommen die gültigen Muster und die verworfenen samt Grund.
 func parseDocsExclude(content string) (valid []string, problems []DocsExcludeProblem) {
+	return parseDocsList(content, "exclude", checkDocsExcludePattern, func(item string) string { return item })
+}
+
+// parseDocsList liest eine Liste key unter docs: so, wie parseDocsExclude es
+// für exclude beschreibt. check verwirft einen Eintrag mit Grund; same ist die
+// Form, an der Doppelte erkannt werden.
+func parseDocsList(content, key string, check func(string) string, same func(string) string) (valid []string, problems []DocsExcludeProblem) {
 	valid, problems = []string{}, []DocsExcludeProblem{}
+	seen := map[string]bool{}
 
 	inDocs := false
 	childIndent := -1
@@ -167,9 +220,10 @@ func parseDocsExclude(content string) (valid []string, problems []DocsExcludePro
 					if item == "" {
 						continue
 					}
-					if reason := checkDocsExcludePattern(item); reason != "" {
+					if reason := check(item); reason != "" {
 						problems = append(problems, DocsExcludeProblem{Pattern: item, Reason: reason})
-					} else if !containsString(valid, item) {
+					} else if !seen[same(item)] {
+						seen[same(item)] = true
 						valid = append(valid, item)
 					}
 				}
@@ -185,8 +239,8 @@ func parseDocsExclude(content string) (valid []string, problems []DocsExcludePro
 		if indent != childIndent {
 			continue
 		}
-		key, value, found := strings.Cut(trimmed, ":")
-		if !found || strings.TrimSpace(key) != "exclude" {
+		name, value, found := strings.Cut(trimmed, ":")
+		if !found || strings.TrimSpace(name) != key {
 			continue
 		}
 		value = docsExcludeValue(value)
@@ -197,7 +251,7 @@ func parseDocsExclude(content string) (valid []string, problems []DocsExcludePro
 		default:
 			problems = append(problems, DocsExcludeProblem{
 				Pattern: value,
-				Reason:  "Wert in einer Zeile wird nicht gelesen; je Muster eine Zeile `- <muster>` unter exclude:",
+				Reason:  "Wert in einer Zeile wird nicht gelesen; je " + docsListItemWord(key) + " eine Zeile `- <" + strings.ToLower(docsListItemWord(key)) + ">` unter " + key + ":",
 			})
 		}
 	}
@@ -215,6 +269,15 @@ func docsExcludeValue(value string) string {
 		return "[]"
 	}
 	return value
+}
+
+// docsListItemWord nennt, was ein Eintrag der Liste key ist: ein Muster in
+// exclude, ein Pfad in include.
+func docsListItemWord(key string) string {
+	if key == "include" {
+		return "Pfad"
+	}
+	return "Muster"
 }
 
 // isYAMLSeqItem erkennt eine Zeile `- …` (oder einen leeren `-`) einer
@@ -280,11 +343,15 @@ type DocsExcludeResult struct {
 //
 // Fehlt der Block docs:, hängt replaceTopLevelBlock ihn an. Steht er da, wird
 // er nicht neu gerendert: Die neuen Einträge kommen als eigene Zeilen hinter
-// den letzten vorhandenen Eintrag der Liste (planDocsExcludeEdit), und jede
+// den letzten vorhandenen Eintrag der Liste (planDocsListEdit), und jede
 // andere Zeile — Nachbarschlüssel wie include:, Kommentare, vorhandene und
 // verworfene Einträge — bleibt byte-gleich. Steht docs: oder exclude: in einer
 // Form, die sich so nicht sicher ergänzen lässt (etwa die Flussform
 // `exclude: [docs/]`), wird nichts geschrieben: Das ist unsupported mit Grund.
+//
+// Ein Muster der Form project:/<pfad>, das unter keiner Wurzel aus
+// docs.include liegt, wirkt nicht und wird wie ein ungültiges unter rejected
+// gemeldet (docsExcludeIneffective, Task 211).
 func AddDocsExclude(projectDir string, patterns []string) (DocsExcludeResult, error) {
 	file := ConfigPath(projectDir)
 	result := DocsExcludeResult{Config: file, Added: []string{}, Rejected: []DocsExcludeProblem{}}
@@ -303,6 +370,7 @@ func AddDocsExclude(projectDir string, patterns []string) (DocsExcludeResult, er
 	}
 	content := string(data)
 	existing, _ := parseDocsExclude(content)
+	include := parseConfig(content).DocsInclude
 
 	exclude := append([]string{}, existing...)
 	for _, pattern := range patterns {
@@ -310,7 +378,11 @@ func AddDocsExclude(projectDir string, patterns []string) (DocsExcludeResult, er
 		if pattern == "" {
 			continue
 		}
-		if reason := checkDocsExcludePattern(pattern); reason != "" {
+		reason := checkDocsExcludePattern(pattern)
+		if reason == "" {
+			reason = docsExcludeIneffective(pattern, include)
+		}
+		if reason != "" {
 			result.Rejected = append(result.Rejected, DocsExcludeProblem{Pattern: pattern, Reason: reason})
 			continue
 		}
@@ -325,7 +397,7 @@ func AddDocsExclude(projectDir string, patterns []string) (DocsExcludeResult, er
 		return result, nil
 	}
 
-	updated, err := insertDocsExclude(content, result.Added)
+	updated, err := insertDocsList(content, "exclude", result.Added)
 	if err != nil {
 		// Nichts geschrieben: Die Antwort darf nicht so tun, als stünden die
 		// Muster jetzt in der Liste.
@@ -340,31 +412,32 @@ func AddDocsExclude(projectDir string, patterns []string) (DocsExcludeResult, er
 	return result, nil
 }
 
-// docsExcludeEdit sagt, wie insertDocsExclude die neuen Einträge in einen
+// docsExcludeEdit sagt, wie insertDocsList die neuen Einträge in einen
 // vorhandenen Block docs: setzt, ohne eine andere Zeile anzufassen.
 type docsExcludeEdit struct {
 	// at ist der Index der Zeile, vor der eingefügt wird.
 	at int
-	// header ist die Zeile `exclude:`, wenn der Schlüssel neu angelegt wird.
+	// header ist die Zeile `<key>:`, wenn der Schlüssel neu angelegt wird.
 	header string
 	// itemIndent ist die Einrückung der neuen Einträge.
 	itemIndent int
 	// replace ist der Index einer Zeile, die durch replacement ersetzt wird,
-	// sonst -1 — nur für `exclude: []`, das zur Blockliste wird.
+	// sonst -1 — nur für `<key>: []`, das zur Blockliste wird.
 	replace     int
 	replacement string
 }
 
-// insertDocsExclude setzt die Muster in docs.exclude ein. Fehlt der Block
-// docs:, legt replaceTopLevelBlock ihn hinten an; sonst wird nur eingefügt.
-func insertDocsExclude(content string, added []string) (string, error) {
+// insertDocsList setzt die Einträge in die Liste docs.<key> ein (exclude oder
+// include). Fehlt der Block docs:, legt replaceTopLevelBlock ihn hinten an;
+// sonst wird nur eingefügt.
+func insertDocsList(content, key string, added []string) (string, error) {
 	lines := strings.Split(content, "\n")
-	edit, found, err := planDocsExcludeEdit(lines)
+	edit, found, err := planDocsListEdit(lines, key)
 	if err != nil {
 		return "", err
 	}
 	if !found {
-		return replaceTopLevelBlock(content, "docs", docsBlock(added)), nil
+		return replaceTopLevelBlock(content, "docs", docsListBlock(key, added)), nil
 	}
 
 	if edit.replace >= 0 {
@@ -388,22 +461,23 @@ func insertDocsExclude(content string, added []string) (string, error) {
 	return strings.Join(result, "\n"), nil
 }
 
-// docsExcludeUnsupported ist der Fehler für eine Form, die AddDocsExclude
-// nicht sicher ergänzen kann. Geschrieben wird dann nichts.
-func docsExcludeUnsupported(line int, reason string) error {
+// docsListUnsupported ist der Fehler für eine Form, die AddDocsExclude oder
+// AddDocsInclude nicht sicher ergänzen kann. Geschrieben wird dann nichts.
+func docsListUnsupported(key string, line int, reason string) error {
 	return docRefErrorf(DocCodeUnsupported,
-		"docs in K-PLAYBOOK.yaml, Zeile %d: %s — nichts eingetragen; je Muster eine Zeile `- <muster>` unter "+
-			"docs.exclude: von Hand umstellen, dann erneut eintragen", line+1, reason)
+		"docs in K-PLAYBOOK.yaml, Zeile %d: %s — nichts eingetragen; je %s eine Zeile `- <%s>` unter "+
+			"docs.%s: von Hand umstellen, dann erneut eintragen", line+1, reason, docsListItemWord(key), strings.ToLower(docsListItemWord(key)), key)
 }
 
-// planDocsExcludeEdit sucht im Block docs: die Stelle für neue Einträge, so
-// wie parseDocsExclude den Block liest. found ist false, wenn der Block fehlt.
-// Eine Form, bei der ein Einfügen Inhalt verlöre oder ungültiges YAML ergäbe,
-// ist ein Fehler, statt geraten zu werden: docs: mit Wert in der Kopfzeile oder
-// als Liste, exclude: mehrfach, mit Wert in einer Zeile (Flussform, außer der
-// leeren `[]`) oder mit Zeilen unter exclude:, die kein Eintrag `- <muster>`
-// in einer gemeinsamen Spalte sind.
-func planDocsExcludeEdit(lines []string) (docsExcludeEdit, bool, error) {
+// planDocsListEdit sucht im Block docs: die Stelle für neue Einträge der Liste
+// key, so wie parseDocsList den Block liest. found ist false, wenn der Block
+// fehlt. Eine Form, bei der ein Einfügen Inhalt verlöre oder ungültiges YAML
+// ergäbe, ist ein Fehler, statt geraten zu werden: docs: mit Wert in der
+// Kopfzeile oder als Liste, key: mehrfach, mit Wert in einer Zeile (Flussform,
+// außer der leeren `[]`) oder mit Zeilen unter key:, die kein Eintrag
+// `- <eintrag>` in einer gemeinsamen Spalte sind.
+func planDocsListEdit(lines []string, key string) (docsExcludeEdit, bool, error) {
+	unsupported := func(line int, reason string) error { return docsListUnsupported(key, line, reason) }
 	edit := docsExcludeEdit{replace: -1}
 
 	start := -1
@@ -416,10 +490,10 @@ func planDocsExcludeEdit(lines []string) (docsExcludeEdit, bool, error) {
 			continue
 		}
 		if start >= 0 {
-			return edit, true, docsExcludeUnsupported(index, "docs: steht mehrfach auf oberster Ebene")
+			return edit, true, unsupported(index, "docs: steht mehrfach auf oberster Ebene")
 		}
 		if value = strings.TrimSpace(value); value != "" && !strings.HasPrefix(value, "#") {
-			return edit, true, docsExcludeUnsupported(index, fmt.Sprintf("docs: trägt einen Wert in der Kopfzeile (%s)", value))
+			return edit, true, unsupported(index, fmt.Sprintf("docs: trägt einen Wert in der Kopfzeile (%s)", value))
 		}
 		start = index
 	}
@@ -456,30 +530,30 @@ func planDocsExcludeEdit(lines []string) (docsExcludeEdit, bool, error) {
 		if childIndent < 0 {
 			childIndent = indent
 			if isYAMLSeqItem(trimmed) {
-				return edit, true, docsExcludeUnsupported(index, "docs: ist eine Liste, keine Zuordnung mit exclude:")
+				return edit, true, unsupported(index, "docs: ist eine Liste, keine Zuordnung mit "+key+":")
 			}
 		}
 		if indent != childIndent {
 			continue
 		}
-		key, _, found := strings.Cut(trimmed, ":")
-		if !found || strings.TrimSpace(key) != "exclude" {
+		name, _, found := strings.Cut(trimmed, ":")
+		if !found || strings.TrimSpace(name) != key {
 			continue
 		}
 		if exclude >= 0 {
-			return edit, true, docsExcludeUnsupported(index, "exclude: steht mehrfach unter docs:")
+			return edit, true, unsupported(index, key+": steht mehrfach unter docs:")
 		}
 		exclude = index
 	}
 
 	if exclude < 0 {
-		// Kein exclude: — hinter die letzte eingerückte Zeile des Blocks.
+		// Kein key: — hinter die letzte eingerückte Zeile des Blocks.
 		// Kommentare ohne Einrückung am Ende gehören zu dem, was folgt.
 		if childIndent < 0 {
 			childIndent = 2
 		}
 		edit.at = lastIndented + 1
-		edit.header = strings.Repeat(" ", childIndent) + "exclude:"
+		edit.header = strings.Repeat(" ", childIndent) + key + ":"
 		edit.itemIndent = childIndent + 2
 		return edit, true, nil
 	}
@@ -506,11 +580,11 @@ func planDocsExcludeEdit(lines []string) (docsExcludeEdit, bool, error) {
 		edit.itemIndent = childIndent + 2
 		return edit, true, nil
 	default:
-		return edit, true, docsExcludeUnsupported(exclude,
-			fmt.Sprintf("exclude: trägt einen Wert in einer Zeile (%s), etwa die Flussform, und wird nicht umgeschrieben", value))
+		return edit, true, unsupported(exclude,
+			fmt.Sprintf("%s: trägt einen Wert in einer Zeile (%s), etwa die Flussform, und wird nicht umgeschrieben", key, value))
 	}
 
-	// Blockliste: Einträge tiefer als exclude: oder in derselben Spalte.
+	// Blockliste: Einträge tiefer als key: oder in derselben Spalte.
 	itemIndent := -1
 	last := exclude
 	for index := exclude + 1; index < end; index++ {
@@ -524,10 +598,10 @@ func planDocsExcludeEdit(lines []string) (docsExcludeEdit, bool, error) {
 			break
 		}
 		if !isYAMLSeqItem(trimmed) {
-			return edit, true, docsExcludeUnsupported(index, "unter exclude: steht eine Zeile, die kein Eintrag `- <muster>` ist")
+			return edit, true, unsupported(index, "unter "+key+": steht eine Zeile, die kein Eintrag `- <"+strings.ToLower(docsListItemWord(key))+">` ist")
 		}
 		if itemIndent >= 0 && indent != itemIndent {
-			return edit, true, docsExcludeUnsupported(index, "die Einträge unter exclude: stehen nicht in einer Spalte")
+			return edit, true, unsupported(index, "die Einträge unter "+key+": stehen nicht in einer Spalte")
 		}
 		itemIndent = indent
 		last = index

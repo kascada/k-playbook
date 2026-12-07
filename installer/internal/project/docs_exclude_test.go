@@ -32,7 +32,7 @@ func TestReadConfigOhneDocsBlock(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
-	if got, want := string(data), `{"exclude":[],"problems":[]}`; got != want {
+	if got, want := string(data), `{"exclude":[],"problems":[],"include":[],"includeProblems":[]}`; got != want {
 		t.Errorf("context.docs = %s, erwartet %s", got, want)
 	}
 }
@@ -185,7 +185,7 @@ func TestCreateConfigSchreibtDocsAlsKommentar(t *testing.T) {
 	if err != nil {
 		t.Fatalf("lesen: %v", err)
 	}
-	if !strings.Contains(string(data), "\n# docs:\n#   # Vom Code-Scan") || !strings.Contains(string(data), "#     - docs/\n") {
+	if !strings.Contains(string(data), "\n# docs:\n#   # exclude: vom Code-Scan") || !strings.Contains(string(data), "#     - docs/\n") {
 		t.Errorf("kommentierter Block fehlt:\n%s", data)
 	}
 	if strings.Contains(string(data), "\ndocs:") {

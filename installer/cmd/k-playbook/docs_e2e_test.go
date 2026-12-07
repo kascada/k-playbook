@@ -270,6 +270,47 @@ func TestDocsSubkommandoFehler(t *testing.T) {
 	}
 }
 
+// docs include add über die CLI: trägt ein, nennt einen fehlenden Pfad,
+// überspringt Doppelte, Verworfenes endet nach der Ausgabe mit Exit 1, und
+// docs scope zeigt die Zeile Einbezogen.
+func TestDocsIncludeSubkommandoAblauf(t *testing.T) {
+	root := todoProjectRoot(t)
+	if err := os.MkdirAll(filepath.Join(root, ".devcontainer"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	stdout, _, err := runDocsCaptured(t, "include", "add", ".devcontainer/", "fehlt/")
+	if err != nil || !strings.Contains(stdout, "Eingetragen in ") || !strings.Contains(stdout, "docs.include: .devcontainer/, fehlt/") ||
+		!strings.Contains(stdout, "Gibt es nicht (eingetragen, gescannt wird nichts): fehlt/") {
+		t.Fatalf("include add: %q %v", stdout, err)
+	}
+	config, err := project.ReadConfig(root)
+	if err != nil || strings.Join(config.DocsInclude, ",") != ".devcontainer/,fehlt/" {
+		t.Fatalf("ReadConfig: %v %v", config.DocsInclude, err)
+	}
+
+	stdout, _, err = runDocsCaptured(t, "include", "add", "--json", "./.devcontainer", "/abs")
+	var result project.DocsIncludeResult
+	if err == nil || !strings.Contains(err.Error(), "/abs") || json.Unmarshal([]byte(stdout), &result) != nil ||
+		result.Changed || len(result.Added) != 0 || len(result.Rejected) != 1 || len(result.Include) != 2 {
+		t.Fatalf("include add Duplikat und verworfen: %q %v", stdout, err)
+	}
+
+	stdout, _, err = runDocsCaptured(t, "scope")
+	if err != nil || !strings.Contains(stdout, "Einbezogen    .devcontainer/, fehlt/\n") || !strings.Contains(stdout, "fehlt/: fehlt\n") {
+		t.Errorf("scope: %q %v", stdout, err)
+	}
+
+	for _, args := range [][]string{{"include", "add"}, {"include", "remove", "x/"}, {"include", "add", "--allow-hints", "x/"}} {
+		if _, _, err := runDocsCaptured(t, args...); err == nil {
+			t.Errorf("%v: kein Fehler", args)
+		}
+	}
+	if stdout, _, err := runDocsCaptured(t, "include"); err != nil || !strings.Contains(stdout, "k-playbook docs include add <pfad>") {
+		t.Errorf("Hilfe: %q %v", stdout, err)
+	}
+}
+
 // docs exclude add über die CLI: trägt ein, --json trägt die Antwort von
 // project, ein Duplikat lässt die Datei unberührt, Verworfenes endet nach der
 // Ausgabe mit Exit 1, Aufruffehler ohne Schreiben.

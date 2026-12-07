@@ -1,6 +1,6 @@
 ---
 title: Code analysieren für die Doku nach Bedeutung
-description: Modul für /k-docs-code, vom Hauptkontext gelesen, wenn er den Code für die Zerlegung analysiert — worauf es ankommt (Subsysteme, Querschnittsthemen, Einstiegspunkte, Kopplungen, Datenmodell, Kernlogik, Altlasten), was nicht aufgenommen wird, was im vollen Lauf und im Teil-Lauf analysiert wird und was ein Sub-Agent je Thema bekommt.
+description: Modul für /k-docs-code, vom Hauptkontext gelesen, wenn er den Code für die Zerlegung analysiert — worauf es ankommt (Subsysteme, Querschnittsthemen, Einstiegspunkte, Kopplungen, Datenmodell, Kernlogik, Altlasten), was nicht aufgenommen wird, was im vollen Lauf und im Teil-Lauf analysiert wird, wie Skriptorte zugeordnet werden und was ein Sub-Agent je Thema bekommt.
 ---
 
 **Keine Datei-für-Datei-Beschreibung.** Ergebnis der Analyse ist ein Verständnis nach
@@ -28,6 +28,21 @@ Dokumente der Aufträge brauchen: die Pfade der Aufträge und, je betroffenem Do
 Stellen, die zu seinem Thema gehören. Der Rest des Projekts wird nicht gescannt. In der
 Wiederaufnahme ohne rohe Aufträge entfällt die Analyse; es wird je Auftrag gelesen, wenn er
 drankommt.
+
+**Skriptorte.** Im vollen Lauf ordnest du jeden Skriptort zu: jeden Kandidaten der Art
+`inside` aus `candidates` und jede Include-Wurzel aus `include` ohne `problems`. Ein Skriptort
+kommt in genau eines davon:
+
+- **Übersicht „Helper scripts“** — ein Dokument für die kleinen Skripte: je Skript Zweck,
+  Aufruf, Voraussetzungen und Gefahren (etwa „nie gegen prod“).
+- **Eigenes Dokument** — für ein größeres Werkzeug: ein eigenes Programm, eine eigene
+  Konfiguration oder mehrere Dateien mit eigenem Zweck. Die Übersicht verweist darauf.
+- **„Ohne Dokument“** in der Liste der Zerlegung, mit Grund — etwa: nur Testhilfen eines
+  Pakets, schon von einem Thema abgedeckt.
+
+Vorhandene Handdoku unter `docs/manual/` wird nur verlinkt, nicht wiederholt. Die Kandidaten
+der Art `outside` liegen außerhalb des Scans; sie nimmt erst `docs.include` auf (`/k-docs`,
+Aktion `include`), dieser Lauf schlägt dafür nichts vor.
 
 **Sub-Agenten.** Bei sehr großen Repos teilst du Analyse und Schreiben auf, einen Sub-Agenten
 je Thema. Sein Auftrag beginnt mit: Führe zuerst `k-playbook briefing` aus und lies die

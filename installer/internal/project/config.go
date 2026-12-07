@@ -24,6 +24,10 @@ type Config struct {
 	// verworfenen mit Grund (docs_exclude.go). Ohne Block sind beide leer.
 	DocsExclude  []string             `json:"docsExclude,omitempty"`
 	DocsProblems []DocsExcludeProblem `json:"docsProblems,omitempty"`
+	// DocsInclude sind die gültigen Pfade aus docs.include, DocsIncludeProblems
+	// die verworfenen mit Grund (docs_include.go). Ohne Block sind beide leer.
+	DocsInclude         []string             `json:"docsInclude,omitempty"`
+	DocsIncludeProblems []DocsExcludeProblem `json:"docsIncludeProblems,omitempty"`
 	// Kephalaion ist der Block kephalaion: — Hub-Alias und Collection der
 	// Anbindung (kephalaion_block.go). Ohne Block ist er leer.
 	Kephalaion ConfigKephalaion `json:"kephalaion"`
@@ -102,8 +106,8 @@ const resetHint = "die Oberfläche starten (`k-playbook` ohne Argument oder `/k-
 
 // ReadConfig liest die Konfiguration eines Projekts.
 //
-// Bewusst kein YAML-Parser: gelesen werden nur wenige Skalare, die Liste
-// docs.exclude (parseDocsExclude), der Block kephalaion:
+// Bewusst kein YAML-Parser: gelesen werden nur wenige Skalare, die Listen
+// docs.exclude und docs.include (parseDocsExclude, parseDocsInclude), der Block kephalaion:
 // (parseKephalaionBlock) und der Block maintenance: (parseMaintenanceBlock),
 // alle ebenfalls zeilenweise, und der
 // zeilenweise Zugriff lässt Kommentare, Reihenfolge und unbekannte Blöcke
@@ -119,7 +123,12 @@ func ReadConfig(projectDir string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	return parseConfig(string(data)), nil
+}
 
+// parseConfig ist ReadConfig auf dem Inhalt der Datei.
+func parseConfig(content string) Config {
+	data := []byte(content)
 	config := Config{}
 	section := ""
 	for _, line := range strings.Split(string(data), "\n") {
@@ -151,10 +160,12 @@ func ReadConfig(projectDir string) (Config, error) {
 			config.VCS = value
 		}
 	}
-	config.DocsExclude, config.DocsProblems = parseDocsExclude(string(data))
+	config.DocsInclude, config.DocsIncludeProblems = parseDocsInclude(string(data), config.RepoRoot)
+	exclude, problems := parseDocsExclude(string(data))
+	config.DocsExclude, config.DocsProblems = docsExcludeEffective(exclude, problems, config.DocsInclude)
 	config.Kephalaion = parseKephalaionBlock(string(data))
 	config.Maintenance = parseMaintenanceBlock(string(data))
-	return config, nil
+	return config
 }
 
 // unquoteConfigScalar nimmt einem Wert genau ein Paar umschließender

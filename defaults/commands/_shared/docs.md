@@ -24,11 +24,12 @@ der Teil der Collection, den Kephalaion indiziert. Darunter gilt:
   gelten zusätzlich die Regeln aus `k-playbook:/commands/_docs/schreiblauf.md`: Zeitpunkt,
   Unklarheiten, keine Befunde, was nicht in die Doku gehört, Sub-Agenten.
 - Dauerhafte Ausschlüsse für den Code-Scan eines Projekts stehen in `docs.exclude` von
-  `K-PLAYBOOK.yaml`: gelesen aus `environment.docs.exclude` — über den Abruf `environment`
-  (`k_playbook_briefing` mit `part: "environment"`, ersatzweise `k-playbook briefing --part environment`), dort, wo
-  ein Command die Liste braucht; im Briefing steht sie nicht —, eingetragen nur über
-  `k_playbook_docs_exclude_add` (`k-playbook docs exclude add`) nach Bestätigung durch den
-  Nutzer. Die Datei selbst liest und bearbeitet kein Docs-Command. Wie sie wirken, rechnet
+  `K-PLAYBOOK.yaml`, zusätzliche Wurzeln in `docs.include`: gelesen aus `environment.docs`
+  — über den Abruf `environment` (`k_playbook_briefing` mit `part: "environment"`,
+  ersatzweise `k-playbook briefing --part environment`), dort, wo ein Command sie braucht; im
+  Briefing stehen sie nicht —, eingetragen nur über `k_playbook_docs_exclude_add` bzw.
+  `k_playbook_docs_include_add` (`k-playbook docs exclude|include add`) nach Bestätigung durch
+  den Nutzer. Die Datei selbst liest und bearbeitet kein Docs-Command. Wie sie wirken, rechnet
   `k-playbook docs scope`; die Regeln stehen nur im Programm.
 - `docs/manual/` ist von Hand gepflegt, samt `docs/manual/handbook/`, dem Handbuch des
   Projekts, das die Oberfläche zeigt; `docs/sources/` verlinkt Quellen außerhalb von

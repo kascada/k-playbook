@@ -791,7 +791,7 @@ func TestDefaultsKDocsCodeIstHuelleUndText(t *testing.T) {
 	for _, needle := range []string{
 		"**Kein Argument.** `/k-docs-code` nimmt kein Argument", "bevor etwas gesucht, geholt oder geschrieben wird",
 		"/k-docs-code nimmt kein Argument: „<$ARGUMENTS>“", "**Kein `EXTRA_PATH`:**", "**Die Dokumente kommen aus den Aufträgen.**",
-		"**Gelesen wird innerhalb von `SCAN_ROOT`:**", "**Die Ausschlüsse gelten** auch für die Pfade eines Auftrags",
+		"**Gelesen wird innerhalb von `SCAN_ROOT` und der Include-Wurzeln:**", "**Die Ausschlüsse gelten** auch für die Pfade eines Auftrags",
 		"k-playbook:/instructions/on-demand/doku-auftraege.md",
 		"`RAW_ORDERS`", "`SPLIT_ORDERS`", "`WAITING`", "`WORK_ORDERS`", "`WORKED`",
 		"**Nichts zu tun.**", "nenne `/k-docs code` als Weg zum vollen Lauf", "`/k-docs code` als Weg, sofort zu laufen",
@@ -875,7 +875,7 @@ func TestDefaultsKDocsCodeIstHuelleUndText(t *testing.T) {
 		}
 	}
 	for _, needle := range []string{"mehrere\n  Schreiber", "k_playbook_docs_checkout", "`hints`", "`questions`", "aus ihrer Vorlage `k-playbook:/docs/<pfad>/README.md`", "`k-playbook docs readme`", "Indizieren",
-		"`docs.exclude`", "`environment.docs.exclude`", "`k_playbook_docs_exclude_add`"} {
+		"`docs.exclude`", "`docs.include`", "`environment.docs`", "`k_playbook_docs_exclude_add`", "`k_playbook_docs_include_add`"} {
 		if !strings.Contains(shared, needle) {
 			t.Errorf("_shared/docs.md nennt %q nicht", needle)
 		}
@@ -1103,7 +1103,7 @@ func TestDefaultsKDocsIstHuelleUndText(t *testing.T) {
 			description = value
 		}
 	}
-	if !strings.Contains(hull, "\nargument-hint: \"[status|inventory|code|tools|alle] [zusatz-pfad nur bei tools und alle]\"\n") {
+	if !strings.Contains(hull, "\nargument-hint: \"[status|inventory|code|tools|alle|include] [zusatz-pfad nur bei tools und alle | pfade bei include]\"\n") {
 		t.Errorf("argument-hint nennt den Zusatzpfad nicht nur für tools und alle:\n%s", hull)
 	}
 	if strings.Contains(description, "Inventar, Code und Tools nacheinander") ||

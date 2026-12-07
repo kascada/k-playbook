@@ -311,8 +311,8 @@ func TestStdoutTraegtNurProtokoll(t *testing.T) {
 	responses := decodeResponses(t, stdout, 1, 2, 3)
 
 	tools, ok := result(t, responses[1])["tools"].([]any)
-	if !ok || len(tools) != 40 {
-		t.Fatalf("tools/list meldet nicht genau vierzig Werkzeuge: %v", responses[1])
+	if !ok || len(tools) != 41 {
+		t.Fatalf("tools/list meldet nicht genau einundvierzig Werkzeuge: %v", responses[1])
 	}
 	found := map[string]bool{}
 	for _, item := range tools {
@@ -353,6 +353,7 @@ func TestStdoutTraegtNurProtokoll(t *testing.T) {
 		"k_playbook_docs_publish",
 		"k_playbook_docs_readme",
 		"k_playbook_docs_exclude_add",
+		"k_playbook_docs_include_add",
 		"k_playbook_docs_scope",
 		"k_playbook_docs_orders",
 		"k_playbook_docs_order_add",
@@ -401,8 +402,8 @@ func TestReviewWerkzeugeUeberMCPProtokoll(t *testing.T) {
 	responses := decodeResponses(t, stdout, 1, 2)
 
 	tools, ok := result(t, responses[1])["tools"].([]any)
-	if !ok || len(tools) != 40 {
-		t.Fatalf("tools/list meldet nicht genau vierzig Werkzeuge: %v", responses[1])
+	if !ok || len(tools) != 41 {
+		t.Fatalf("tools/list meldet nicht genau einundvierzig Werkzeuge: %v", responses[1])
 	}
 
 	resultsDir := mcpReviewResultsDir(root)
@@ -558,8 +559,8 @@ func TestProjectDirIstImSchemaOptional(t *testing.T) {
 			t.Errorf("%s: Beschreibung von projectDir beginnt nicht mit „Pflicht.“: %q", name, description)
 		}
 	}
-	if withProjectDir != 40 {
-		t.Errorf("%d Werkzeuge mit projectDir, erwartet 40", withProjectDir)
+	if withProjectDir != 41 {
+		t.Errorf("%d Werkzeuge mit projectDir, erwartet 41", withProjectDir)
 	}
 }
 

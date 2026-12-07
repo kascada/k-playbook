@@ -159,6 +159,11 @@ type DocsOrders struct {
 	// berichtigt werden. Leer — etwa in Tests ohne Projekt — entfallen
 	// Prüfung und Berichtigung.
 	repoRoot string
+	// projectDir ist project.dir, die Basis der Form project:/<pfad>; include
+	// sind die Wurzeln aus docs.include, bereinigt (Task 211). Ohne projectDir
+	// wird ein solcher Pfad weder geprüft noch umgeschrieben.
+	projectDir string
+	include    []string
 }
 
 // NewDocsOrders baut den Zugang über einen Store; user ist kephalaion.user.
@@ -183,9 +188,20 @@ var OpenDocsOrders = func(projectDir string) (*DocsOrders, error) {
 		return nil, err
 	}
 	if config, err := ReadConfig(projectDir); err == nil {
-		orders.repoRoot = RepoRootDir(projectDir, config)
+		orders.setProject(projectDir, config)
 	}
 	return orders, nil
+}
+
+// setProject setzt die Basen, an denen Pfade geprüft werden: project.repoRoot,
+// project.dir und die Wurzeln aus docs.include.
+func (o *DocsOrders) setProject(projectDir string, config Config) {
+	o.repoRoot = RepoRootDir(projectDir, config)
+	o.projectDir = projectDir
+	o.include = nil
+	for _, entry := range config.DocsInclude {
+		o.include = append(o.include, docsIncludeClean(entry))
+	}
 }
 
 // ValidDocsOrderProducer prüft den Erzeuger eines Auftrags.
@@ -203,11 +219,21 @@ var docsOrderLinePattern = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2}) — (.+)$`)
 // cleanDocsOrderPath normiert einen Pfad eines Auftrags: relativ zu
 // project.repoRoot, mit Schrägstrichen, ohne ./ vorn und / hinten; . ist das
 // ganze Projekt. Ein leerer, absoluter oder aus dem Projekt führender Pfad
-// ist ungültig.
+// ist ungültig. Ein Pfad außerhalb von project.repoRoot steht als
+// project:/<pfad> ab project.dir (Task 211) und wird ebenso normiert.
 func cleanDocsOrderPath(raw string) (string, error) {
 	text := strings.TrimSpace(strings.ReplaceAll(raw, "\\", "/"))
 	if text == "" {
 		return "", docRefErrorf(DocCodeInvalidInput, "ein Pfad ist leer")
+	}
+	if rest, ok := strings.CutPrefix(text, docsProjectPrefix); ok {
+		if strings.ContainsAny(rest, "\r\n") {
+			return "", docRefErrorf(DocCodeInvalidInput, "%q: erwartet project:/<pfad> ab project.dir in einer Zeile", raw)
+		}
+		if reason := checkDocsProjectPattern(rest); reason != "" {
+			return "", docRefErrorf(DocCodeInvalidInput, "%q: %s", raw, reason)
+		}
+		return docsProjectPrefix + path.Clean(rest), nil
 	}
 	if strings.HasPrefix(text, "/") || strings.ContainsAny(text, "\r\n") {
 		return "", docRefErrorf(DocCodeInvalidInput, "%q: erwartet ein Pfad relativ zu project.repoRoot", raw)
@@ -277,12 +303,37 @@ func docsRepoPrefixFix(repoRoot, p string) (string, bool) {
 	return rest, true
 }
 
+// normalizePaths schreibt einen Pfad der Form project:/<pfad>, der in
+// project.repoRoot liegt, in die nackte Form relativ zu project.repoRoot um —
+// derselbe Pfad soll nicht in zwei Schreibweisen zwei Aufträge ergeben. Liegt
+// er auf project.repoRoot selbst, bleibt er: Die nackte Form wäre . und damit
+// der volle Lauf. Ohne projectDir bleibt alles, wie es ist.
+func (o *DocsOrders) normalizePaths(paths []string) []string {
+	if o.projectDir == "" || o.repoRoot == "" {
+		return paths
+	}
+	out := make([]string, 0, len(paths))
+	for _, p := range paths {
+		if rest, ok := strings.CutPrefix(p, docsProjectPrefix); ok {
+			if rel, inside := relWithin(filepath.Clean(o.repoRoot), filepath.Join(o.projectDir, filepath.FromSlash(rest))); inside && rel != "." {
+				p = rel
+			}
+		}
+		if !containsString(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // correctPaths berichtigt eine normierte Pfadliste nach docsRepoPrefixFix,
-// ohne Doppelte danach, und nennt jede Berichtigung.
+// ohne Doppelte danach, und nennt jede Berichtigung. Vorher schreibt
+// normalizePaths die Form project:/<pfad> in project.repoRoot um.
 func (o *DocsOrders) correctPaths(paths []string) ([]string, []DocsPathCorrection) {
 	if o.repoRoot == "" {
 		return paths, nil
 	}
+	paths = o.normalizePaths(paths)
 	out := make([]string, 0, len(paths))
 	var corrected []DocsPathCorrection
 	for _, p := range paths {
@@ -298,13 +349,27 @@ func (o *DocsOrders) correctPaths(paths []string) ([]string, []DocsPathCorrectio
 }
 
 // missingPaths nennt die Pfade, die es unter project.repoRoot nicht gibt;
-// ohne repoRoot keine.
+// ohne repoRoot keine. Ein Pfad der Form project:/<pfad> gilt als vorhanden,
+// wenn es ihn unter project.dir gibt und er in project.repoRoot liegt — etwa
+// project.repoRoot selbst, das normalizePaths so stehen lässt — oder unter
+// einer Wurzel aus docs.include; ohne projectDir wird er nicht geprüft.
 func (o *DocsOrders) missingPaths(paths []string) []string {
 	if o.repoRoot == "" {
 		return nil
 	}
 	var missing []string
 	for _, p := range paths {
+		if rest, ok := strings.CutPrefix(p, docsProjectPrefix); ok {
+			if o.projectDir == "" {
+				continue
+			}
+			_, inRepo := relWithin(filepath.Clean(o.repoRoot), filepath.Join(o.projectDir, filepath.FromSlash(rest)))
+			_, under := docsIncludeRootOf(o.include, rest)
+			if (!inRepo && !under) || !docsPathExists(o.projectDir, rest) {
+				missing = append(missing, p)
+			}
+			continue
+		}
 		if !docsPathExists(o.repoRoot, p) {
 			missing = append(missing, p)
 		}

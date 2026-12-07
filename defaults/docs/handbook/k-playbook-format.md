@@ -353,7 +353,7 @@ The view's answer carries under `context`:
 | `now` | invocation time: `date` as `YYYY-MM-DD`, `timestamp` as RFC 3339 |
 | `project` | project root, `repoRoot`, `vcs`, configuration location |
 | `remediation` | the policy, including a default when the block is missing |
-| `docs` | the `docs:` block: `exclude` is the list of valid patterns from `docs.exclude` (empty without the block), `problems` the rejected entries, each with `pattern` and `reason` |
+| `docs` | the `docs:` block: `exclude` is the list of valid patterns from `docs.exclude` (empty without the block), `problems` the rejected or ineffective entries, each with `pattern` and `reason`; `include` the valid paths from `docs.include`, `includeProblems` the rejected ones and those that do not exist, each with `pattern` and `reason` |
 | `gh` | the GitHub CLI host finding for this machine |
 | `git` | the `git:` block: `switch` (`unknown`, `offer`, `off`), `allow`, `environments` as a list of `{name, branch}` in file order, and `configured`, which says whether the block was present |
 | `mcp` | the required MCP servers: `required` is the list from `tools.mcp.required`, `configured` says whether the block was present; an object so further MCP settings can join without renaming the field |
@@ -488,12 +488,17 @@ remediation:
   direct_fixes: true
 
 # docs:
-#   # Excluded from the code scan of the docs producers, in addition to the
-#   # fixed exclusions. Patterns as in .gitignore, relative to project.repo_root.
-#   # Add with `k-playbook docs exclude add <pattern>…`.
+#   # exclude: excluded from the code scan of the docs producers, in addition to
+#   # the fixed exclusions. Patterns as in .gitignore, relative to project.repo_root;
+#   # outside of it as project:/<path> from project.dir, only under a path from
+#   # include. Add with `k-playbook docs exclude add <pattern>…`.
+#   # include: paths scanned in addition (files or directories), relative to
+#   # project.dir. Add with `k-playbook docs include add <path>…`.
 #   exclude:
 #     - docs/
 #     - vendor/
+#   include:
+#     - scripts/
 
 maintenance:
   # Maintenance run `k-playbook maintain`: daily is the daily programme without --only.
@@ -696,6 +701,7 @@ Optional block for the docs producers such as `/k-docs-code` (task 116).
 | Field | Type | Meaning |
 |---|---|---|
 | `exclude` | list of strings | patterns excluded from the code scan, in addition to the fixed exclusions of the command text |
+| `include` | list of strings | files or directories scanned in addition to `project.repo_root`, relative to `project.dir`, also outside `project.repo_root` (task 211) |
 
 The patterns mean the same as in a `.gitignore` placed in `project.repo_root`, the scan root
 of `/k-docs-code` -- for example `docs/` excludes every directory named `docs`, `vendor/x.md`
@@ -735,12 +741,53 @@ cannot be reached for `code`; a hidden path still gets in through a `hint`. For
 `/k-docs-tools` a path given explicitly as the argument is scanned anyway. Without the block,
 `exclude` is empty and nothing changes.
 
+**`project:/<path>` in `exclude`** (task 211). A pattern for a path outside
+`project.repo_root` starts with `project:/` and is relative to `project.dir`, the same form the
+documentation orders use; a bare pattern stays relative to `project.repo_root` and applies
+inside it. A bare path would be ambiguous: a project with a repository subdirectory can have
+`scripts/` both inside and outside of it. Such an entry takes effect only under a root from
+`include`; one that lies under none is reported under `environment.docs.problems` as
+ineffective and is not used. Behind `project:/` an absolute path, an empty one or one leaving
+`project.dir` with `..` is rejected. Existing entries stay valid.
+
+**`include`** (task 211) names extra roots for the code scan of `/k-docs-code` and
+`/k-docs-tools`, such as helper scripts next to a repository directory. Paths are relative to
+`project.dir` -- not `project.repo_root` -- and versioned with the file, so the list holds on
+every machine; a leading `project:/` is accepted and removed. The same reading rules as for
+`exclude` apply (block form, quotes, comments, duplicates by cleaned form). Rejected with a
+reason, under `environment.docs.includeProblems`: absolute paths, `..` leaving `project.dir`,
+`.` (the whole project), glob patterns (`*`, `?`, `[`), a leading `!`, line breaks and other
+control characters, a path in `/.k-playbook/` or in a `keph-backup/` or `.git/` directory,
+`project.repo_root` itself and a path that contains it. A valid path that does not exist
+stays in the list and is reported there too.
+
+`k-playbook docs scope` treats every valid root like the scan root: the same exclusions
+(always, further, `.gitignore`, `docs.exclude`), hidden paths only below the root, so an entry
+such as `.devcontainer/` names its hidden directory itself. For a root the `.gitignore` files
+below it apply and those from it upward to the top of its repository, at most to
+`project.dir`; without git up to `project.dir`. If the root lies in another repository than
+`project.repo_root`, `include` in the answer also names that repository's root, branch, commit
+and `clean`, for display only: the producers always describe its work tree, and the source
+state recorded by `docs checkout`/`docs publish` still covers only `project.repo_root`.
+Documentation orders and `hints` name a path below such a root as `project:/<path>`.
+
+The partial call `environment` carries the list as `environment.docs.include` and its problems
+as `environment.docs.includeProblems`. The list is written by
+`k-playbook docs include add <path>… [--json]` and the MCP tool `k_playbook_docs_include_add`
+(`projectDir`, `paths`), built like `exclude add`: each path is checked as when reading and
+rejected under `rejected` with a reason, a path already there in cleaned form is skipped, a
+valid path that does not exist is written and named under `missing`, only the new lines are
+inserted, a missing `include:` key or `docs:` block is added, and a form that cannot be
+extended safely is `unsupported`. `/k-docs` offers it as the action `include` for the
+candidates outside the scan, after confirmation.
+
 The block is written by `k-playbook docs exclude add <pattern>… [--json]` and the MCP tool
 `k_playbook_docs_exclude_add` (`projectDir`, `patterns`), both over the same logic; a docs
 command calls the tool only after the user confirmed saving. Each pattern is checked as when
 reading and rejected with a reason if it is absolute, leaves `project.repo_root` or contains
 a line break or other control character -- written raw, a line break would put a line outside
-the block; a pattern already in the list is skipped; if nothing is new the file stays byte for byte. Otherwise the
+the block --, or if it is a `project:/` pattern under no root from `include`, which would not
+take effect; a pattern already in the list is skipped; if nothing is new the file stays byte for byte. Otherwise the
 new entries are inserted as lines of their own behind the last entry of the list, in its
 column; every other line stays byte for byte -- entries already there (including rejected
 ones), neighbouring keys such as `include:`, comments in and outside the block. A `docs:`
@@ -895,7 +942,7 @@ file is versioned, so the addition wants to be committed.
 - The tool owns `schema_version` and `project.*`.
 - The interface writes nothing under `tools:`; `tools.mcp` and `git` are only read. A new file has no `tools:` line.
 - `/k-remediation` does not change configuration. Its branch and PR settings go into each task's `## Ausführungskontext`.
-- `docs.exclude` is written only by `k-playbook docs exclude add` and `k_playbook_docs_exclude_add`, after the user confirmed; only lines for new entries are inserted into the `docs:` block, nothing in it is rendered again, and a form that cannot be extended safely is refused (`unsupported`). A missing block is appended; unindented comments before the next block belong to what follows and stay, such as the commented `docs:` example of a new file.
+- `docs.exclude` is written only by `k-playbook docs exclude add` and `k_playbook_docs_exclude_add`, `docs.include` only by `k-playbook docs include add` and `k_playbook_docs_include_add`, after the user confirmed; only lines for new entries are inserted into the `docs:` block, nothing in it is rendered again, and a form that cannot be extended safely is refused (`unsupported`). A missing block is appended; unindented comments before the next block belong to what follows and stay, such as the commented `docs:` example of a new file.
 - The `maintenance:` block is only added to: setup and `k-playbook upgrade` insert missing fields with their defaults (backup off) behind the last line of their parent, never overwrite a value and write nothing when the block cannot be placed unambiguously; a missing block is appended. `k-playbook maintain` never writes the file.
 - Unknown top-level fields remain and are not changed unprompted. Writing occurs line by line so comments and order remain intact.
 - Host-local installation states do not belong in this file. The Kephalaion binding is not

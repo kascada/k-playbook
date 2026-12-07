@@ -252,6 +252,47 @@ func TestDocsExcludeAddToolAblauf(t *testing.T) {
 	}
 }
 
+// include_add über MCP: trägt ein, meldet Verworfenes unter rejected und
+// Fehlendes unter missing, die Kontextausgabe trägt die Liste danach, ein
+// project:/-Ausschluss darunter wirkt dann. Ohne Pfad ist das invalid_input.
+func TestDocsIncludeAddToolAblauf(t *testing.T) {
+	root := t.TempDir()
+	if err := project.CreateConfig(root, "."); err != nil {
+		t.Fatalf("Konfiguration anlegen: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, ".devcontainer"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+
+	result, _, _ := docsIncludeAddTool(ctx, nil, docsIncludeAddInput{ProjectDir: root, Paths: []string{".devcontainer/", "fehlt/", "*.sh"}})
+	added := decodeDocsWork[docsIncludeEnvelope](t, result)
+	if result.IsError || !added.OK || added.Tool != docsToolIncludeAdd || added.DocsIncludeResult == nil || !added.Changed ||
+		strings.Join(added.Added, ",") != ".devcontainer/,fehlt/" || strings.Join(added.Missing, ",") != "fehlt/" ||
+		len(added.Rejected) != 1 || added.Rejected[0].Pattern != "*.sh" || added.Rejected[0].Reason == "" {
+		t.Fatalf("include_add: %+v", added)
+	}
+	built, err := project.BuildContext(root)
+	if err != nil {
+		t.Fatalf("BuildContext: %v", err)
+	}
+	if strings.Join(built.Docs.Include, ",") != ".devcontainer/,fehlt/" || len(built.Docs.IncludeProblems) != 1 {
+		t.Errorf("context.docs = %+v", built.Docs)
+	}
+
+	excluded, _, _ := docsExcludeAddTool(ctx, nil, docsExcludeAddInput{ProjectDir: root, Patterns: []string{"project:/.devcontainer/cache/", "project:/anders/"}})
+	exclude := decodeDocsWork[docsExcludeEnvelope](t, excluded)
+	if excluded.IsError || strings.Join(exclude.Added, ",") != "project:/.devcontainer/cache/" || len(exclude.Rejected) != 1 {
+		t.Errorf("exclude_add project:/: %+v", exclude)
+	}
+
+	result, _, _ = docsIncludeAddTool(ctx, nil, docsIncludeAddInput{ProjectDir: root})
+	empty := decodeDocsWork[docsIncludeEnvelope](t, result)
+	if !result.IsError || empty.OK || empty.Error == nil || empty.Error.Code != project.DocCodeInvalidInput {
+		t.Fatalf("include_add ohne Pfad: %+v", empty)
+	}
+}
+
 // exclude_add mit Zeilenumbruch im Muster: verworfen unter rejected, die
 // Datei trägt außerhalb des Blocks byte-gleich nur das gültige Muster dazu,
 // und die gemeldete Liste ist die, die die Kontextausgabe danach liest.

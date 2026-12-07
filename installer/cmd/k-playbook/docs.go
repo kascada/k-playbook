@@ -25,7 +25,8 @@ var (
 // docs checkout|publish <erzeuger> — dieselbe Fachlogik, die die
 // MCP-Werkzeuge k_playbook_docs_checkout und k_playbook_docs_publish als
 // Hülle anbieten. docs exclude add trägt dauerhafte Ausschlüsse für den
-// Code-Scan ein (Task 116, runDocsExclude); docs readme schreibt die README.md
+// Code-Scan ein (Task 116, runDocsExclude), docs include add zusätzliche
+// Wurzeln (Task 211, runDocsInclude); docs readme schreibt die README.md
 // unter keph:/docs/ aus den Vorlagen (Task 137, runDocsReadme).
 //
 // Ohne --json steht auf stdout eine knappe Zeile je Dokument; mit --json die
@@ -44,6 +45,8 @@ func runDocs(args []string) error {
 	case "checkout", "publish":
 	case "exclude":
 		return runDocsExclude(rest)
+	case "include":
+		return runDocsInclude(rest)
 	case "readme":
 		return runDocsReadme(rest)
 	case "scope":
@@ -206,6 +209,85 @@ func runDocsExclude(args []string) error {
 		return fmt.Errorf("verworfen, nicht eingetragen: %s", strings.Join(rejected, ", "))
 	}
 	return nil
+}
+
+// runDocsInclude ist `k-playbook docs include add <pfad>… [--json]`: trägt
+// Pfade in docs.include von K-PLAYBOOK.yaml ein (project.AddDocsInclude) —
+// dieselbe Fachlogik wie das MCP-Werkzeug k_playbook_docs_include_add. Nach
+// `--` zählt alles als Pfad. Verworfene Pfade enden nach der Ausgabe mit Exit 1;
+// ein eingetragener, den es nicht gibt, nicht.
+func runDocsInclude(args []string) error {
+	const usage = "docs include add <pfad>… [--json]"
+	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
+		printDocsUsage(os.Stdout)
+		return nil
+	}
+	if args[0] != "add" {
+		printDocsUsage(os.Stderr)
+		return fmt.Errorf("unbekannter Unterbefehl: docs include %s — erwartet wird %s", args[0], usage)
+	}
+	var asJSON, literal bool
+	var paths []string
+	for _, arg := range args[1:] {
+		switch {
+		case literal:
+			paths = append(paths, arg)
+		case arg == "--":
+			literal = true
+		case arg == "--json":
+			asJSON = true
+		case arg == "-h" || arg == "--help":
+			printDocsUsage(os.Stdout)
+			return nil
+		case strings.HasPrefix(arg, "-"):
+			return fmt.Errorf("unbekannte Option %s — erwartet wird %s", arg, usage)
+		default:
+			paths = append(paths, arg)
+		}
+	}
+	if len(paths) == 0 {
+		return fmt.Errorf("kein Pfad angegeben — erwartet wird %s", usage)
+	}
+
+	projectDir, err := todoProjectDir()
+	if err != nil {
+		return err
+	}
+	result, err := project.AddDocsInclude(projectDir, paths)
+	if err != nil {
+		return docError(err)
+	}
+	if asJSON {
+		if err := printDocsJSON(result); err != nil {
+			return err
+		}
+	} else {
+		printDocsInclude(os.Stdout, result)
+	}
+	if len(result.Rejected) > 0 {
+		rejected := make([]string, 0, len(result.Rejected))
+		for _, problem := range result.Rejected {
+			rejected = append(rejected, displayDocsPattern(problem.Pattern))
+		}
+		return fmt.Errorf("verworfen, nicht eingetragen: %s", strings.Join(rejected, ", "))
+	}
+	return nil
+}
+
+// printDocsInclude schreibt die Antwort von docs include add ohne --json.
+func printDocsInclude(out io.Writer, result project.DocsIncludeResult) {
+	if len(result.Added) > 0 {
+		fmt.Fprintf(out, "Eingetragen in %s: %s\n", project.DisplayPath(result.Config), strings.Join(result.Added, ", "))
+	} else {
+		fmt.Fprintf(out, "Nichts neu; %s unverändert.\n", project.DisplayPath(result.Config))
+	}
+	for _, problem := range result.Rejected {
+		fmt.Fprintf(out, "Verworfen: %s — %s\n", displayDocsPattern(problem.Pattern), problem.Reason)
+	}
+	if len(result.Missing) > 0 {
+		fmt.Fprintf(out, "Gibt es nicht (eingetragen, gescannt wird nichts): %s\n", strings.Join(result.Missing, ", "))
+	}
+	fmt.Fprintf(out, "docs.include: %s\n", joinOrDash(result.Include))
 }
 
 // runDocsReadme ist `k-playbook docs readme [<pfad>] [--check] [--json]`:
@@ -434,6 +516,7 @@ Aufruf:
   k-playbook docs publish <erzeuger> [--allow-hints] [--check] [--json]
   k-playbook docs readme [<pfad>] [--check] [--json]
   k-playbook docs exclude add <muster>… [--json]
+  k-playbook docs include add <pfad>… [--json]
   k-playbook docs scope [<pfad>] [--check <pfad>…] [--json]
   k-playbook docs orders <code|tools> [--json]
   k-playbook docs order add <code|tools> --pfad <pfad>… --anlass <satz> --sitzung <kennung> [--title <titel>] [--json]
@@ -503,9 +586,12 @@ der Projekt-Collection.
             Trägt Muster in den Block docs.exclude von .k-playbook/K-PLAYBOOK.yaml
             ein und legt ihn an, wenn er fehlt; außerhalb des Blocks bleibt die
             Datei unverändert. Die Muster gelten wie in einer .gitignore,
-            relativ zu project.repo_root. Ein absolutes Muster, eines, das
-            mit .. aus project.repo_root führt, oder eines mit Zeilenumbruch
-            oder anderem Steuerzeichen wird nicht eingetragen, sondern
+            relativ zu project.repo_root; ein Pfad außerhalb davon steht als
+            project:/<pfad> ab project.dir und wirkt nur unter einem Pfad aus
+            docs.include. Ein absolutes Muster, eines, das
+            mit .. aus project.repo_root (bei project:/ aus project.dir) führt,
+            ein project:/-Muster unter keinem Pfad aus docs.include oder eines
+            mit Zeilenumbruch oder anderem Steuerzeichen wird nicht eingetragen, sondern
             mit Grund gemeldet (Exit 1 nach der Ausgabe); eines, das schon
             dasteht, wird übersprungen. Ist nichts neu, bleibt die Datei
             unberührt. Die Docs-Erzeuger lesen die Liste aus
@@ -513,26 +599,58 @@ der Projekt-Collection.
             --json: config, exclude (die Liste danach), added, rejected
             (pattern, reason) und changed. Nach -- zählt alles als Muster.
 
+  include add
+            Trägt Pfade (Dateien oder Verzeichnisse, relativ zu project.dir,
+            auch außerhalb von project.repo_root) in den Block docs.include
+            ein: zusätzliche Wurzeln für den Scan beider Erzeuger, mit denselben
+            Ausschlüssen; ein versteckter Pfad kommt nur, wenn der Eintrag ihn
+            selbst nennt. Eingefügt werden nur die neuen Zeilen wie bei exclude
+            add. Verworfen mit Grund (Exit 1 nach der Ausgabe): absolut, mit ..
+            aus project.dir, Glob-Muster, !, in /.k-playbook/, keph-backup/ oder
+            .git/, das ganze Projektverzeichnis, project.repo_root selbst oder
+            ein Pfad, der es enthält. Einen Pfad, den es nicht gibt, trägt es
+            ein und nennt ihn (missing). Gelesen wird die Liste aus
+            environment.docs.include. --json: config, include, added, rejected,
+            missing, changed. Nach -- zählt alles als Pfad.
+
   scope     Rechnet den Scope der Erzeuger, die den Code durchsuchen (/k-docs-code,
             /k-docs-tools), nach den Regeln in
             k-playbook:/commands/_docs/scope.md — ohne Kephalaion, nur lokal:
             SCAN_ROOT (project.repoRoot), den Stand (Branch, Commit, ob
-            git status --porcelain leer ist), die wirksamen Ausschlüsse nach
+            git status --porcelain leer ist), die Wurzeln aus docs.include
+            (include: path, abs, exists, inRepoRoot, problems, und liegt eine
+            in einem anderen Repo als SCAN_ROOT, repo mit root, branch, commit,
+            clean — nur zur Anzeige, beschrieben wird dort der Arbeitsbaum;
+            Zeile „Einbezogen“), die Kandidaten für Skriptorte (candidates,
+            rein lokal aus git ls-files: outside — Eintrag der obersten Ebene
+            von project.dir außerhalb von project.repo_root, nicht versteckt,
+            nicht unter docs.include, mit Skriptdateien —, inside — ein
+            Verzeichnis scripts, bin, tools, hack oder smoke im Scan —, je mit
+            path ab project.dir und count; Skriptdatei: Endung .sh, .bash, .py,
+            .ts, .js, .mjs, Shebang oder Makefile, justfile, Taskfile.yml/.yaml;
+            ohne git keine, candidateProblems sagt warum; Zeile „Kandidaten“),
+            die wirksamen Ausschlüsse nach
             Herkunft (immer: /k-playbook/ und /.k-playbook/ nur direkt unter
-            project.dir, keph-backup/ und .git/ auf jeder Ebene; versteckt; weitere feste; jede .gitignore unter
-            SCAN_ROOT, höchstens 200 — greift die Grenze, nennt die Ausgabe sie und
+            project.dir, keph-backup/ und .git/ auf jeder Ebene; versteckt — unter einer
+            Wurzel aus docs.include nur unterhalb von ihr; weitere feste; jede .gitignore unter
+            SCAN_ROOT und für eine Wurzel aus docs.include die darunter und von ihr
+            aufwärts bis zur Wurzel ihres Repos, höchstens bis project.dir — außerhalb
+            von project.repo_root als project:/<pfad> —, zusammen höchstens 200 — greift die Grenze, nennt die Ausgabe sie und
             --json trägt gitignoreTruncated mit der Zahl der nicht gelesenen;
             docs.exclude samt verworfenen Einträgen). Ein <pfad> vor
             --check ergänzt den Scope um genau einen Pfad (EXTRA_PATH, relativ zu
             project.dir): Er muss existieren und in project.dir liegen, nicht in
             einem immer ausgeschlossenen Verzeichnis; ein versteckter Pfad oder
             einer, den docs.exclude ausnimmt, kommt dadurch in den Scan.
-            --check meldet je Pfad (relativ zu SCAN_ROOT oder absolut), ob er
+            --check meldet je Pfad (relativ zu SCAN_ROOT, absolut oder als
+            project:/<pfad> ab project.dir), ob er
             ausgeschlossen ist: Grund always, hidden, further, gitignore, config
-            oder outside und das Muster; dazu, ob es ihn gibt (exists, sonst
+            oder outside (außerhalb von SCAN_ROOT und unter keinem Pfad aus
+            docs.include) und das Muster; dazu, ob es ihn gibt (exists, sonst
             „fehlt“), und bei doppelt vorangestelltem Repo-Verzeichnis den
             berichtigten Pfad (suggest). Fehlerhafter Zusatzpfad: invalid_input.
-            --json: scanRoot, projectDir, stand, extra, exclude, checks.
+            --json: scanRoot, projectDir, stand, extra, include, candidates,
+            candidateProblems, exclude, checks.
 
   orders    Liest die offenen Doku-Aufträge eines Erzeugers aus keph:/queue/docs/
             und bewertet sie: je Auftrag roh oder zerlegt, wartend (Restzeit)
@@ -559,9 +677,15 @@ der Projekt-Collection.
             kephalaion_unavailable (nicht bereit; kein Fehler, Exit 0). --pfad
             nimmt mehrere Pfade (relativ zu project.repoRoot), . ist der volle
             Lauf von /k-docs: Für ihn gelten „Ein Auftrag je Sitzung“ und „Noch
-            keine erzeugte Doku“ nicht. Ein doppelt vorangestelltes
+            keine erzeugte Doku“ nicht; er umfasst die Pfade aus docs.include.
+            Ein Pfad außerhalb von project.repoRoot steht als project:/<pfad> ab
+            project.dir; liegt er doch in project.repoRoot, wird er nackt —
+            außer project.repoRoot selbst, das so stehen bleibt. Ein
+            doppelt vorangestelltes
             Repo-Verzeichnis wird berichtigt (corrected, from/to); Pfade, die
-            es auch danach nicht gibt, nennt missing — angenommen werden sie
+            es auch danach nicht gibt — project:/<pfad> außerhalb von
+            project.repoRoot auch, wenn er unter keinem Pfad aus docs.include
+            liegt —, nennt missing; angenommen werden sie
             trotzdem. --json: producer, status, ref, revision, pfade,
             corrected, missing, reason, message.
 
@@ -590,15 +714,16 @@ endet mit Exit 1.
 
 Gesucht wird das Projekt ab dem Arbeitsverzeichnis aufwärts; gebraucht wird
 eine bereite Kephalaion-Anbindung (k-playbook briefing, kephalaion.ok) und für
-publish und readme ein Node ab v0.3.1; exclude add braucht keine. Dasselbe
+publish und readme ein Node ab v0.3.1; exclude add und include add brauchen keine. Dasselbe
 wie die MCP-Werkzeuge k_playbook_docs_checkout, k_playbook_docs_publish,
-k_playbook_docs_readme, k_playbook_docs_exclude_add, k_playbook_docs_scope,
-k_playbook_docs_orders, k_playbook_docs_order_add und
-k_playbook_docs_orders_split. scope und exclude add brauchen keine Anbindung.
+k_playbook_docs_readme, k_playbook_docs_exclude_add, k_playbook_docs_include_add,
+k_playbook_docs_scope, k_playbook_docs_orders, k_playbook_docs_order_add und
+k_playbook_docs_orders_split. scope, exclude add und include add brauchen keine Anbindung.
 
 Fehlercodes stehen in Klammern am Ende der Meldung. kephalaion_unavailable:
 beim Hub ist nichts angekommen, nichts geschrieben. invalid_input: unbekannter
-Erzeuger, Ablehnung im Arbeitsverzeichnis oder exclude add ohne Muster. hints_changed: hints geändert
+Erzeuger, Ablehnung im Arbeitsverzeichnis, exclude add ohne Muster oder
+include add ohne Pfad. hints_changed: hints geändert
 ohne --allow-hints. not_checked_out: publish ohne checkout. template_missing:
 die Vorlage einer README fehlt auf dem Hub (Lieferumfang älter als das
 Programm); nichts geschrieben. Bei einem Dokument mit outcome_unknown nicht
