@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/kascada/k-playbook/installer/internal/release"
 	"github.com/kascada/k-playbook/installer/internal/release/releasetest"
@@ -457,6 +458,27 @@ func TestGitSurgeonScheitertOhneZuErsetzen(t *testing.T) {
 			want:  "gehört nicht diesem Benutzer",
 		},
 		{
+			name: "die Datei im Archiv ist größer als die Grenze",
+			prepare: func(t *testing.T, _ string) {
+				before := gitSurgeonMaxSize
+				gitSurgeonMaxSize = 1 << 20
+				t.Cleanup(func() { gitSurgeonMaxSize = before })
+				serveGitSurgeon(t, tarGz(t, GitSurgeonCommand, good+strings.Repeat("#", 1<<20)))
+			},
+			state: GitSurgeonFailed,
+			want:  "ist größer als 1 MB",
+		},
+		{
+			name: "der Download endet nicht",
+			prepare: func(t *testing.T, _ string) {
+				source := serveGitSurgeon(t, tarGz(t, GitSurgeonCommand, good))
+				source.StallDownloads()
+				shortenInstallTimeout(t, 400*time.Millisecond)
+			},
+			state: GitSurgeonFailed,
+			want:  "hat nach 400ms nicht geendet; nichts wurde ersetzt",
+		},
+		{
 			name: "Quelle abgeschaltet",
 			prepare: func(t *testing.T, _ string) {
 				releasetest.Off(t)
@@ -501,6 +523,97 @@ func TestGitSurgeonScheitertOhneZuErsetzen(t *testing.T) {
 			}
 			if report.ForeignPlatform != "" || report.Sum != "" {
 				t.Errorf("Bericht nennt ein Ersetzen, das nicht stattfand: %+v", report)
+			}
+		})
+	}
+}
+
+// Liegt am Ziel ein Verzeichnis, ist das „gescheitert“ mit Grund — im Lauf wie
+// in der Vorschau: Daran scheiterte der Lauf, bevor er lädt. Geladen wird
+// nichts, und das Verzeichnis bleibt.
+func TestGitSurgeonVerzeichnisAmZiel(t *testing.T) {
+	for _, check := range []bool{false, true} {
+		t.Run(fmt.Sprintf("check=%v", check), func(t *testing.T) {
+			_, target := gitSurgeonHome(t)
+			if err := os.Mkdir(target, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			source := serveGitSurgeon(t, tarGz(t, GitSurgeonCommand, gitSurgeonScript(GitSurgeonVersion)))
+
+			report := EnsureGitSurgeon(context.Background(), check)
+			if report.State != GitSurgeonFailed || !report.Failed() || report.Check != check {
+				t.Fatalf("Bericht = %+v", report)
+			}
+			if want := target + " ist ein Verzeichnis, keine Datei"; !strings.Contains(report.Error, want) {
+				t.Errorf("%q fehlt in: %s", want, report.Error)
+			}
+			if report.Skill != nil {
+				t.Errorf("ohne verwaltetes Binary wurde der Skill angefasst: %+v", report.Skill)
+			}
+			if info, err := os.Lstat(target); err != nil || !info.IsDir() {
+				t.Errorf("das Verzeichnis am Ziel wurde ersetzt: %v, %v", info, err)
+			}
+			if len(source.Requests()) != 0 {
+				t.Errorf("geladen wurde trotzdem: %v", source.Requests())
+			}
+			if rest := leftovers(t, target); len(rest) != 0 {
+				t.Errorf("neben dem Ziel blieb etwas liegen: %v", rest)
+			}
+		})
+	}
+}
+
+// Ein PATH-Eintrag, der vom Arbeitsverzeichnis abhängt (`.` oder ein leerer
+// Eintrag), macht eine Datei git-surgeon im Arbeitsverzeichnis nicht zur
+// fremden Installation: Der Schritt installiert wie sonst. Eine echte fremde
+// Installation weiter hinten im PATH bekommt ihren Hinweis trotzdem, mit
+// ihrem absoluten Pfad und ihrer Version.
+func TestGitSurgeonPunktImPathIstKeineInstallation(t *testing.T) {
+	inCwd := gitSurgeonScript("0.1.3")
+	for _, fall := range []struct {
+		name    string
+		entry   string
+		foreign bool
+	}{
+		{"Punkt vorn", ".", false},
+		{"leerer Eintrag vorn", "", false},
+		{"Punkt vorn, fremde Installation dahinter", ".", true},
+	} {
+		t.Run(fall.name, func(t *testing.T) {
+			_, target := gitSurgeonHome(t)
+			cwd := t.TempDir()
+			writeExecutable(t, filepath.Join(cwd, GitSurgeonCommand), inCwd)
+			t.Chdir(cwd)
+
+			entries := []string{fall.entry}
+			foreign := ""
+			if fall.foreign {
+				foreign = filepath.Join(t.TempDir(), "anderswo", GitSurgeonCommand)
+				writeExecutable(t, foreign, gitSurgeonScript("0.1.5"))
+				entries = append(entries, filepath.Dir(foreign))
+			}
+			entries = append(entries, filepath.Dir(target), "/usr/bin", "/bin")
+			t.Setenv("PATH", strings.Join(entries, string(os.PathListSeparator)))
+			source := serveGitSurgeon(t, tarGz(t, GitSurgeonCommand, gitSurgeonScript(GitSurgeonVersion)))
+
+			report := EnsureGitSurgeon(context.Background(), false)
+			if got := fileContent(t, filepath.Join(cwd, GitSurgeonCommand)); got != inCwd {
+				t.Errorf("die Datei im Arbeitsverzeichnis wurde angefasst: %q", got)
+			}
+			if fall.foreign {
+				if report.State != GitSurgeonForeign || report.Path != foreign || report.Found != "0.1.5" {
+					t.Fatalf("Bericht = %+v", report)
+				}
+				if len(source.Requests()) != 0 {
+					t.Errorf("bei fremder Installation wurde geladen: %v", source.Requests())
+				}
+				return
+			}
+			if report.State != GitSurgeonInstalled || report.Path != target {
+				t.Fatalf("Bericht = %+v", report)
+			}
+			if got := fileContent(t, target); got != gitSurgeonScript(GitSurgeonVersion) {
+				t.Errorf("am Ziel liegt %q", got)
 			}
 		})
 	}

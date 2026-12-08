@@ -95,8 +95,9 @@ var (
 var gitSurgeonSkillTimeout = 30 * time.Second
 
 // gitSurgeonMaxSize begrenzt die entpackte Datei. Das Binary von v0.1.17 hat
-// rund 1,5 MB; die Grenze hält ein Archiv auf, das keines ist.
-const gitSurgeonMaxSize = 256 << 20
+// rund 1,5 MB; die Grenze hält ein Archiv auf, das keines ist. Eine Variable,
+// damit ein Test sie herabsetzen kann.
+var gitSurgeonMaxSize int64 = 256 << 20
 
 // Für Tests austauschbar: die Plattform, für die geladen wird, und die
 // Kennung des Benutzers, dem das Ziel gehören muss.
@@ -385,14 +386,36 @@ func foreignGitSurgeon(target string) (foreign string, link string) {
 		}
 		return target, destination
 	}
-	found, err := exec.LookPath(GitSurgeonCommand)
-	if err != nil && !errors.Is(err, exec.ErrDot) {
-		return "", ""
-	}
+	found := gitSurgeonInPath()
 	if found == "" || sameFile(found, target) {
 		return "", ""
 	}
 	return found, ""
+}
+
+// gitSurgeonInPath nennt das erste ausführbare git-surgeon in den absoluten
+// Einträgen des PATH, leer ohne eines.
+//
+// Einträge, die vom Arbeitsverzeichnis abhängen (`.`, ein leerer Eintrag, ein
+// relativer Pfad), zählen nicht: Eine Datei git-surgeon, die zufällig dort
+// liegt, wo der Aufruf steht, ist keine Installation, und exec führte sie
+// auch nicht aus (exec.ErrDot) — die Meldung nennte eine fremde Installation
+// „ohne Antwort auf --version“. exec.LookPath taugt dafür nicht: Es endet
+// beim ersten Treffer, auch bei einem solchen, und verdeckte damit eine
+// echte Installation weiter hinten im PATH.
+func gitSurgeonInPath() string {
+	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+		if !filepath.IsAbs(dir) {
+			continue
+		}
+		candidate := filepath.Join(dir, GitSurgeonCommand)
+		info, err := os.Stat(candidate)
+		if err != nil || info.IsDir() || info.Mode()&0o111 == 0 {
+			continue
+		}
+		return candidate
+	}
+	return ""
 }
 
 // foreignGitSurgeonHint nennt die beiden Wege bei einer fremden Installation.

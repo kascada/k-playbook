@@ -173,6 +173,21 @@ func TestGitSurgeonCheckUndJSON(t *testing.T) {
 	if exitCodeOfOrZero(err) != gitSurgeonExitFailed || !strings.Contains(out.String(), `"error": "kein Netz"`) {
 		t.Errorf("Exit-Code %d, Ausgabe:\n%s", exitCodeOfOrZero(err), out.String())
 	}
+
+	// Auch die Vorschau endet mit 1, wenn sie findet, woran der Lauf vor dem
+	// Laden scheiterte; der Hilfetext sagt das.
+	stubGitSurgeon(t, program.GitSurgeonReport{State: program.GitSurgeonFailed, Check: true, Target: target, Path: target, Expected: "0.1.17",
+		Error: target + " ist ein Verzeichnis, keine Datei; nichts wurde ersetzt"})
+	out.Reset()
+	err = runGitSurgeon(&out, []string{"--check"})
+	if exitCodeOfOrZero(err) != gitSurgeonExitFailed || !strings.Contains(out.String(), "ist ein Verzeichnis") {
+		t.Errorf("--check bei einem Verzeichnis am Ziel: Exit-Code %d, Ausgabe:\n%s", exitCodeOfOrZero(err), out.String())
+	}
+	out.Reset()
+	printGitSurgeonUsage(&out)
+	if want := "meldet auch --check mit 1"; !strings.Contains(out.String(), want) {
+		t.Errorf("%q fehlt im Hilfetext:\n%s", want, out.String())
+	}
 }
 
 // Eine unbekannte Option ist ein Aufruffehler (Exit-Code 2) vor jedem Schritt;

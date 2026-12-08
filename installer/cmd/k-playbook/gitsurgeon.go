@@ -19,8 +19,11 @@ import (
 
 // Exit-Codes von `k-playbook git-surgeon`, wie bei health, github und
 // maintain: 1 heißt, der Schritt hat etwas versucht und ist gescheitert, 2 ist
-// ein Aufruffehler. Eine fremde Installation, ein übersprungener Schritt und
-// die Vorschau von --check sind kein Scheitern und enden mit 0.
+// ein Aufruffehler. Eine fremde Installation und ein übersprungener Schritt
+// sind kein Scheitern und enden mit 0. Die Vorschau von --check endet mit 0,
+// solange sie nichts findet, woran schon der Lauf vor dem Laden scheiterte:
+// ein Verzeichnis am Ziel oder ein Ziel eines anderen Benutzers meldet auch
+// sie als gescheitert, mit 1.
 const (
 	gitSurgeonExitFailed = 1
 	gitSurgeonExitUsage  = 2
@@ -122,11 +125,14 @@ missing und outdated.
 
 Exit-Code 0, wenn git-surgeon eingerichtet ist oder der Schritt hier nichts
 zu tun hat (auch fremde Installation, ~/.local/bin nicht im PATH, Plattform
-ohne Release-Archiv, abgeschaltete Release-Quelle und jede Vorschau); 1, wenn
-der Schritt gescheitert ist — ohne Netz, bei falscher Prüfsumme, bei einem
-Ziel, das nicht beschreibbar ist oder nicht dem Benutzer gehört, oder wenn
-sich der Skill nicht einrichten ließ —, dann nennt die Meldung den Grund; 2
-bei Aufruffehlern.
+ohne Release-Archiv, abgeschaltete Release-Quelle und eine Vorschau, die
+nichts Hinderliches findet); 1, wenn der Schritt gescheitert ist — ohne Netz,
+bei falscher Prüfsumme, bei einem Ziel, das ein Verzeichnis ist, nicht
+beschreibbar ist oder nicht dem Benutzer gehört, oder wenn sich der Skill
+nicht einrichten ließ —, dann nennt die Meldung den Grund; 2
+bei Aufruffehlern. Ein Verzeichnis am Ziel und ein Ziel eines anderen
+Benutzers meldet auch --check mit 1: Daran scheiterte der Lauf, bevor er
+lädt.
 
 K_PLAYBOOK_RELEASE_SOURCE gilt auch hier: off lädt nichts, eine Basis-URL
 ersetzt die Quelle (<basis>/git-surgeon/<tag>/<asset>).
