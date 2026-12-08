@@ -901,8 +901,8 @@ func TestUpgradeKeinHinweisAufKUpgrade(t *testing.T) {
 				}
 				return program.Result{Target: filepath.Join(root, "k-playbook-neu"), Expected: "v0.17.0", Installed: true}, nil
 			})
-			upgradeReexec = func(string, string, bool, io.Writer) (any, []string, error) {
-				return nil, []string{"Projekt: nachgezogen vom neuen Programm."}, nil
+			upgradeReexec = func(string, string, bool, io.Writer) (reexecResult, error) {
+				return reexecResult{Messages: []string{"Projekt: nachgezogen vom neuen Programm."}}, nil
 			}
 
 			stdout := runUpgradeText(t)

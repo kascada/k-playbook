@@ -11,4 +11,9 @@
 //
 // Dazu Kephalaion: seine Installation über das install.sh des neuesten
 // Kephalaion-Releases und die Aufrufe von kephalaion upgrade.
+//
+// Und git-surgeon (gitsurgeon.go): eine feste Version mit Prüfsumme je
+// Plattform, die EnsureGitSurgeon für den Benutzer nach
+// ~/.local/bin/git-surgeon bringt, samt dem Skill von git-surgeon für die
+// Assistenten. Eine Installation an anderem Ort bleibt unangetastet.
 package program

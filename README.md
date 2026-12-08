@@ -72,6 +72,18 @@ inside a devcontainer the node is usually the host's. An existing `kephalaion` i
 alone by `bin/install`; `k-playbook upgrade` updates it (see below). If this step fails, `bin/install` still succeeds,
 because k-playbook itself is installed, and names the command to catch up.
 
+**git-surgeon comes along.** Last, `bin/install` calls `k-playbook git-surgeon`, which sets
+up [git-surgeon](https://github.com/raine/git-surgeon) for the user: the binary
+`~/.local/bin/git-surgeon` in the version fixed in k-playbook, verified against a checksum
+in the program, and its skill `~/.claude/skills/git-surgeon/` (written by
+`git-surgeon install-skill --claude`; Claude Code and OpenCode both read it). Assistant
+sessions use it for commits that take only part of the working tree. A `git-surgeon`
+installed some other way is left alone and only gets a hint; without `~/.local/bin` on the
+`PATH` nothing is installed. `k-playbook upgrade` runs the same step and replaces an older
+version; `k-playbook git-surgeon --check` shows what a run would do. If the step fails,
+`bin/install` still succeeds and names `k-playbook git-surgeon` to catch up. The details
+are in [`installation.md`](defaults/docs/handbook/installation.md#git-surgeon).
+
 The last call opens the web interface in the browser. On first run it finds no
 `K-PLAYBOOK.yaml` yet and proposes where to create it: the root of the Git repository the
 call was made in, otherwise the working directory. It also proposes where the project
@@ -220,10 +232,11 @@ older `kephalaion` without `--auto` are only reported), then the release binary 
 running program is older than the newest release tag, then
 `AGENTS.md`, `CLAUDE.md`, linking, the missing fields of the `maintenance:` block in
 `K-PLAYBOOK.yaml` (with the backup switched off; existing values stay) and MCP entries (a
-missing one is added when the file is not tracked by Git; an existing entry stays), and last
+missing one is added when the file is not tracked by Git; an existing entry stays), then
 the `README.md` of the
 directories under `keph:/docs/` from their templates (only with a ready Kephalaion, reported
-as a hint) —
+as a hint), and last git-surgeon for the user (the update button of the interface does not
+run that step; `k-playbook git-surgeon` catches it up) —
 and `/k-upgrade` in an assistant session relays its message; `k-playbook upgrade --check`
 only reports what a run would do. Kephalaion comes first because k-playbook depends on it and
 the later steps need its node. After a Kephalaion upgrade or node restart, as after a program

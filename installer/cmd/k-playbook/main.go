@@ -18,7 +18,8 @@
 // Umgebung Schritt für Schritt suchen (noch nicht umgesetzt), `github` liest,
 // prüft und testet die persönliche GitHub-Zugangsdatei und startet Befehle mit
 // dem Zugang eines Dienstes (`github run`), `upgrade` aktualisiert Kephalaion
-// und das Programm und zieht das Projekt nach, `maintain` führt den
+// und das Programm und zieht das Projekt nach, `git-surgeon` richtet
+// git-surgeon und dessen Skill für den Benutzer ein, `maintain` führt den
 // Wartungslauf aus (Doku-Sicherung), `vscode` installiert die mitgereiste
 // VS-Code-Erweiterung ausdrücklich, `version` nennt die Version des Programms,
 // `gui status` nennt Zustand und Adresse der Oberfläche, ohne sie anzufassen,
@@ -170,6 +171,11 @@ func run(args []string) error {
 		// und seine Ausgabe wird von /k-upgrade wörtlich wiedergegeben — eine
 		// Meldung der Startpflege dazwischen gehörte nicht dazu.
 		return runUpgrade(args[1:])
+	case "git-surgeon":
+		// Ohne Wirt-Pflege wie upgrade: der Schritt meldet selbst, was er tut,
+		// und bin/install ruft ihn am Ende auf. Ein Projekt braucht er nicht —
+		// eingerichtet wird für den Benutzer, nicht für ein Verzeichnis.
+		return runGitSurgeon(os.Stdout, args[1:])
 	case "maintain":
 		// Ohne Wirt-Pflege: der Wartungslauf soll genau seine Schritte tun
 		// und nichts daneben — und er läuft später aus einem Cron-Job, dessen
@@ -473,7 +479,19 @@ Unterkommandos:
             Berechtigungen der Clients für GitHub. Je
             Schritt eine Meldung, am Ende der Hinweis auf den Neustart der
             Sitzung, wenn das Binary gewechselt hat. --check schreibt nichts
-            und meldet, was ein Lauf täte. Das Gegenstück zu /k-upgrade.
+            und meldet, was ein Lauf täte. Danach git-surgeon, wie unten.
+            Das Gegenstück zu /k-upgrade.
+  git-surgeon
+            Richtet git-surgeon für den Benutzer ein, ohne Projekt:
+            k-playbook git-surgeon [--check] [--json]. Bringt die in
+            k-playbook festgeschriebene Version nach ~/.local/bin/git-surgeon,
+            geprüft gegen eine im Programm hinterlegte Prüfsumme, und richtet
+            den Skill von git-surgeon für Claude Code und OpenCode ein. Eine
+            Installation an anderem Ort bleibt unangetastet und wird mit
+            Pfad, Version und Weg genannt; eine neuere Version bleibt.
+            --check schreibt nichts. Exit-Code 0, 1 wenn der Schritt
+            gescheitert ist, 2 bei Aufruffehlern. Mehr: k-playbook
+            git-surgeon --help.
   maintain  Wartungslauf des Projekts, ohne KI und ohne Rückfrage, auch für
             einen Cron-Job: k-playbook maintain [--only <schritt>[,…]]
             [--dry-run] [--commit]. Ohne --only das Tagesprogramm aus

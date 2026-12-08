@@ -85,8 +85,9 @@ func Off(t *testing.T) {
 
 // Source ist eine Ersatzquelle: ein lokaler HTTP-Server, der das neueste
 // Release so nennt wie GitHub — <basis>/releases/latest leitet auf
-// <basis>/releases/tag/<tag> weiter —, dazu SHA256SUMS je Tag, die Assets und
-// — wenn gesetzt — ein Ersatz für das install.sh von Kephalaion.
+// <basis>/releases/tag/<tag> weiter —, dazu SHA256SUMS je Tag, die Assets,
+// — wenn gesetzt — ein Ersatz für das install.sh von Kephalaion und — wenn
+// abgelegt — die Assets von git-surgeon.
 // Gefragt wird sie mit dem echten HTTP-Client und von bin/install mit curl
 // oder wget — ersetzt sind nur die Adressen.
 //
@@ -106,6 +107,8 @@ type Source struct {
 	// kephalaion ist der Ersatz für das install.sh von Kephalaion; nil heißt:
 	// die Quelle hat keines (404).
 	kephalaion *string
+	// gitSurgeon sind die Assets von git-surgeon: "<tag>/<asset>" -> Inhalt.
+	gitSurgeon map[string][]byte
 	// stalled: Anfragen nach Assets werden angenommen und nie beantwortet.
 	stalled  bool
 	requests []string
@@ -115,7 +118,7 @@ type Source struct {
 // darauf. Sie trägt zunächst keinen Tag.
 func Serve(t *testing.T) *Source {
 	t.Helper()
-	source := &Source{sums: map[string]string{}, assets: map[string]map[string][]byte{}}
+	source := &Source{sums: map[string]string{}, assets: map[string]map[string][]byte{}, gitSurgeon: map[string][]byte{}}
 	source.server = httptest.NewServer(http.HandlerFunc(source.handle))
 	t.Cleanup(source.server.Close)
 	t.Setenv(release.EnvSource, source.server.URL)
@@ -219,6 +222,16 @@ func (s *Source) SetKephalaionInstall(script string) {
 	s.kephalaion = &script
 }
 
+// AddGitSurgeon legt ein Asset von git-surgeon unter einem Tag ab
+// (<basis>/git-surgeon/<tag>/<asset>). Ohne den Aufruf antwortet die Quelle
+// dort mit 404. Mit den Releases von k-playbook hat der Tag nichts zu tun: Er
+// zählt nicht für /releases/latest.
+func (s *Source) AddGitSurgeon(tag string, asset string, content []byte) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.gitSurgeon[tag+"/"+asset] = content
+}
+
 // StallDownloads lässt jede folgende Anfrage nach einem Asset hängen: Die
 // Quelle nimmt sie an und antwortet nie — bis der Aufrufer aufgibt oder der
 // Test endet. Tag, Prüfsummen und install.sh antworten weiter. So lässt sich
@@ -242,7 +255,7 @@ func (s *Source) handle(w http.ResponseWriter, r *http.Request) {
 	s.requests = append(s.requests, r.URL.Path)
 
 	path := strings.TrimPrefix(r.URL.Path, "/")
-	if s.stalled && strings.HasPrefix(path, "download/") {
+	if s.stalled && (strings.HasPrefix(path, "download/") || strings.HasPrefix(path, "git-surgeon/")) {
 		// Ohne die Sperre warten: Andere Anfragen laufen weiter.
 		s.mu.Unlock()
 		<-r.Context().Done()
@@ -260,6 +273,11 @@ func (s *Source) handle(w http.ResponseWriter, r *http.Request) {
 	case path == "kephalaion/install.sh":
 		if s.kephalaion != nil {
 			fmt.Fprint(w, *s.kephalaion)
+			return
+		}
+	case strings.HasPrefix(path, "git-surgeon/"):
+		if content, known := s.gitSurgeon[strings.TrimPrefix(path, "git-surgeon/")]; known {
+			w.Write(content)
 			return
 		}
 	case strings.HasPrefix(path, "raw/"):

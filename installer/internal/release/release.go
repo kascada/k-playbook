@@ -1,7 +1,8 @@
 // Package release kennt GitHub für k-playbook: den neuesten Release-Tag, die
 // Prüfsummen eines Tags und das Release-Binary dieser Plattform — dazu die
 // eine Adresse von Kephalaion, die k-playbook lädt: das install.sh des
-// neuesten Kephalaion-Releases.
+// neuesten Kephalaion-Releases, und die Adresse der Release-Assets von
+// git-surgeon (program.EnsureGitSurgeon).
 //
 // Es gibt genau zwei Versionsquellen — die eigene Version im Binary
 // (buildinfo.Version) und das neueste Release auf GitHub —, und dieses Paket
@@ -67,6 +68,10 @@ const (
 	// Asset-Namen, Plattformen und Prüfsumme von Kephalaion bleiben damit
 	// Sache von Kephalaion.
 	KephalaionInstallURL = "https://github.com/kephalaion/kephalaion/releases/latest/download/install.sh"
+	// GitSurgeonDownloadBaseURL trägt die Assets je Release von git-surgeon:
+	// <basis>/<tag>/<asset>. Welche Version und welche Prüfsumme gelten, steht
+	// fest im Programm (program.GitSurgeonVersion); von hier kommt nur der Ort.
+	GitSurgeonDownloadBaseURL = "https://github.com/raine/git-surgeon/releases/download"
 )
 
 // FirstInstallCommand ist die Erstinstallation von k-playbook: bin/install aus
@@ -91,7 +96,8 @@ const assetPrefix = "k-playbook"
 //     (eine Weiterleitung auf <basis>/releases/tag/<tag>, wie bei GitHub), die
 //     Prüfsummen unter <basis>/raw/<tag>/SHA256SUMS, die Assets unter
 //     <basis>/download/<tag>/<asset>, das install.sh von Kephalaion unter
-//     <basis>/kephalaion/install.sh.
+//     <basis>/kephalaion/install.sh, die Assets von git-surgeon unter
+//     <basis>/git-surgeon/<tag>/<asset>.
 //
 // bin/install liest dieselbe Variable mit derselben Bedeutung.
 //
@@ -129,6 +135,8 @@ type Source struct {
 	Download string
 	// KephalaionInstall ist die Adresse des install.sh von Kephalaion.
 	KephalaionInstall string
+	// GitSurgeonDownload ist die Basis-URL der Assets von git-surgeon.
+	GitSurgeonDownload string
 	// Off: kein Abruf.
 	Off bool
 	// Replaced: die Quelle kommt aus EnvSource, nicht von GitHub.
@@ -141,25 +149,27 @@ func CurrentSource() Source {
 	switch value {
 	case "":
 		return Source{
-			Base:              RepoBaseURL,
-			Latest:            LatestReleaseURL,
-			TagPrefix:         RepoBaseURL + "/releases/tag/",
-			Raw:               RawBaseURL,
-			Download:          DownloadBaseURL,
-			KephalaionInstall: KephalaionInstallURL,
+			Base:               RepoBaseURL,
+			Latest:             LatestReleaseURL,
+			TagPrefix:          RepoBaseURL + "/releases/tag/",
+			Raw:                RawBaseURL,
+			Download:           DownloadBaseURL,
+			KephalaionInstall:  KephalaionInstallURL,
+			GitSurgeonDownload: GitSurgeonDownloadBaseURL,
 		}
 	case SourceOff:
 		return Source{Off: true, Replaced: true}
 	}
 	base := strings.TrimRight(value, "/")
 	return Source{
-		Base:              base,
-		Latest:            base + "/releases/latest",
-		TagPrefix:         base + "/releases/tag/",
-		Raw:               base + "/raw",
-		Download:          base + "/download",
-		KephalaionInstall: base + "/kephalaion/install.sh",
-		Replaced:          true,
+		Base:               base,
+		Latest:             base + "/releases/latest",
+		TagPrefix:          base + "/releases/tag/",
+		Raw:                base + "/raw",
+		Download:           base + "/download",
+		KephalaionInstall:  base + "/kephalaion/install.sh",
+		GitSurgeonDownload: base + "/git-surgeon",
+		Replaced:           true,
 	}
 }
 
@@ -183,6 +193,12 @@ func (s Source) SumsURL(tag string) string {
 // AssetURL ist die Adresse eines Assets eines Releases.
 func (s Source) AssetURL(tag string, asset string) string {
 	return s.Download + "/" + tag + "/" + asset
+}
+
+// GitSurgeonAssetURL ist die Adresse eines Assets eines Releases von
+// git-surgeon.
+func (s Source) GitSurgeonAssetURL(tag string, asset string) string {
+	return s.GitSurgeonDownload + "/" + tag + "/" + asset
 }
 
 // AssetName ist der Name des Release-Assets dieser Plattform, wie er in
@@ -620,6 +636,13 @@ func physicalPath(dir string) string {
 		return resolved
 	}
 	return filepath.Clean(dir)
+}
+
+// ForeignPlatformKind meldet für diese Plattform, welcher fremden Plattform
+// die Datei unter path angehört: „macOS“, „Linux“ oder leer
+// (foreignPlatformKind).
+func ForeignPlatformKind(path string) string {
+	return foreignPlatformKind(runtime.GOOS, path)
 }
 
 // foreignPlatformKind meldet, welcher fremden Plattform ein vorhandenes

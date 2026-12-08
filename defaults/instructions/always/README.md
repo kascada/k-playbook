@@ -86,3 +86,10 @@ sonst zerteilt. Alle offenen Stellen findet `grep -rn "NACHZIEHEN:"`.
 - `410-session-kommunikation.md`: Macht die vorhandene Kommunikation unabhängiger
   OpenCode-Sessions bekannt und verweist auf den On-demand-Ablauf und `/k-session-contact`.
   Steht nach dem GitHub-Zugriffsweg als weiterer gezielter Zugriff; Claude bleibt getrennt.
+- `420-git-surgeon.md`: Nimmt ein Commit nur einen Teil des Arbeitsbaums auf, wird
+  `git-surgeon` über den Skill `git-surgeon` benutzt; dazu, welche Subkommandos ohne Freigabe
+  gehen, welche das ausdrückliche Wort des Nutzers brauchen und welche nie. Die Regeln betreffen
+  nur den Gebrauch von git-surgeon. Steht nach den gezielten Zugriffswegen, weil auch er ein
+  einzelnes Werkzeug regelt; Einzelheiten, die Sperre des Arbeitsbaums für Befehle mit Rebase und
+  die fremde Installation liegen in `on-demand/git-surgeon.md`. Bewusst kurz: Der Klartext des
+  Briefings ist gedeckelt (`TestBriefingKlartextBleibtUnterDerGrenze`).

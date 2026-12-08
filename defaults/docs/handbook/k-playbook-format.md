@@ -446,8 +446,10 @@ file.
 `k-playbook upgrade` is the one catch-up in the terminal, the subcommand behind
 `/k-upgrade`: first Kephalaion, then the program — the release binary of the
 newest release, only when the running program is older than it —, then the project: `AGENTS.md`, `CLAUDE.md` as the
-include file, the linking of commands and skills, the MCP entries. After a
-binary change the newly installed program performs the project step; after
+include file, the linking of commands and skills, the MCP entries —, and last
+git-surgeon for the user (`installation.md`, section "git-surgeon"). After a
+binary change the newly installed program performs the project step and the
+git-surgeon step; after
 that the calling program, when `opencode service status` reports a running
 OpenCode service, reloads the service's MCP servers with `opencode reload`; the message ends with the hint to restart the
 session, which `/k-upgrade` drops in OpenCode after such a reload unless another

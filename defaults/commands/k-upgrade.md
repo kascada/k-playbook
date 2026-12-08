@@ -27,7 +27,9 @@ Fehlermeldungen wie „Download/Install nicht möglich“. Fasse nichts zusammen
 weg. In diesem Schritt führst du nichts anderes aus und änderst keine Datei. Was der Lauf
 nicht von selbst nachziehen konnte, steht in der Ausgabe als Hinweis; nenne ihn, behebe ihn
 nicht. Das gilt auch für die Zeilen zu den GitHub-Berechtigungen: Ein „Widerspruch in …“ ist
-ein Eintrag des Projekts mit Vorschlag; ob er entfernt wird, entscheidet der Nutzer.
+ein Eintrag des Projekts mit Vorschlag; ob er entfernt wird, entscheidet der Nutzer. Ebenso
+die Zeilen zu git-surgeon: Den Hinweis auf eine fremde Installation oder den `PATH` gibst du
+weiter; `git-surgeon install-skill` und `git-surgeon update` rufst du nicht auf.
 
 Steht dort keine Ausgabe von `k-playbook upgrade` — die Zeile ist leer, nennt nur den Befehl
 selbst oder meldet, dass er nicht gefunden oder nicht ausgeführt wurde —, dann hat der

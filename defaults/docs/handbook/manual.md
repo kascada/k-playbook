@@ -36,6 +36,7 @@ project/
 | `.k-playbook/K-PLAYBOOK.yaml`, `.k-playbook/commands/`, `.k-playbook/skills/` | the project | remains untouched |
 | the project collection in Kephalaion: `keph:/k-playbook/`, `keph:/docs/`, `keph:/user/<user>/tasks/`, `todos/`, `keph:/feedback/` | the project | remains untouched |
 | the binary `~/.local/bin/k-playbook` and what it unpacks into `~/.local/share/k-playbook/` (commands, skills, scripts) | k-playbook | replaced by `k-playbook upgrade` or the update button |
+| `~/.local/bin/git-surgeon` and its skill `~/.claude/skills/git-surgeon/` | k-playbook, unless git-surgeon was installed some other way | `k-playbook upgrade` replaces an older version and writes the skill again; a newer or foreign one stays |
 | the shipped texts in `<hub>:k-playbook/defaults/` | k-playbook | the hub fetches the new release |
 
 Because the installation is the binary alone, nothing shipped lies in the
@@ -146,7 +147,9 @@ release tag, downloads the release asset of that tag for the current platform,
 verifies it against the `SHA256SUMS` committed at the tag,
 and installs it to `~/.local/bin/k-playbook`. If `kephalaion` is missing from the
 `PATH`, it then installs it as well, through the `install.sh` of the latest
-Kephalaion release. This one bootstrap runs once per host and once per DevContainer,
+Kephalaion release. Last it sets up git-surgeon for the user (`k-playbook git-surgeon`:
+the binary `~/.local/bin/git-surgeon` in a fixed version and its skill, for commits
+that take only part of the working tree). This one bootstrap runs once per host and once per DevContainer,
 needs network access and `curl` or `wget` (no `git`), and `~/.local/bin` must be on
 `PATH`. Nothing is copied into the project.
 Afterwards the program updates itself from the release: the health check warns

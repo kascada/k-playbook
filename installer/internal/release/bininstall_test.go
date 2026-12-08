@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -353,6 +354,9 @@ func TestBinInstallScheitertOhneZuErsetzen(t *testing.T) {
 			if got := r.installed(t); got != "vorher\n" {
 				t.Errorf("am Ziel liegt %q, die Datei wurde ersetzt", got)
 			}
+			if strings.Contains(output, "git-surgeon") {
+				t.Errorf("ohne installiertes Programm lief der Schritt git-surgeon:\n%s", output)
+			}
 			entries, _ := os.ReadDir(filepath.Dir(r.target))
 			if len(entries) != 1 {
 				t.Errorf("neben dem Ziel blieb etwas liegen: %v", entries)
@@ -416,6 +420,102 @@ func TestBinInstallInstalliertKephalaionDanach(t *testing.T) {
 		}
 		if !strings.Contains(output, "install.sh von Kephalaion nicht ladbar") {
 			t.Errorf("Ausgabe:\n%s", output)
+		}
+	})
+}
+
+// Am Ende ruft bin/install das frisch installierte Programm mit git-surgeon
+// auf — die Datei am Ziel, nicht `k-playbook` aus dem PATH — und reicht
+// K_PLAYBOOK_RELEASE_SOURCE durch. Scheitert der Schritt oder kennt das
+// Programm das Subkommando noch nicht, endet der Lauf trotzdem mit 0 und nennt
+// den Weg zum Nachholen: k-playbook selbst ist installiert.
+func TestBinInstallRichtetGitSurgeonEin(t *testing.T) {
+	script := installScript(t)
+
+	// program ist ein Release-„Binary“, das das Subkommando kennt: Es
+	// antwortet auf `git-surgeon --help` mit 0, hält den Lauf ohne Argument
+	// in einer Datei fest und endet dort mit code.
+	program := func(code int) []byte {
+		return []byte(`#!/bin/sh
+if [ "$1" = git-surgeon ] && [ "$2" = --help ]; then exit 0; fi
+if [ "$1" = git-surgeon ] && [ $# = 1 ]; then
+  printf 'git-surgeon: Ersatzschritt, Quelle %s\n' "${K_PLAYBOOK_RELEASE_SOURCE-unset}"
+  printf '%s\n' "$0" > "$HOME/git-surgeon-gerufen"
+  exit ` + strconv.Itoa(code) + `
+fi
+exit 9
+`)
+	}
+	const retry = "Nachholen: k-playbook git-surgeon"
+
+	t.Run("läuft über das installierte Programm", func(t *testing.T) {
+		source := releasetest.Serve(t)
+		source.AddRelease("v0.10.0", program(0))
+		r := newInstallRun(t, true)
+		// Ein anderes k-playbook vorn im PATH darf nicht gerufen werden.
+		r.path = r.bin + string(os.PathListSeparator) + r.path
+		if err := os.WriteFile(filepath.Join(r.bin, "k-playbook"), []byte("#!/bin/sh\nprintf 'falsches Programm\\n'\nexit 5\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		code, output := r.run(t, script)
+		if code != 0 {
+			t.Fatalf("Exit-Code %d:\n%s", code, output)
+		}
+		if !strings.Contains(output, "git-surgeon: Ersatzschritt, Quelle "+source.URL()) {
+			t.Errorf("der Schritt lief nicht oder ohne die Release-Quelle:\n%s", output)
+		}
+		if strings.Contains(output, retry) || strings.Contains(output, "falsches Programm") {
+			t.Errorf("Ausgabe:\n%s", output)
+		}
+		called, err := os.ReadFile(filepath.Join(r.home, "git-surgeon-gerufen"))
+		if err != nil || strings.TrimSpace(string(called)) != r.target {
+			t.Errorf("gerufen wurde %q (%v), erwartet die Datei am Ziel %s", called, err, r.target)
+		}
+		// Der Schritt folgt auf Kephalaion.
+		if kephalaion, step := strings.Index(output, "Kephalaion vorhanden"), strings.Index(output, "git-surgeon: Ersatzschritt"); kephalaion < 0 || step < kephalaion {
+			t.Errorf("Reihenfolge:\n%s", output)
+		}
+	})
+
+	t.Run("Schritt scheitert", func(t *testing.T) {
+		releasetest.Serve(t).AddRelease("v0.10.0", program(1))
+		r := newInstallRun(t, true)
+
+		code, output := r.run(t, script)
+		if code != 0 {
+			t.Fatalf("Exit-Code %d, erwartet 0 — das Programm ist installiert:\n%s", code, output)
+		}
+		if got := r.installed(t); got != string(program(1)) {
+			t.Errorf("am Ziel liegt %q", got)
+		}
+		for _, want := range []string{"git-surgeon: Ersatzschritt", "git-surgeon ist nicht eingerichtet", retry} {
+			if !strings.Contains(output, want) {
+				t.Errorf("%q fehlt in:\n%s", want, output)
+			}
+		}
+	})
+
+	t.Run("Programm kennt das Subkommando nicht", func(t *testing.T) {
+		// Das Platzhalter-Binary der anderen Tests: kein Programm, das
+		// git-surgeon kennt — wie ein Release vor der Einführung.
+		releases(t)
+		r := newInstallRun(t, true)
+
+		code, output := r.run(t, script)
+		if code != 0 {
+			t.Fatalf("Exit-Code %d, erwartet 0 — das Programm ist installiert:\n%s", code, output)
+		}
+		if got := r.installed(t); got != "neu v0.10.0\n" {
+			t.Errorf("am Ziel liegt %q", got)
+		}
+		for _, want := range []string{"kennt das Subkommando git-surgeon nicht", "git-surgeon ist nicht eingerichtet", retry} {
+			if !strings.Contains(output, want) {
+				t.Errorf("%q fehlt in:\n%s", want, output)
+			}
+		}
+		if _, err := os.Stat(filepath.Join(r.home, "git-surgeon-gerufen")); err == nil {
+			t.Errorf("der Schritt lief, obwohl das Programm ihn nicht kennt")
 		}
 	})
 }

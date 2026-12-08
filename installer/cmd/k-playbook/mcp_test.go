@@ -106,6 +106,12 @@ func TestMain(m *testing.M) {
 	// für Kindprozesse oben: Die erben die Umgebung des Tests — abgeschaltet
 	// oder die Ersatzquelle —, und ein Abschalten dort überschriebe sie.
 	cleanupRelease := releasetest.Isolate()
+	// Kein Test von upgrade richtet git-surgeon auf diesem Rechner ein oder
+	// ruft das dort installierte auf (Task 212): Der Schritt ist für alle
+	// Tests durch einen Bericht „aktuell“ ersetzt. Wer ihn prüft, setzt
+	// gitSurgeonEnsure selbst (stubGitSurgeon) oder nimmt mit eigenem HOME
+	// den echten.
+	gitSurgeonEnsure = stubbedGitSurgeonCurrent
 	code := m.Run()
 	cleanupRelease()
 	cleanupDefaults()

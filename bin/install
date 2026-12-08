@@ -3,7 +3,8 @@ set -euo pipefail
 
 # Installiert k-playbook nach ~/.local/bin: das Release-Binary des neuesten
 # Release-Tags, geprüft gegen die SHA256SUMS dieses Tags. Danach Kephalaion,
-# wenn es auf diesem Rechner fehlt.
+# wenn es auf diesem Rechner fehlt, und zuletzt git-surgeon samt seinem Skill
+# über das frisch installierte Programm (k-playbook git-surgeon).
 #
 # Das Skript ist eigenständig — es liest nichts neben sich:
 #
@@ -40,7 +41,9 @@ kephalaion_install_url="https://github.com/kephalaion/kephalaion/releases/latest
 # Naht für Tests: leer ist GitHub, "off" heißt kein Abruf, sonst eine
 # Basis-URL mit <basis>/releases/latest (Weiterleitung auf
 # <basis>/releases/tag/<tag>), <basis>/raw/<tag>/SHA256SUMS,
-# <basis>/download/<tag>/<asset> und <basis>/kephalaion/install.sh.
+# <basis>/download/<tag>/<asset> und <basis>/kephalaion/install.sh. Das
+# installierte Programm erbt die Variable und lädt git-surgeon damit von
+# <basis>/git-surgeon/<tag>/<asset>.
 source_note=""
 case "${K_PLAYBOOK_RELEASE_SOURCE:-}" in
   "") ;;
@@ -71,7 +74,9 @@ Bestimmt das neueste Release von k-playbook (die Weiterleitung von
 releases/latest auf GitHub), lädt das Release-Binary dieser Plattform, prüft es gegen die SHA256SUMS des
 Tags und installiert es nach ~/.local/bin/k-playbook. Fehlt Kephalaion auf
 diesem Rechner, installiert es danach über das install.sh des neuesten
-Kephalaion-Releases.
+Kephalaion-Releases. Zuletzt richtet das installierte Programm git-surgeon
+und dessen Skill für die Assistenten ein (k-playbook git-surgeon); eine
+Installation von git-surgeon an anderem Ort bleibt unangetastet.
 
 VERSION und SHA256SUMS neben dem Skript liest es nicht. Gebraucht werden curl
 oder wget und sha256sum oder shasum.
@@ -261,6 +266,27 @@ install_kephalaion() {
   return "${status}"
 }
 
+# install_git_surgeon richtet git-surgeon für den Benutzer ein — nicht selbst,
+# sondern über das eben installierte Programm: Die feste Version, ihre
+# Prüfsummen und die Unterscheidung der Lagen (fehlt, älter, neuer, fremde
+# Installation) stehen dort (`k-playbook git-surgeon --help`), und der
+# DevContainer bekommt git-surgeon so auf demselben Weg wie der Host.
+#
+# Aufgerufen wird die Datei am Ziel, nicht `k-playbook` aus dem PATH: Dort
+# könnte ein anderes, älteres Programm vorn liegen. Ohne stdin — unter
+# curl | bash ist stdin das Skript selbst. K_PLAYBOOK_RELEASE_SOURCE erbt der
+# Aufruf aus der Umgebung dieses Skripts.
+#
+# Kennt das Programm das Subkommando nicht — ein Release vor seiner
+# Einführung —, sagt das eine Zeile statt der ganzen Befehlsübersicht.
+install_git_surgeon() {
+  if ! "${target}" git-surgeon --help >/dev/null 2>&1 </dev/null; then
+    printf 'Das installierte k-playbook kennt das Subkommando git-surgeon nicht.\n' >&2
+    return 1
+  fi
+  "${target}" git-surgeon </dev/null
+}
+
 main() {
   case "${1:-}" in
     "") ;;
@@ -423,6 +449,19 @@ Ersetzt wurde nichts."
     printf '\n' >&2
     printf 'Kephalaion ist nicht installiert (siehe oben); k-playbook selbst ist es.\n' >&2
     printf 'Nachholen: k-playbook upgrade\n' >&2
+  fi
+
+  # git-surgeon gehört zu jedem Rechner und jedem DevContainer, in dem die
+  # Assistenten mit k-playbook arbeiten. Scheitert der Schritt — ohne Netz,
+  # bei falscher Prüfsumme, bei einem Ziel, das nicht beschreibbar ist —,
+  # endet dieser Lauf trotzdem mit 0: k-playbook selbst ist installiert, und
+  # der Schritt hat seinen Grund schon genannt. Eine fremde Installation von
+  # git-surgeon ist kein Scheitern; sie bleibt unangetastet und wird genannt.
+  printf '\n'
+  if ! install_git_surgeon; then
+    printf '\n' >&2
+    printf 'git-surgeon ist nicht eingerichtet (siehe oben); k-playbook selbst ist installiert.\n' >&2
+    printf 'Nachholen: k-playbook git-surgeon\n' >&2
   fi
 }
 

@@ -30,11 +30,11 @@ func stubInstall(t *testing.T, target string) *[]string {
 	})
 	// Wie der echte Aufruf: im Klartextmodus schreibt das neue Programm
 	// selbst nach out, im JSON-Modus kommen seine Meldungen zurück.
-	upgradeReexec = func(_ string, _ string, asJSON bool, out io.Writer) (any, []string, error) {
+	upgradeReexec = func(_ string, _ string, asJSON bool, out io.Writer) (reexecResult, error) {
 		if !asJSON {
 			fmt.Fprintln(out, "Projekt: nachgezogen vom neuen Programm.")
 		}
-		return nil, []string{"Projekt: nachgezogen vom neuen Programm."}, nil
+		return reexecResult{Messages: []string{"Projekt: nachgezogen vom neuen Programm."}}, nil
 	}
 	return &tags
 }

@@ -20,10 +20,10 @@ import (
 	"github.com/kascada/k-playbook/installer/internal/version"
 )
 
-// k-playbook upgrade — der eine Nachzug für Kephalaion, Programm und Projekt,
-// den /k-upgrade aufruft.
+// k-playbook upgrade — der eine Nachzug für Kephalaion, Programm, Projekt und
+// git-surgeon, den /k-upgrade aufruft.
 //
-// Drei Schritte, je Schritt eine Meldung, in dieser Reihenfolge:
+// Vier Schritte, je Schritt eine Meldung, in dieser Reihenfolge:
 //
 // (0) Kephalaion — zuerst, weil k-playbook von Kephalaion abhängt und nicht
 // umgekehrt: neue k-playbook-Releases setzen neue Kephalaion-Fähigkeiten
@@ -68,8 +68,19 @@ import (
 // einem erfolgreichen Reload bezieht sich der Neustart-Hinweis ausdrücklich
 // auf Claude Code.
 //
+// (3) git-surgeon — program.EnsureGitSurgeon: die im Programm
+// festgeschriebene Version nach ~/.local/bin/git-surgeon und der Skill von
+// git-surgeon für die Assistenten (Task 212). Der Schritt gehört wie (2) zu
+// dem Teil, den das neue Programm ausführt, und läuft deshalb auch unter
+// `--project-only`: Die feste Version steht im Binary, und liefe der Schritt
+// im alten Prozess, hinkte sie immer einen Lauf hinterher. Er braucht das
+// Projekt nicht, steht aber hinter (2), damit ein langsamer Download den
+// Nachzug des Projekts nicht aufhält. Scheitert er, ist das eine Meldung mit
+// Grund und kein Abbruch.
+//
 // Hat Schritt (1) das Binary ersetzt, führt dieser — noch alte — Prozess
-// Schritt (2) nicht selbst aus: er hätte alte Vorlagen und alte Erkennung.
+// die Schritte (2) und (3) nicht selbst aus: er hätte alte Vorlagen, alte
+// Erkennung und die alte feste Version von git-surgeon.
 // Er startet dafür das neu installierte Programm mit `upgrade --project-only`
 // (reexecProjectStep). Die Oberfläche braucht das nicht, weil sie neu startet;
 // upgrade hat keinen Neustart.
@@ -81,7 +92,8 @@ import (
 // Check-Funktionen — es meldet, was ein Lauf täte, auch die MCP-Einträge, die
 // ein Lauf in einer nicht von git erfassten Datei ergänzte
 // (project.PlanMCPRepair, dieselbe Messung der Versionierung wie beim
-// Schreiben), und die Berechtigungen der Clients für GitHub.
+// Schreiben), und die Berechtigungen der Clients für GitHub. Für git-surgeon
+// meldet es die Vorschau des Schritts, ohne zu laden.
 //
 // Hinweis auf /k-upgrade: Hat ein Lauf das Binary ersetzt, sagt die letzte
 // Zeile, dass /k-upgrade in einer Sitzung die Umstellungen nachzieht, die eine
@@ -100,6 +112,17 @@ import (
 // mcpRepairedPortable und mcpMessage. Fassung 3 (Task 156): program.update,
 // program.pulled, program.pullOutput und program.remoteSwitched entfallen.
 // Fassung 4 (Task 192): project.mcpRepairedPortable entfällt.
+//
+// Der Schlüssel gitSurgeon (Task 212) kommt hinzu, ohne dass die Fassung
+// steigt. Gestiegen ist sie bisher nur, wenn ein Feld entfiel oder seine Form
+// änderte — wenn also ein Leser der alten Fassung etwas Falsches läse. Hier
+// kommt nur etwas dazu: Ein Leser, der den Schlüssel nicht kennt, übergeht
+// ihn, und kein vorhandenes Feld ändert Namen, Form oder Bedeutung. Das gilt
+// auch für den einen Leser im Programm selbst: Ein altes Elternteil liest die
+// Antwort seines neuen Kinds (`upgrade --project-only --json`) in seine
+// eigene Struktur, prüft die Fassung nicht und lässt gitSurgeon weg; die
+// Zeilen des Schritts erreichen es trotzdem über messages. Mit einer neuen
+// Fassung wäre für diesen Vertrag nichts gewonnen.
 const upgradeSchemaVersion = "4"
 
 // viaCommandEnv ist die Umgebungsvariable, die Hülle und Ersatzaufruf von
@@ -112,6 +135,8 @@ const viaCommandEnv = "K_PLAYBOOK_VIA_COMMAND"
 var (
 	upgradeInstall = program.Install
 	upgradeReexec  = reexecProjectStep
+	// Der Schritt git-surgeon ist gitSurgeonEnsure (gitsurgeon.go), dieselbe
+	// Funktion wie im Subkommando `k-playbook git-surgeon`.
 	// upgradeViaCommand sagt, ob /k-upgrade den Lauf ausführt; die eine
 	// Stelle, an der K_PLAYBOOK_VIA_COMMAND gelesen wird.
 	upgradeViaCommand = func() bool { return os.Getenv(viaCommandEnv) == "1" }
@@ -127,8 +152,9 @@ var (
 type upgradeOptions struct {
 	check  bool
 	asJSON bool
-	// projectOnly: nur Schritt (2) — der Aufruf, mit dem ein alter Prozess das
-	// neu installierte Programm für das Projekt arbeiten lässt.
+	// projectOnly: nur die Schritte (2) und (3) — der Aufruf, mit dem ein
+	// alter Prozess das neu installierte Programm für Projekt und git-surgeon
+	// arbeiten lässt.
 	projectOnly bool
 }
 
@@ -144,6 +170,10 @@ type upgradeReport struct {
 	// Project ist Schritt (2): upgradeProjectReport, oder — nach einem
 	// Binärwechsel — die Antwort des neuen Programms, so wie sie kam.
 	Project any `json:"project,omitempty"`
+	// GitSurgeon ist Schritt (3): program.GitSurgeonReport, oder — nach einem
+	// Binärwechsel — der Bericht des neuen Programms, so wie er kam. Fehlt,
+	// wenn das neu installierte Programm den Schritt noch nicht kennt.
+	GitSurgeon any `json:"gitSurgeon,omitempty"`
 	// OpenCode ist das Neuladen des OpenCode-2-Dienstes nach einem
 	// Binärwechsel (upgrade_opencode.go); fehlt ohne Binärwechsel, bei
 	// --check und --project-only und ohne opencode im PATH.
@@ -286,11 +316,23 @@ func upgrade(ctx context.Context, environment project.Environment, options upgra
 		}
 	}
 
+	// gitSurgeon ist Schritt (3) in diesem Prozess: der Lauf oder, mit check,
+	// seine Vorschau. Die Zeilen stehen im Bericht unter gitSurgeon und
+	// zusätzlich in messages — so kommen sie auch bei einem alten Elternteil
+	// an, das den Schlüssel nicht kennt.
+	gitSurgeon := func(check bool) {
+		result := gitSurgeonEnsure(ctx, check)
+		report.GitSurgeon = &result
+		report.Messages = append(report.Messages, result.Lines()...)
+		emit(result.Lines())
+	}
+
 	if options.projectOnly {
 		result := upgradeProject(environment.ProjectDir)
 		report.Project = &result
 		report.Messages = append(report.Messages, result.messages()...)
 		emit(result.messages())
+		gitSurgeon(false)
 		return report
 	}
 
@@ -309,6 +351,7 @@ func upgrade(ctx context.Context, environment project.Environment, options upgra
 		report.Project = &result
 		report.Messages = append(report.Messages, result.messages()...)
 		emit(result.messages())
+		gitSurgeon(true)
 
 		if programReport.fetchesNew && !upgradeViaCommand() {
 			line := "Ein Lauf holt Neues; bringt er eine neue Version, zieht danach /k-upgrade in einer Sitzung des Assistenten die Umstellungen nach, die eine Beurteilung brauchen."
@@ -334,9 +377,12 @@ func upgrade(ctx context.Context, environment project.Environment, options upgra
 	if programReport.Installed && target != "" {
 		// Das neue Programm zieht das Projekt nach — mit seinen Vorlagen und
 		// seiner Erkennung, nicht mit denen dieses Prozesses. Die MCP-Einträge
-		// repariert es dabei selbst.
-		result, lines, err := upgradeReexec(target, environment.ProjectDir, options.asJSON, out)
-		report.Project = result
+		// repariert es dabei selbst, und es richtet git-surgeon in seiner
+		// festen Version ein.
+		child, err := upgradeReexec(target, environment.ProjectDir, options.asJSON, out)
+		report.Project = child.Project
+		report.GitSurgeon = child.GitSurgeon
+		lines := child.Messages
 		if err != nil {
 			lines = append(lines, "Projekt: das neue Programm konnte das Projekt nicht nachziehen — "+err.Error()+
 				". Nachholen: "+target+" upgrade.")
@@ -348,6 +394,7 @@ func upgrade(ctx context.Context, environment project.Environment, options upgra
 		report.Project = &result
 		report.Messages = append(report.Messages, result.messages()...)
 		emit(result.messages())
+		gitSurgeon(false)
 	}
 
 	if programReport.Installed {
@@ -855,11 +902,29 @@ func checkUpgradeProject(projectDir string) upgradeProjectReport {
 	return report
 }
 
-// reexecProjectStep lässt das neu installierte Programm Schritt (2) ausführen.
-// Im Klartextmodus schreibt es direkt nach out; im JSON-Modus kommt seine
-// Antwort zurück, so wie sie kam — ein neueres Programm darf mehr Felder
-// kennen als dieses.
-func reexecProjectStep(target string, projectDir string, asJSON bool, out io.Writer) (any, []string, error) {
+// reexecResult ist, was das neu installierte Programm aus
+// `upgrade --project-only` zurückgibt.
+type reexecResult struct {
+	// Project und GitSurgeon sind die Berichte des neuen Programms, so wie sie
+	// kamen. GitSurgeon ist nil, wenn es den Schritt nicht kennt — oder im
+	// Klartextmodus, wo seine Zeilen direkt nach out gingen.
+	Project    any
+	GitSurgeon any
+	// Messages sind die Zeilen für den Bericht dieses Prozesses.
+	Messages []string
+}
+
+// reexecProjectStep lässt das neu installierte Programm die Schritte (2) und
+// (3) ausführen. Im Klartextmodus schreibt es direkt nach out; im JSON-Modus
+// kommt seine Antwort zurück, so wie sie kam — ein neueres Programm darf mehr
+// Felder kennen als dieses.
+//
+// Der Vertrag zwischen Eltern- und Kindprozess: die Argumente
+// `upgrade --project-only [--json]` und in der Antwort die Schlüssel project,
+// messages und — seit Task 212 — gitSurgeon. Ein Kind, das gitSurgeon nicht
+// nennt, kennt den Schritt nicht; dieser Prozess holt ihn dann nicht nach,
+// weil das installierte Programm maßgeblich ist und nicht das abgelöste.
+func reexecProjectStep(target string, projectDir string, asJSON bool, out io.Writer) (reexecResult, error) {
 	args := []string{"upgrade", "--project-only"}
 	if asJSON {
 		args = append(args, "--json")
@@ -874,21 +939,24 @@ func reexecProjectStep(target string, projectDir string, asJSON bool, out io.Wri
 		// steht nur, wer sie geschrieben hat.
 		cmd.Stdout = out
 		if err := cmd.Run(); err != nil {
-			return nil, nil, err
+			return reexecResult{}, err
 		}
-		return map[string]string{"program": target}, []string{"Projekt: nachgezogen vom neuen Programm " + target + "."}, nil
+		return reexecResult{
+			Project:  map[string]string{"program": target},
+			Messages: []string{"Projekt: nachgezogen vom neuen Programm " + target + "."},
+		}, nil
 	}
 
 	var stdout bytes.Buffer
 	cmd.Stdout = &stdout
 	if err := cmd.Run(); err != nil {
-		return nil, nil, err
+		return reexecResult{}, err
 	}
 	var child upgradeReport
 	if err := json.Unmarshal(stdout.Bytes(), &child); err != nil {
-		return nil, nil, fmt.Errorf("Antwort des neuen Programms nicht lesbar: %w", err)
+		return reexecResult{}, fmt.Errorf("Antwort des neuen Programms nicht lesbar: %w", err)
 	}
-	return child.Project, child.Messages, nil
+	return reexecResult{Project: child.Project, GitSurgeon: child.GitSurgeon, Messages: child.Messages}, nil
 }
 
 func withoutEnv(environ []string, name string) []string {
@@ -931,12 +999,12 @@ func indent(text string) string {
 }
 
 func printUpgradeUsage(out io.Writer) {
-	fmt.Fprint(out, `k-playbook upgrade — Kephalaion und Programm aktualisieren, das Projekt nachziehen
+	fmt.Fprint(out, `k-playbook upgrade — Kephalaion und Programm aktualisieren, das Projekt nachziehen, git-surgeon einrichten
 
 Aufruf:
   k-playbook upgrade [--check] [--json]
 
-Drei Schritte, je Schritt eine Meldung, in dieser Reihenfolge:
+Vier Schritte, je Schritt eine Meldung, in dieser Reihenfolge:
 
   0. Kephalaion: zuerst, weil k-playbook von Kephalaion abhängt und die
      Schritte danach den Node brauchen. Liegt kein kephalaion im PATH, lädt
@@ -960,7 +1028,7 @@ Drei Schritte, je Schritt eine Meldung, in dieser Reihenfolge:
      trägt das Programm keine Version, eine Meldung, kein Abbruch; scheitert
      Download oder Install, eine eigene Meldung, und Schritt 2 läuft mit dem
      laufenden Programm. Hat das Binary gewechselt, führt das neu
-     installierte Programm Schritt 2 aus.
+     installierte Programm die Schritte 2 und 3 aus.
   2. Projekt: AGENTS.md (Anstoß anlegen oder anhängen), CLAUDE.md als
      Include-Datei,
      die Verlinkung der Commands und Skills, in K-PLAYBOOK.yaml die fehlenden
@@ -973,6 +1041,15 @@ Drei Schritte, je Schritt eine Meldung, in dieser Reihenfolge:
      Datei, die dann in .git/info/exclude kommt), ohne Dienst ihr Entfernen;
      Widersprüche des Projekts werden mit Vorschlag gemeldet. Projekt-Prosa
      in AGENTS.md bleibt unangetastet.
+  3. git-surgeon: die in k-playbook festgeschriebene Version nach
+     ~/.local/bin/git-surgeon, geprüft gegen eine im Programm hinterlegte
+     Prüfsumme, und der Skill von git-surgeon für Claude Code und OpenCode
+     — derselbe Schritt wie k-playbook git-surgeon, dessen Hilfe die Lagen
+     nennt. Eine ältere Version wird ersetzt, eine neuere bleibt, eine
+     Installation an anderem Ort bleibt unangetastet und wird mit Pfad,
+     Version und Weg genannt. Scheitert der Schritt (ohne Netz, falsche
+     Prüfsumme, Ziel nicht beschreibbar), eine Meldung mit dem Grund, kein
+     Abbruch; nachholen mit k-playbook git-surgeon.
 
 Hat das Binary gewechselt und liegt opencode im PATH, fragt der Lauf
 opencode service status; meldet der eine URL, lädt opencode reload alle
@@ -991,10 +1068,10 @@ Umstellungen nachzieht, die eine Beurteilung brauchen.
 --check schreibt nichts: es meldet nach kephalaion upgrade --check --json, ob
 ein neueres Kephalaion da ist (--auto ruft es nie auf), den Stand des
 laufenden Programms gegenüber dem neuesten Release-Tag und, was ein Lauf am
-Projekt täte. Holte ein Lauf Neues, sagt
+Projekt und an git-surgeon täte. Holte ein Lauf Neues, sagt
 eine letzte Zeile, dass danach /k-upgrade die Umstellungen nachzieht. --json
 gibt den Bericht als JSON aus (schemaVersion, check, kephalaion, program,
-project, openCode, restartRequired, messages).
+project, gitSurgeon, openCode, restartRequired, messages).
 
 Mit K_PLAYBOOK_VIA_COMMAND=1 — so rufen Hülle und Ersatzaufruf von
 /k-upgrade das Programm auf — entfallen beide Hinweise auf /k-upgrade.

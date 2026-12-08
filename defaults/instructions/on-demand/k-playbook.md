@@ -18,7 +18,13 @@ sich nie; nur das Zweite liegt im Projekt.
 - **Das Programm.** `~/.local/bin/k-playbook`, eines je Rechner, für alle Projekte. Es entpackt
   Commands, Skills und Skripte nach `~/.local/share/k-playbook/`. Beides gehört dem Programm und
   wird bei einer Aktualisierung (`k-playbook upgrade`) ersetzt; dort wird nichts abgelegt und
-  nichts geändert.
+  nichts geändert. Mit dem Programm kommt git-surgeon für Commits, die nur einen Teil des
+  Arbeitsbaums aufnehmen: `~/.local/bin/git-surgeon` in einer festen Version und der Skill
+  `git-surgeon` in der Benutzerkonfiguration des Assistenten, eingerichtet von
+  `k-playbook git-surgeon`, der Installation und `k-playbook upgrade`. Der Skill gilt damit in
+  allen Projekten des Rechners; die Regeln für den Gebrauch stehen in
+  `k-playbook:/instructions/always/420-git-surgeon.md` und
+  `k-playbook:/instructions/on-demand/git-surgeon.md`.
 - **Das Mitgelieferte auf dem Hub.** Anweisungen, Review-Rezepte, Leitlinien, die Texte der
   Commands und das Handbuch liegen in der öffentlichen Collection `k-playbook` auf dem
   Kephalaion-Hub des Projekts; der Hub holt sie mit jedem Release neu. Gelesen wird das nur über

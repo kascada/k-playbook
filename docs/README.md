@@ -82,6 +82,7 @@ questions and the ordered work list.
 - `gh` / `GitHub CLI` / `gh auth login` -> [`installation.md`](../defaults/docs/handbook/installation.md#github-cli), [`k-playbook-format.md`](../defaults/docs/handbook/k-playbook-format.md#toolsgh)
 - `GitHub SSH` / `deploy key` -> [`local-github-ssh.md`](../defaults/docs/handbook/local-github-ssh.md), [`github-access.md`](../defaults/docs/handbook/github-access.md#ssh-key-or-host)
 - `github.yaml` / `GitHub access file` / `service` / `k-playbook github` / `K_PLAYBOOK_GITHUB_CONFIG` / `health github` / `availability` / `k_playbook_github_test` / `/github-access` / `github run` -> [`github-access.md`](../defaults/docs/handbook/github-access.md), [`mcp.md`](../defaults/docs/handbook/mcp.md#github-test-contract), [`mcp.md`](../defaults/docs/handbook/mcp.md#health-contract)
+- `git-surgeon` / `k-playbook git-surgeon` / `partial commits` / `install-skill` -> [`installation.md`](../defaults/docs/handbook/installation.md#git-surgeon)
 - `installation` / `bootstrap` / `bin/install` -> [`installation.md`](../defaults/docs/handbook/installation.md)
 - `MCP` / `.mcp.json` / `mcpServers` / `approval` -> [`mcp.md`](../defaults/docs/handbook/mcp.md), [`../installer/docs/architecture.md`](../installer/docs/architecture.md#der-mcp-server)
 - `project-owned` / `.k-playbook/` -> [`k-playbook-format.md`](../defaults/docs/handbook/k-playbook-format.md), [`installation.md`](../defaults/docs/handbook/installation.md)
