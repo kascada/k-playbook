@@ -12,7 +12,7 @@ func TestDefaultsKSessionContactIstHuelleUndText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, needle := range []string{"k-playbook:/commands/k-session-contact.md", "$ARGUMENTS", "mcp__k-playbook__k_playbook_doc_read"} {
+	for _, needle := range []string{"k-playbook:/commands/k-session-contact.md", "$ARGUMENTS", "mcp__k-playbook__k_playbook_doc_read", "ListAgents", "Name (Claude) oder Thema (OpenCode)"} {
 		if !strings.Contains(string(hull), needle) {
 			t.Errorf("Hülle enthält %q nicht", needle)
 		}
@@ -21,15 +21,30 @@ func TestDefaultsKSessionContactIstHuelleUndText(t *testing.T) {
 		t.Error("API-Ablauf gehört in den Hub-Text, nicht in die Hülle")
 	}
 	for file, needles := range map[string][]string{
-		"commands/k-session-contact.md":                    {"Session: <bestätigte eigene ses_… oder unbekannt>", "keine** OpenCode-Session-ID", "session-kommunikation.md", "Playwright", "keine Nachricht", "Claude"},
-		"instructions/always/410-session-kommunikation.md": {"### OpenCode", "### Claude", "opencode api", "session-kommunikation.md", "/k-session-contact"},
-		"instructions/on-demand/session-kommunikation.md":  {"\"resume\":true", "/api/experimental/session/SESSION_ID/wait", "Auftrag-ID", "Berechtigungen", "experimentell", "keinen zweiten Auftrag blind senden"},
+		"commands/k-session-contact.md": {"Session: <bestätigte eigene ses_… oder unbekannt>", "keine** OpenCode-Session-ID", "session-kommunikation.md", "Playwright", "keine Nachricht", "Claude",
+			"## Claude Code", "Claude-Session-Kontakt", "Adresse: uds:<messagingSocketPath>", "/rename", "SendMessage", "ListAgents", "CLAUDE_CODE_MESSAGING_SOCKET", "neue Karte holen"},
+		"instructions/always/410-session-kommunikation.md": {"### OpenCode", "### Claude", "opencode api", "session-kommunikation.md", "/k-session-contact", "SendMessage", "uds:"},
+		"instructions/on-demand/session-kommunikation.md": {"\"resume\":true", "/api/experimental/session/SESSION_ID/wait", "Auftrag-ID", "Berechtigungen", "experimentell", "keinen zweiten Auftrag blind senden",
+			"## Claude Code", "Antwort per SendMessage an die Von-Adresse; Auftrag-ID wiederholen. Keine Weiterdelegation.", "uds:<messagingSocketPath>"},
 	} {
 		text := readRepoDefault(t, file)
 		for _, needle := range needles {
 			if !strings.Contains(text, needle) {
 				t.Errorf("%s enthält %q nicht", file, needle)
 			}
+		}
+	}
+
+	// Die Claude-Karte trägt keinen OpenCode-Stoff (keine ses_-ID, kein opencode api).
+	text := readRepoDefault(t, "commands/k-session-contact.md")
+	_, card, ok := strings.Cut(text, "Claude-Session-Kontakt\n")
+	if !ok {
+		t.Fatal("Block Claude-Session-Kontakt fehlt")
+	}
+	card, _, _ = strings.Cut(card, "```")
+	for _, bad := range []string{"ses_", "opencode", "abholen"} {
+		if strings.Contains(card, bad) {
+			t.Errorf("Claude-Karte enthält %q:\n%s", bad, card)
 		}
 	}
 }

@@ -1,7 +1,7 @@
 ---
-description: Bereitet die eigene OpenCode-Session als Kooperationspartner vor und gibt eine Kontaktkarte für andere Sessions aus. Dünne Hülle über k-playbook:/commands/k-session-contact.md.
-argument-hint: "[Thema oder Aufgabenrahmen]"
-allowed-tools: [Bash, Read, mcp__k-playbook__k_playbook_briefing, mcp__k-playbook__k_playbook_doc_read]
+description: Bereitet die eigene Session in OpenCode oder Claude Code als Kooperationspartner vor und gibt eine Kontaktkarte für andere Sessions aus; das Argument ist in Claude Code der Wunschname, in OpenCode Thema oder Aufgabenrahmen. Dünne Hülle über k-playbook:/commands/k-session-contact.md.
+argument-hint: "[Name (Claude) oder Thema (OpenCode)]"
+allowed-tools: [Bash, Read, ListAgents, ToolSearch, mcp__k-playbook__k_playbook_briefing, mcp__k-playbook__k_playbook_doc_read]
 ---
 
 # k-session-contact

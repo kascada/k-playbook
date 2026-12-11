@@ -83,9 +83,10 @@ sonst zerteilt. Alle offenen Stellen findet `grep -rn "NACHZIEHEN:"`.
   hinter den Arbeitsabläufen, weil es nicht sagt, wie Arbeit festgehalten oder geführt wird, sondern einen
   einzelnen Zugriffsweg regelt, den die Sitzung erst beim Ausführen braucht; Ausnahmen,
   Fehlerbild und Verbote liegen in `on-demand/github.md`.
-- `410-session-kommunikation.md`: Macht die vorhandene Kommunikation unabhängiger
-  OpenCode-Sessions bekannt und verweist auf den On-demand-Ablauf und `/k-session-contact`.
-  Steht nach dem GitHub-Zugriffsweg als weiterer gezielter Zugriff; Claude bleibt getrennt.
+- `410-session-kommunikation.md`: Macht die Kommunikation unabhängiger Sessions bekannt, in
+  OpenCode über die Session-API, in Claude Code über `SendMessage` an die `uds:`-Adresse der
+  Kontaktkarte, und verweist auf den On-demand-Ablauf und `/k-session-contact`. Steht nach dem
+  GitHub-Zugriffsweg als weiterer gezielter Zugriff; die Wege beider Clients bleiben getrennt.
 - `420-git-surgeon.md`: Nimmt ein Commit nur einen Teil des Arbeitsbaums auf, wird
   `git-surgeon` über den Skill `git-surgeon` benutzt; dazu, welche Subkommandos ohne Freigabe
   gehen, welche das ausdrückliche Wort des Nutzers brauchen und welche nie. Die Regeln betreffen
