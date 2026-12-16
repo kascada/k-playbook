@@ -273,14 +273,29 @@ and missing evidence are reported separately. The report names type, basis and s
 extra full review follows. Before moving a task to `done/`, a diff-only subagent compares the
 saved task snapshot with the actual final worktree. This also covers manual fixes, explicit
 continuation, and later completion of a stopped task. The execution header records the
-canonical execution root, full branch ref (or detached commit), snapshot and scope. The
-completion path checks that context before the diff and again before completion; it never
-switches branches. A missing or mismatched context, including a legacy execution that never
-recorded it, blocks completion. If a snapshot was recorded, a missing snapshot or a failed
-final diff also blocks completion and leaves the refs in place. The earlier overall diff records the
-initial review's state, not the final one; fix diffs remain separate. If the original snapshot
-was unavailable and the task resumed with a new baseline, the available diff cannot cover the
-full task.
+canonical execution root, full branch ref (or detached commit), snapshot and scope after
+confirmed execution. A legitimate task commit on detached HEAD may advance the starting
+commit at that point; later HEAD changes are rejected. The completion path checks the
+saved context before the diff and again before completion; it never switches branches.
+With Git diff disabled, it records and checks only the execution root, without adding a
+Git prerequisite. Git requirements from an explicit execution context still apply.
+
+A mismatched or malformed saved context blocks completion. The legacy path requires a
+verified execution section with the old success header, no frame marker and no unknown or
+malformed marker candidates outside code fences. Boundary detection is separate from marker
+validation, which reads only the verified section. A reserved run namespace can identify a
+candidate even if its marker name is unknown. Conversely, a leading prefix ending in a colon,
+followed by the frame keyword, task filename and opening JSON brace, identifies a candidate
+without an intact run namespace. Ordinary HTML notes are allowed. A capped boundary search
+can be replaced only by a complete raw line scan
+at the same revision. Incomplete data, ambiguous boundaries, or unresolved revision mismatches
+block completion. Only then can separate, explicit consent
+allow completion using the documented review and diff as-is. That path reports missing
+evidence and does not compute a new overall diff, verify the current end state, switch
+branches, or clean up Git refs. For tasks with a recorded snapshot, a missing snapshot or
+a failed final diff blocks completion and leaves the refs in place. The earlier overall diff
+records the initial review's state, not the final one; fix diffs remain separate. If the original snapshot was unavailable and the task resumed
+with a new baseline, the available diff cannot cover the full task.
 
 ### Findings as todos
 
@@ -319,10 +334,13 @@ session ended between the note and the move to `done/`. A later `/k-task-run` re
 marker before reading the task, neither reads nor executes it again, and asks:
 
 - **(a) complete** -- open points are done or accepted; the task gets
-  `**Status nach Review:** abgeschlossen vom Nutzer (<date>)` only after the recorded Git
-  context has been verified and any required final diff has been confirmed. It then moves
-  to `done/`. The finding reader reads the last valid open finding state after the
-  matching execution marker, not the last raw review report. It returns the still-open
+  `**Status nach Review:** abgeschlossen vom Nutzer (<date>)` only after the recorded
+  context and any required final diff have been verified, or after explicit legacy consent
+  as described above. It then moves to `done/`. The finding reader uses the same verified
+  section bounds and document revision as the completion check. Quoted execution headings
+  in code fences do not end the section. After a final diff is appended, the bounds are
+  verified again at the new revision. The reader reads the last open finding state in
+  that section, not the last raw review report. It returns the still-open
   critical and important findings for the summary and todo question; confirmed fixes do not
   reappear. For older runs without this state, it can read the last legacy review report.
   A missing or unreadable state is reported as such. The PR handoff does not

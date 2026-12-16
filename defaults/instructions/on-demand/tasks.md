@@ -242,7 +242,7 @@ Dokuments, der letzte Pfadteil des Verweises, etwa `014-setup-tts.md`; `<datum>`
 | `<!-- k-task-run: etappe <n> erledigt <datum> --> <beleg>` | Ausführungs-Sub-Agent von `/k-task-run` | Etappe `<n>` ist erledigt (Fortschrittszeile, unten) |
 | `<!-- k-task-run: fortschritt zurückgesetzt <datum> -->` | `/k-task-run`, Hauptkontext | alle Etappen gelten wieder als offen (Fortschrittszeile, unten) |
 | `<!-- k-task-run: ausgeführt <datei> -->` | `/k-task-run`, Hauptkontext, mit dem Kopf von `## Ausführung` | ausgeführt; solange das Dokument nicht in `done/` liegt, nicht abgeschlossen. Zählt nur nach der letzten Kennzeile „wieder geöffnet“ |
-| `<!-- k-task-run: abschlussrahmen <datei> <json> -->` | `/k-task-run`, Hauptkontext, unmittelbar nach „ausgeführt“ | Ausführungswurzel, Branch-Ref oder detached Commit, Snapshot und Diff-Umfang für die Prüfung beim Abschluss |
+| `<!-- k-task-run: abschlussrahmen <datei> <json> -->` | `/k-task-run`, Hauptkontext, unmittelbar nach „ausgeführt“ | Bestätigte Ausführungswurzel und, mit Git-Diff, Branch-Ref oder detached Commit nach der Ausführung, Snapshot und Diff-Umfang für die Prüfung beim Abschluss |
 | `<!-- k-task-run: abgebrochen <datei> -->` | `/k-task-run`, Hauptkontext, mit dem Kopf von `## Ausführung` eines abgebrochenen Laufs | der Lauf wurde abgebrochen; der Task bleibt offen |
 | `<!-- k-task-run: wieder geöffnet <datei> <datum> -->` | `/k-task-run`, Hauptkontext, nach `k_playbook_doc_reopen` | der erledigte Task ist wieder offen; eine frühere Kennzeile „ausgeführt“ gilt nicht mehr |
 | `### Diff: Geänderte Dateien` | Review-Sub-Agent (`k-playbook:/commands/_task-run/diff-review.md`) | Diff-Abschnitte eines Laufs |
@@ -260,6 +260,17 @@ Vertrag mit dem Ausführungs-Sub-Agenten.
 
 Die Kennzeilen „ausgeführt“ und „abgebrochen“ stehen als erste Zeile nach `## Ausführung` und
 der Leerzeile, vor den Statuszeilen.
+
+**Abschnitt für den Abschluss.** Rahmenprüfung und Befund-Leser verwenden dieselben
+geprüften Abschnittsgrenzen und dieselbe Revision nach
+`k-playbook:/commands/_task-run/nicht-abgeschlossen.md`. Zitate in Codezäunen zählen
+nicht. Die getrennte Markerprüfung liest nur den ermittelten Abschnitt: Freie HTML-Notizen
+sind erlaubt; unbekannte oder beschädigte Zeilen mit reserviertem Laufnamensraum oder
+Marker-Signatur blockieren den Abschluss. Ein Doppelpunkt mit folgendem Rahmenwort,
+Task-Dateinamen und öffnender JSON-Klammer kennzeichnet einen Rahmenkandidaten auch ohne
+intakten Namensraum. Unvollständige oder uneindeutige Daten bleiben
+ein Stoppgrund. Ein angehängter Pflichtdiff erfordert die erneute Prüfung der Grenzen
+in der neuen Revision, bevor ein Befund-Leser diesen Abschnitt liest.
 
 **Rumpf und Lauf-Abschnitte.** Wer nur den Task selbst lesen will, ohne die Abschnitte früherer
 Läufe, schneidet an der letzten Zeile `^## Ausführung$` vor der ersten Kennzeile

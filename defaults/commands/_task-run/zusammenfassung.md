@@ -47,7 +47,8 @@ Zusatz „— Hinweise nicht übermittelt“.
 Je Task unter „Abgeschlossen“ steht die Zeile `Review:` aus der Rückgabe des Befund-Lesers mit
 dem Zusatz „— offener Bestand des letzten Laufs“, darunter die gesammelten Zeilen und Hinweise wie oben. Bei
 `Review: kein Abschnitt` lautet sie `Review: kein Abschnitt im letzten Lauf`, bei einer
-Rückgabe in anderer Form `Review: Befunde nicht gelesen`.
+Rückgabe in anderer Form `Review: Befunde nicht gelesen`. Beim Alt-Abschluss ohne Rahmen
+steht ausdrücklich dabei: „nur dokumentierter Review-/Diff-Stand, kein geprüfter Endstand“.
 
 Die Zeile „Nachbessern“ steht je Task, für den die Schleife aus `nachbessern.md` lief, mit den
 Zahlen, die der Hauptkontext dort gemerkt hat.

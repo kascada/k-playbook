@@ -6,7 +6,7 @@ description: Gemeinsame Fix-Runde für automatisches Nachbessern und die Stopp-A
 # Behebung und begrenztes Nachreview
 
 Dieses Modul liest der Hauptkontext für **jede** Behebung in `nachbessern.md` und bei
-„(a) beheben lassen“ in `stopp-abfrage.md`. Er hat den Rahmen aus 5c, `TASK_REF`,
+„(a) beheben lassen“ in `stopp-abfrage.md`. Er hat den bestätigten Rahmen aus 5f, Schritt 2, `TASK_REF`,
 `TASK_STEM`, `REVISION`, `REVIEW_RECIPE`, `DIFF_REVIEW_MODULE` und die ausgewählten offenen
 Befunde (`FIX_BEFUNDE`, mit ihren IDs). Der Task-Snapshot `SNAPSHOT` und `REVIEW_SCOPE`
 bleiben unverändert. Dieses Modul startet kein Erstreview.
@@ -36,7 +36,7 @@ bleiben unverändert. Dieses Modul startet kein Erstreview.
    „Fix-Vergleichsbasis fehlt“ mit konkretem Grund.
 2. **Behebung.** Starte einen General-Purpose-Sub-Agenten, nicht den Reviewer, mit
    `k-playbook:/commands/_task-run/ausfuehrung.md`, Abschnitt „Behebung“, `TASK_REF`,
-   `REVISION`, dem Rahmen aus 5c und `FIX_BEFUNDE`. Die Rückgabe hat das Format aus 5c;
+   `REVISION`, dem bestätigten Rahmen und `FIX_BEFUNDE`. Die Rückgabe hat das Format aus 5c;
    der Sub-Agent schreibt nicht in den Task. Merke `Validierung:` und die ausdrücklich
    nicht behobenen Befunde. Setze `REVISION` nach der Revisionskette.
 3. **Nach der Behebung.** Prüfe die Sperre erneut. Sichere den Nachstand `FIX_NACH` mit

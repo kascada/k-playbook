@@ -1788,7 +1788,7 @@ func TestKTaskRunReviewBefundeWichtigAlsTodo(t *testing.T) {
 
 	// Seit Task 176 liegen die Stellen aus 5a, 5f und Schritt 7 in Modulen.
 	nichtAbgeschlossen := readRepoDefault(t, "commands/_task-run/nicht-abgeschlossen.md")
-	for _, want := range []string{"letzten gültigen offenen Befundbestand mit dem Befund-Leser und `ZEILE`",
+	for _, want := range []string{"letzten gültigen offenen Befundbestand mit dem Befund-Leser im geprüften Abschnitt",
 		"Bestätigt behobene Befunde kommen nicht erneut in die Todo-Abfrage"} {
 		if !strings.Contains(nichtAbgeschlossen, want) {
 			t.Errorf("nicht-abgeschlossen.md ohne %q", want)
@@ -1903,10 +1903,10 @@ func TestKTaskRunAbschlussrahmenUndPflichtdiff(t *testing.T) {
 
 	for _, tc := range []struct{ text, want string }{
 		{run, "<!-- k-task-run: ausgeführt <TASK_FILE> -->\n<!-- k-task-run: abschlussrahmen <TASK_FILE> <RAHMEN_JSON> -->"},
-		{spaeter, "Nur der Eintrag unmittelbar nach `ZEILE` zählt"},
-		{spaeter, "Nicht den gerade ausgecheckten Branch oder eine ältere Kennzeile übernehmen"},
+		{spaeter, "Der einzige erlaubte Rahmen steht unmittelbar nach `ZEILE`"},
+		{spaeter, "Nicht den gerade ausgecheckten Branch oder eine ältere\n   Kennzeile übernehmen"},
 		{abschluss, "Zwei Branches mit demselben Commit oder Tree gelten nicht als gleich"},
-		{abschluss, "Nur wenn im\nRahmen `snapshot: null` gespeichert ist, entfällt der Abschlussdiff"},
+		{abschluss, "der Abschlussdiff nur mit `snapshot: null`"},
 		{abschluss, "Keine Abschlussmeldung anhängen,\nnicht nach `done/` verschieben, keine Refs freigeben, kein PR"},
 		{diff, "unmittelbar vor und nach dieser Aufnahme den übergebenen\nAbschlussrahmen"},
 		{diff, "`Diff: fehlgeschlagen — <Grund>` zurückgeben; kein Branchwechsel"},
@@ -1924,6 +1924,260 @@ func TestKTaskRunAbschlussrahmenUndPflichtdiff(t *testing.T) {
 	done := strings.Index(abschluss, "1. `k_playbook_doc_done`")
 	if rahmen < 0 || pflichtdiff <= rahmen || meldung <= pflichtdiff || done <= meldung {
 		t.Errorf("Reihenfolge Rahmen (%d), Pflichtdiff (%d), Meldung (%d), done (%d) verletzt", rahmen, pflichtdiff, meldung, done)
+	}
+}
+
+// The shipped commands are prose workflows. Check the three exception paths and
+// their ordering without running an agent or writing to a live task.
+func TestKTaskRunAbschlussrahmenKompatibilitaet(t *testing.T) {
+	run := readRepoDefault(t, "commands/k-task-run.md")
+	spaeter := readRepoDefault(t, "commands/_task-run/nicht-abgeschlossen.md")
+	abschluss := readRepoDefault(t, "commands/_task-run/abschluss.md")
+	fix := readRepoDefault(t, "commands/_task-run/fix-runde.md")
+	kontext := readRepoDefault(t, "commands/_task-run/ausfuehrungskontext.md")
+	requireOrder := func(text string, parts ...string) {
+		t.Helper()
+		for _, part := range parts {
+			i := strings.Index(text, part)
+			if i < 0 {
+				t.Fatalf("expected %q in order", part)
+			}
+			text = text[i+len(part):]
+		}
+	}
+	t.Run("legacy_requires_separate_consent", func(t *testing.T) {
+		requireOrder(run, "### 5a — Lesen und verstehen", "Nur eine vollständige Trefferliste", "`count` entspricht der Zahl gelieferter Treffer", "noch abschließen", "**Trifft sie**")
+		requireOrder(spaeter, "## Abschnitt und Rahmen nachweisen", "`truncated` nicht `true`", "entspricht der Zahl gelieferter Treffer", "Revision entspricht `REVISION`", "weder regulär", "`count_only` ersetzt keine vollständige Liste", "Schlusszaun", "Zitate im Codeblock sind weder Marker noch Grenzen", "bis ausschließlich zur nächsten bestätigten", "Eine unklare", "Grenze darf den Suchbereich nicht verkürzen", "ZEILE + 1", "ENDE - 1", "den Abschluss blockieren", "beschädigter, doppelter oder", "blockiert den Abschluss", "**kein Rahmeneintrag**", "der alte Erfolgskopf", "keine Alt-Abschlussfrage", "## Alt-Abschluss ohne Rahmen")
+		requireOrder(spaeter, "## Alt-Abschluss ohne Rahmen", "Nenne den vorhandenen Diff- und Review-Stand", "frage **gesondert**", "Die Wahl (a) allein genügt nicht", "kein Branchwechsel", "Nach ausdrücklicher Zustimmung und erneuter Sperr- und Revisionsprüfung", "Kein Diff-Auftrag, keine Git-Operationen")
+		requireOrder(abschluss, "Beim Alt-Abschluss ergänze", "kein geprüfter Endstand", "1. `k_playbook_doc_done`", "Beim Alt-Abschluss und bei einem\n   Rahmen ohne Git entfällt dieser Schritt vollständig")
+	})
+	t.Run("detached_commit_only_during_execution", func(t *testing.T) {
+		requireOrder(run, "„Abschlussrahmen erfassen“", "Warte, bis der Sub-Agent fertig ist", "**1. Etappen prüfen.**", "„Abschlussrahmen nach Ausführung speichern“", "<!-- k-task-run: abschlussrahmen", "**3. Rezept bestimmen")
+		requireOrder(abschluss, "## Abschlussrahmen nach Ausführung speichern", "`git merge-base\n--is-ancestor <HEAD-vorher> <HEAD-nachher>`", "Speichere den bestätigten **Nachstand**", "ein späterer detached Commit ist\neine Abweichung", "## Abschlussrahmen prüfen", "exakt mit `headKind` und `head`")
+		requireOrder(fix, "bestätigten Rahmen aus 5f, Schritt 2", "dem bestätigten Rahmen und `FIX_BEFUNDE`")
+	})
+	t.Run("no_diff_no_new_git_prerequisite", func(t *testing.T) {
+		requireOrder(run, "### 5a.1", "k-playbook:/commands/_task-run/ausfuehrungskontext.md` mit `DIFF_ENABLED`")
+		requireOrder(kontext, "Ohne `## Ausführungskontext`", "Nur mit `DIFF_ENABLED=true`", "`git rev-parse --is-inside-work-tree`", "Ohne Git-Diff entfällt dieser\nimplizite Git-Preflight")
+		requireOrder(abschluss, "Ohne Diff (`DIFF_ENABLED=false`", "**ohne Git-Aufruf**", "Mit Diff ermittle auch Art und Wert von HEAD", "sind `headKind`, `head`, `snapshot` und `scope` alle `null`", "prüfe nur den Pfad, ohne Git-Aufruf", "der Abschlussdiff nur mit `snapshot: null`", "Rahmen ohne Git entfällt dieser Schritt vollständig")
+	})
+}
+
+func taskRunAbschlussSuchmuster(t *testing.T, name string) string {
+	t.Helper()
+	text := readRepoDefault(t, "commands/_task-run/nicht-abgeschlossen.md")
+	_, block, ok := strings.Cut(text, name+" (Go-Regex")
+	if !ok {
+		t.Fatal("Suchmuster fehlt")
+	}
+	_, block, ok = strings.Cut(block, "\n\n   ```text\n")
+	if !ok {
+		t.Fatal("Regex-Block fehlt")
+	}
+	pattern, _, _ := strings.Cut(block, "\n")
+	return strings.TrimSpace(pattern)
+}
+
+// Testet das tatsächlich ausgelieferte Suchmuster mit derselben Treffergrenze
+// wie das Werkzeug. Die Auswertung der Treffer bleibt ein Command-Vertrag.
+func TestKTaskRunAbschlussrahmenSuchmuster(t *testing.T) {
+	re, err := compileDocGrep(taskRunAbschlussSuchmuster(t, "Suchmuster für Marker-Kandidaten"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const frame = `<!-- k-task-run: abschlussrahmen 001-task.md {"snapshot":null} -->`
+	for _, line := range []string{
+		frame, " \t" + frame, "\u00a0" + frame, "> " + frame,
+		"<!--k-task-run : abschluss-rahmen falscher-name {", "<!-- k-task-run: abschlussrahm",
+		"<!-- k-task-run: abschlussrahmen 001-task.md {kaputt -->", "abschlussrahmen",
+		"<!-- k-task-run: abschlusrahmne 001-task.md {} -->", "<!-- k-task-run: neuer-marker -->",
+		"  <!-- k-tsak-rn: verschriebener-marker {", "  <! k-tsak-run kaputt",
+		"<!-- -task-run: abschlussrahmen 001-task.md {} -->",
+		"<!-- : abschlussrahmen 001-task.md {} -->",
+		"<!-- runner: abschluss-rahmen 002-other-task.md {kaputt -->",
+		"## Ausführung", "  ## Ausführung ##",
+		"<!-- k-task-run: ausgeführt 001-task.md -->", "<!-- k-task-run: abgebrochen 001-task.md -->",
+		"<!-- k-task-run: wieder geöffnet 001-task.md 2026-12-16 -->", "  <!-- k-task-run: wieder geöffnet",
+	} {
+		if !re.MatchString(line) {
+			t.Errorf("Suchmuster übersieht %q", line)
+		}
+	}
+	for _, line := range []string{
+		"## Ausführungskontext", "### Review: Befunde", "- Der Abschlussrahmen fehlt.",
+		"<!-- xyz -->", "<!-- Notiz: siehe 001-task.md -->", "<!-- TODO: snapshot details {TODO} -->",
+		"<!-- Notiz: abschlussrahmen 001-task.md nachlesen -->",
+		"<!-- Notiz: abschlussrahmen example.md {} -->",
+		"<!-- Notiz: siehe abschlussrahmen 001-task.md {} -->",
+	} {
+		if re.MatchString(line) {
+			t.Errorf("falscher Treffer: %q", line)
+		}
+	}
+	grenzen, err := compileDocGrep(strings.ReplaceAll(taskRunAbschlussSuchmuster(t, "Suchmuster für Grenzen"), "<TASK_FILE>", `001-task\.md`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const kopf = "## Ausführung\n\n<!-- k-task-run: ausgeführt 001-task.md -->\n"
+	for _, tc := range []struct {
+		name, prefix  string
+		wantTruncated bool
+		wantCount     int
+	}{
+		{"notes", strings.Repeat("<!-- Freie Notiz -->\n> <!-- zitierte Notiz -->\n", 201), false, 2},
+		{"quoted_frames", "```text\n" + strings.Repeat(frame+"\n", 201) + "```\n", false, 4},
+		{"quoted_exact_boundaries_need_raw_fallback", "```text\n" + strings.Repeat(kopf, 201) + "```\n", true, 406},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			doc := tc.prefix + kopf
+			var result DocGrepResult
+			result.add(grenzen, "keph:/user/test/tasks/001-task.md", doc, 42, false)
+			if result.Truncated != tc.wantTruncated || result.Count != tc.wantCount || (!result.Truncated && len(result.Matches) != tc.wantCount) {
+				t.Fatalf("Grenzsuche: count=%d, matches=%d, truncated=%t", result.Count, len(result.Matches), result.Truncated)
+			}
+			if !result.Truncated {
+				return
+			}
+			// Simuliere das Rohlesen mit demselben Zeilenschnitt wie doc_read.
+			var headers []int
+			inFence := false
+			for from, total := 1, docLineCount(doc); from <= total; from += 100 {
+				to := min(from+99, total)
+				for i, line := range docLines(sliceDocLines(doc, docLineRange{from, to})) {
+					text := strings.TrimRight(line, "\r\n")
+					if !grenzen.MatchString(text) {
+						continue
+					}
+					if text == "```text" || text == "```" {
+						inFence = !inFence
+					} else if !inFence && text == "## Ausführung" {
+						headers = append(headers, from+i)
+					}
+				}
+			}
+			if len(headers) != 1 || headers[0] != docLineCount(tc.prefix)+1 {
+				t.Fatalf("Rohsuche findet falsche Abschnittsköpfe: %v", headers)
+			}
+		})
+	}
+}
+
+// Simuliert nur die Abschnitte der Testdokumente; der Command selbst ist ein Textvertrag.
+func TestKTaskRunAbschlussabschnitt(t *testing.T) {
+	spaeter := readRepoDefault(t, "commands/_task-run/nicht-abgeschlossen.md")
+	abschluss := readRepoDefault(t, "commands/_task-run/abschluss.md")
+	leser := readRepoDefault(t, "commands/_task-run/befund-leser.md")
+	for _, tc := range []struct{ text, want string }{
+		{spaeter, "Marker-Kandidaten als unbekannt oder beschädigt behandeln und den Abschluss blockieren"},
+		{spaeter, "gleiches `totalLines` für alle Rohlesungen"},
+		{spaeter, "Bereichs ohne abgeschnittene Zeilen, sonst anhalten"},
+		{spaeter, "`ENDE`\n   (Zeile der nächsten bestätigten Grenze, exklusiv, oder `totalLines + 1` am Dokumentende)"},
+		{abschluss, "`ABSCHNITT` ausdrücklich mit `ZEILE`, `ENDE`, den Codeblockbereichen und\n`REVISION`"},
+		{abschluss, "mit der neuen `REVISION`\nund derselben `ZEILE` erneut"},
+		{abschluss, "Ein Lesergebnis aus der früheren Revision nicht weiterverwenden"},
+		{leser, "nur Antworten mit der übergebenen `REVISION`"},
+		{leser, "`ZEILE < Zeile < ENDE` außerhalb der übergebenen\n   Codeblockbereiche"},
+		{leser, "Ermittle keine neuen Ausführungsgrenzen"},
+		{leser, "höchstens bis `ENDE - 1`"},
+		{leser, "denselben Filtern, Lesegrenzen und Revisionsprüfungen"},
+	} {
+		if !strings.Contains(tc.text, tc.want) {
+			t.Errorf("Abschnittsvertrag ohne %q", tc.want)
+		}
+	}
+	markerRE, err := compileDocGrep(taskRunAbschlussSuchmuster(t, "Suchmuster für Marker-Kandidaten"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bestandRE, err := compileDocGrep(`^### Review: Offener Befundbestand$`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const (
+		file        = "001-task.md"
+		start       = "## Ausführung\n\n<!-- k-task-run: ausgeführt " + file + " -->\n"
+		abbruch     = "## Ausführung\n\n<!-- k-task-run: abgebrochen " + file + " -->\n"
+		status      = "**Status:** Erfolgreich ausgeführt  "
+		rahmen      = `<!-- k-task-run: abschlussrahmen ` + file + ` {"root":"/repo","headKind":"branch","head":"refs/heads/main","snapshot":"0123456789012345678901234567890123456789","scope":"ab Task-Beginn"} -->`
+		beschaedigt = "<!-- -task-run: abschlussrahmen " + file + " {} -->\n"
+		bestand     = "### Review: Offener Befundbestand\n"
+		zitat       = "````text\n```\n" + abbruch + bestand + "````\n"
+	)
+	for _, tc := range []struct {
+		name, body, tail string
+		wantLegacy       bool
+		wantBestand      int
+	}{
+		{"legitimate_legacy", status + "\n### Review: Befunde\n", "", true, 0},
+		{"harmless_note", status + "\n<!-- Notiz: abschlussrahmen 001-task.md nachlesen -->\n", "", true, 0},
+		{"namespace_missing_initial_letter", status + "\n" + beschaedigt, "", false, 0},
+		{"quoted_damaged_frame", status + "\n```text\n" + beschaedigt + "```\n", "", true, 0},
+		{"ambiguous_boundary", status + "\n  ## Ausführung ##\n", "", false, 0},
+		{"misspelled_marker_later", status + "\n  <!-- k-task-run: abschlusrahmne " + file + " {\n", "", false, 0},
+		{"unknown_marker_later", status + "\n<!-- k-task-run: unbekannt -->\n", "", false, 0},
+		{"misspelled_namespace_later", status + "\n<!-- k-tsak-rn: abschlussrahmen " + file + " -->\n", "", false, 0},
+		{"quoted_boundary_and_later_real_boundary", status + "\n" + zitat + bestand, abbruch + bestand, true, 12},
+		{"before_append", rahmen + "\n" + status + "\n" + zitat + bestand, "", false, 13},
+		{"appended_diff_preserves_bestand", rahmen + "\n" + status + "\n" + zitat + bestand, "### Diff: Geänderte Dateien\n" + zitat, false, 13},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			doc := start + tc.body + tc.tail
+			var revision int64 = 42
+			if tc.name == "appended_diff_preserves_bestand" {
+				revision++
+			}
+			var candidates, bestaende DocGrepResult
+			grenzen, err := compileDocGrep(strings.ReplaceAll(taskRunAbschlussSuchmuster(t, "Suchmuster für Grenzen"), "<TASK_FILE>", `001-task\.md`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			candidates.add(grenzen, file, doc, revision, false)
+			bestaende.add(bestandRE, file, doc, revision, false)
+			const zeile = 3
+			lines := docLines(doc)
+			ende, legacy := len(lines)+1, strings.TrimRight(lines[zeile], "\r\n") == status
+			inZaun := make(map[int]bool)
+			var zaun byte
+			var laenge, anfang int
+			for _, m := range candidates.Matches {
+				if m.Line <= zeile {
+					continue
+				}
+				ch, n, rest := fenceMarker(m.Text)
+				if laenge > 0 {
+					if n >= laenge && ch == zaun && strings.TrimSpace(rest) == "" {
+						for i := anfang; i <= m.Line; i++ {
+							inZaun[i] = true
+						}
+						laenge = 0
+					}
+					continue
+				}
+				if n > 0 {
+					zaun, laenge, anfang = ch, n, m.Line
+					continue
+				}
+				if m.Text == "## Ausführung" && strings.HasPrefix(strings.Join(docLines(doc)[m.Line-1:], ""), abbruch) {
+					ende = m.Line
+					break
+				}
+			}
+			legacy = legacy && laenge == 0
+			for i := zeile + 1; i < ende; i++ {
+				if !inZaun[i] && markerRE.MatchString(strings.TrimRight(lines[i-1], "\r\n")) {
+					legacy = false
+				}
+			}
+			var letzter int
+			for _, m := range bestaende.Matches {
+				if zeile < m.Line && m.Line < ende && !inZaun[m.Line] {
+					letzter = m.Line
+				}
+			}
+			if legacy != tc.wantLegacy || letzter != tc.wantBestand {
+				t.Fatalf("Alt-Abschluss = %t, Befundbestand auf Zeile %d; erwartet %t und %d", legacy, letzter, tc.wantLegacy, tc.wantBestand)
+			}
+		})
 	}
 }
 

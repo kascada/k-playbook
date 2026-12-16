@@ -46,10 +46,10 @@ eines Tasks ist `k-playbook:/instructions/on-demand/tasks.md`; lies sie mit
 **Hauptkontext und Task-Dokument.** Der Hauptkontext liest einen Task nur mit
 `k_playbook_doc_read` und `section` oder `lines` (nie ganz, nie mit Kephalaion `read`), sucht
 mit `k_playbook_doc_grep` (`count_only` für Anzahl und Revision) und schreibt nur mit
-`k_playbook_doc_append`; er ändert keine bestehende Zeile. Nach dem Kopf (5f, Schritt 2) liest
-er keinen Abschnitt des Tasks mehr — Ausnahme 5a, Option (a): `## Ausführungskontext`
-(`section`, erster Treffer). `### Review: Befunde` liest er nie; die Befunde kennt er nur aus
-Rückgaben: Diff und Review stehen im Task-Dokument, und der Hauptkontext sieht sie nicht.
+`k_playbook_doc_append`; er ändert keine bestehende Zeile. Beim Abschluss prüft er nur
+Laufkennzeilen und Abschnittsgrenzen; in 5a, Option (a), liest er bei Bedarf zusätzlich
+`## Ausführungskontext` (`section`, erster Treffer). Diff-Inhalte und Review-Berichte liest er
+nicht; die Befunde kennt er nur aus Rückgaben.
 
 include: _task/revisionskette.md
 
@@ -195,10 +195,16 @@ Code ändern):
 ### 5a — Lesen und verstehen
 
 Zuerst mit `k_playbook_doc_grep` (mit Zeilennummern, ohne `count_only`) die Kennzeilen
-„ausgeführt“ und „wieder geöffnet“ dieses Tasks suchen:
-`^<!-- k-task-run: (ausgeführt <TASK_FILE>|wieder geöffnet <TASK_FILE> [0-9-]+) -->$`, Punkte
-im Dateinamen maskiert. Die Revision aus dieser Antwort ist das erste `REVISION`; nach dem
-Wieder-Öffnen in Schritt 2 muss sie gleich `REVISION` sein (Revisionskette). Die Kennzeile „ausgeführt“ **trifft**, wenn
+„ausgeführt“ und „wieder geöffnet“ dieses Tasks samt Codezäunen suchen:
+`^<!-- k-task-run: (ausgeführt <TASK_FILE>|wieder geöffnet <TASK_FILE> [0-9-]+) -->$|^ {0,3}(?:\x60{3,}|~{3,})`,
+Dateinamen als Literal maskieren. Die Revision der fehlerfreien Antwort ist `REVISION`
+(nach Wieder-Öffnen in Schritt 2 muss sie übereinstimmen). Nur eine vollständige Trefferliste
+(`truncated` nicht `true`, `count` entspricht der Zahl gelieferter Treffer) auswerten.
+Bei bestätigter Truncation: Rohlesen und lokale Suche mit dem 5a-Muster nach
+`nicht-abgeschlossen.md`, „Abschnitt und Rahmen nachweisen“, Schritt 2. Paare Zäune wie dort.
+Bei unvollständigen Daten, Widerspruch oder unklarem Zaun weder ausführen noch abschließen.
+Nur Kennzeilen außerhalb der Zäune zählen.
+Die Kennzeile „ausgeführt“ **trifft**, wenn
 eine solche Zeile nach der letzten Zeile „wieder geöffnet“ steht; gibt es keine Zeile
 „wieder geöffnet“, trifft jede.
 
@@ -221,17 +227,9 @@ für die Rückfragen in 5b gebraucht werden. Mehr liest der Hauptkontext von die
 
 ### 5a.1 — Ausführungskontext und Branch-Preflight
 
-Die Ausführungswurzel (`EXEC_ROOT`) ist die Projektwurzel. Trägt der Task einen Abschnitt
-`## Ausführungskontext`, liest der Hauptkontext
-`k-playbook:/commands/_task-run/ausfuehrungskontext.md` und folgt ihm: Es nennt die Werte
-(`Target repo`, `Base branch`, `Work branch`, `PR required`, `Dirty worktree policy`), löst
-`EXEC_ROOT` auf, führt den Branch-Preflight aus und liefert den Rahmen für den Sub-Agenten;
-`PR required` und `Target repo` merkt sich der Hauptkontext für den Erfolgspfad.
-
-Ohne `## Ausführungskontext` vor der Delegation: Prüfe, dass `EXEC_ROOT` ein Git-Repository ist
-(`git rev-parse --is-inside-work-tree`; sonst anhalten und fragen), und den Dirty-State mit
-`git status --short`. Ist er nicht leer: anhalten und die Dateien zeigen; weiter nur, wenn der
-Nutzer ausdrücklich bestätigt, dass sie für den Task erwartet sind, sonst nicht delegieren.
+Lies `k-playbook:/commands/_task-run/ausfuehrungskontext.md` mit `DIFF_ENABLED` und dem
+Abschnitt `## Ausführungskontext`, falls vorhanden. Das Modul löst `EXEC_ROOT` auf und regelt
+den Preflight. `PR required` und `Target repo` für den Erfolgspfad merken.
 
 ### 5a.2 — Etappen-Fortschritt prüfen
 
@@ -277,8 +275,8 @@ Vorher `check` der Sperre, dann die Fortschrittszeilen zählen (`k_playbook_doc_
 `^<!-- k-task-run: etappe [0-9]+ erledigt `, `count_only`) und Anzahl und Revision merken;
 die Revision muss `REVISION` sein (Revisionskette, Schritt 1).
 
-Erfasse den Git-Rahmen nach `k-playbook:/commands/_task-run/abschluss.md`, Abschnitt
-„Abschlussrahmen erfassen“.
+Erfasse den Ausgangsrahmen nach `k-playbook:/commands/_task-run/abschluss.md`, Abschnitt
+„Abschlussrahmen erfassen“ (ohne Diff nur den Pfad, ohne Git-Aufruf).
 
 Starte einen General-Purpose-Sub-Agenten (OpenCode: `general`, Claude Code:
 `general-purpose`) für die Ausführung. Er liest seinen Auftrag selbst:
@@ -333,7 +331,9 @@ zählen (wie 5a.2). Hat eine Etappe keine Zeile nach dem letzten Zurücksetzen, 
 unter „Abgebrochen bei“ und dem Grund, dass der Sub-Agent Erfolg meldet, während die Etappe
 offen steht. Der Widerspruch wird gezeigt, nicht geglättet.
 
-**2. Kopf und Kennzeile.** In einem `k_playbook_doc_append` mit `since_revision: REVISION`
+**2. Kopf und Kennzeile.** Bestätige erst den Rahmen nach
+`k-playbook:/commands/_task-run/abschluss.md`, „Abschlussrahmen nach Ausführung speichern“.
+Nur bei bestätigtem Rahmen in einem `k_playbook_doc_append` mit `since_revision: REVISION`
 anhängen:
 
 ```text
@@ -346,10 +346,11 @@ anhängen:
 **Zusammenfassung:** <Zusammenfassung aus der Rückgabe>
 ```
 
-`RAHMEN_JSON` stammt aus „Abschlussrahmen erfassen“ (5c).
+`RAHMEN_JSON` beschreibt den bestätigten Nachstand der Ausführung, nicht den Ausgangsrahmen
+aus 5c. Bei unbestätigtem Rahmen den Task anhalten; kein Review und keine Kennzeile „ausgeführt“.
 
-Ab hier liest der Hauptkontext keinen Abschnitt des Tasks mehr. Mit `DIFF_ENABLED=false`
-oder ohne Snapshot (5b.1) folgt direkt 5f, Schritt 6 — kein Diff, kein Review.
+Mit `DIFF_ENABLED=false` oder ohne Snapshot (5b.1) folgt direkt 5f, Schritt 6 — kein Diff,
+kein Review.
 
 **3. Rezept bestimmen und 4. Review-Sub-Agent.** Der Hauptkontext liest
 `k-playbook:/commands/_task-run/review-starten.md` und folgt ihm: Es startet das **Erstreview** und bestimmt das Rezept aus
@@ -377,7 +378,7 @@ nur angezeigt.
 
 **4a. Nachbessern.** Bei gültigem Erstreview mit offenem kritischem oder wichtigem Befund und `REVIEW_SCOPE`
 ≠ `nur seit Fortsetzung` liest der Hauptkontext `k-playbook:/commands/_task-run/nachbessern.md`
-und folgt ihm (mit `TASK_REF`, `REVISION`, Rahmen aus 5c, `SNAPSHOT`, `REVIEW_SCOPE`,
+und folgt ihm (mit `TASK_REF`, `REVISION`, bestätigtem Rahmen aus 5f, Schritt 2, `SNAPSHOT`, `REVIEW_SCOPE`,
 `DIFF_REVIEW_MODULE`, offener Befundbestand). Sonst, nach der Schleife und nach „(a) beheben lassen“: entfällt.
 Bei `MODUS = light` entfällt 4a: kritische Befunde gehen direkt in die Stopp-Abfrage, wichtige
 in die Todo-Abfrage.
@@ -402,7 +403,7 @@ existiert: Der Hauptkontext liest `k-playbook:/commands/_task-run/pr.md` und fol
 ### 5g — Weiter
 
 Weiter mit dem nächsten Task der Liste. Ist ein Task fehlgeschlagen (5e), angehalten (5f,
-Schritt 5 oder 6, oder 5a, Option (b)) oder nach `foreign_change` liegen geblieben: keine weiteren
+Schritt 2, 5 oder 6, oder 5a, Option (b)) oder nach `foreign_change` liegen geblieben: keine weiteren
 Tasks, aber Schritt 6, soweit er greift, und Schritt 7 mit der Abfrage der Befunde der bis
 dahin abgeschlossenen Tasks. Kein weiterer Task — nach dem letzten oder nach einem Anhalten —:
 Sperre freigeben (`release` mit `LOCK_TOKEN`), erst dann Schritt 6.

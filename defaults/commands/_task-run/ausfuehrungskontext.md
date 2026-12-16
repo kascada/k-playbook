@@ -1,12 +1,17 @@
 ---
 title: Ausführungskontext und Branch-Preflight
-description: Modul für /k-task-run, vom Hauptkontext gelesen, wenn ein Task einen Abschnitt `## Ausführungskontext` trägt — die Werte (Target repo, Base branch, Work branch, PR required, Dirty worktree policy), die Ausführungswurzel und der Branch-Preflight bis zum Rahmen für den Sub-Agenten.
+description: Modul für /k-task-run zur Ausführungswurzel und zum Preflight mit oder ohne ausdrücklichen Ausführungskontext — die Werte (Target repo, Base branch, Work branch, PR required, Dirty worktree policy) und der Rahmen für den Sub-Agenten.
 ---
 
 # Ausführungskontext und Branch-Preflight
 
-Dieses Modul liest der Hauptkontext von `/k-task-run` in 5a.1, wenn der Task einen Abschnitt
-`## Ausführungskontext` trägt. Es ersetzt den kurzen Preflight des Commands für diesen Task.
+Dieses Modul liest der Hauptkontext von `/k-task-run` in 5a.1.
+
+Ohne `## Ausführungskontext` gilt die Projektwurzel als `EXEC_ROOT`. Nur mit `DIFF_ENABLED=true`
+prüfe `git rev-parse --is-inside-work-tree` (sonst anhalten und fragen) und `git status --short`.
+Ist der Arbeitsbaum nicht sauber, halte an und zeige die Dateien. Delegiere nur, wenn der
+Nutzer diese Dateien ausdrücklich als erwartet bestätigt. Ohne Git-Diff entfällt dieser
+implizite Git-Preflight; ein ausdrücklich verlangter Ausführungskontext bleibt verbindlich.
 
 Trägt der Task einen Abschnitt `## Ausführungskontext`, nimm daraus, soweit vorhanden:
 
