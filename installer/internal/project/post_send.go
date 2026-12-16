@@ -46,13 +46,11 @@ func postScopeCovers(identity FeedbackIdentity, dir string) bool {
 	return false
 }
 
-// checkPostRights prüft vorab wie die Vorprüfung der Befunde, ob die
-// Identität in dir fremde Dokumente anlegen, ändern und löschen darf: read,
-// write und supersede auf die Collection, oder read und ein
-// Verzeichnis-Scope über dir. Fehlt etwas, ist das DocCodeForbidden mit dem
-// fehlenden Recht und der Abhilfe — statt am Hub zu scheitern. action nennt
-// den Vorgang im Satz.
-func checkPostRights(identity FeedbackIdentity, dir, action string) error {
+// postMissingRights sind die Rechte aus PostRequiredRights, die der
+// Identität in dir fehlen; ein Verzeichnis-Scope über dir ersetzt alle außer
+// read. Leer heißt: Sie darf dort fremde Dokumente anlegen, ändern und
+// löschen. checkPostRights und der Zusteller (postdeliver.go) prüfen damit.
+func postMissingRights(identity FeedbackIdentity, dir string) []string {
 	covered := postScopeCovers(identity, dir)
 	var missing []string
 	for _, right := range PostRequiredRights {
@@ -63,6 +61,17 @@ func checkPostRights(identity FeedbackIdentity, dir, action string) error {
 			missing = append(missing, right)
 		}
 	}
+	return missing
+}
+
+// checkPostRights prüft vorab wie die Vorprüfung der Befunde, ob die
+// Identität in dir fremde Dokumente anlegen, ändern und löschen darf: read,
+// write und supersede auf die Collection, oder read und ein
+// Verzeichnis-Scope über dir. Fehlt etwas, ist das DocCodeForbidden mit dem
+// fehlenden Recht und der Abhilfe — statt am Hub zu scheitern. action nennt
+// den Vorgang im Satz.
+func checkPostRights(identity FeedbackIdentity, dir, action string) error {
+	missing := postMissingRights(identity, dir)
 	if len(missing) == 0 {
 		return nil
 	}

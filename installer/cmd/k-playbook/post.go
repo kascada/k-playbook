@@ -35,6 +35,8 @@ func runPost(args []string) error {
 		return runPostTarget("done", args[1:])
 	case "delete":
 		return runPostTarget("delete", args[1:])
+	case "deliver":
+		return runPostDeliver(args[1:])
 	default:
 		printPostUsage(os.Stderr)
 		return fmt.Errorf("unbekannter Unterbefehl: post %s", args[0])
@@ -161,6 +163,51 @@ func runPostTarget(action string, args []string) error {
 	return printTodoJSON(result)
 }
 
+const postDeliverCall = "post deliver [--config <hub-config>] [--dry-run]"
+
+// runPostDeliver ist der Zusteller am Hub (Task 223): ein Durchlauf über alle
+// Collections über die Hub-CLI von Kephalaion. Je Zustellung, Rücksendung,
+// Ablage und Doppeltem eine Zeile auf stdout, je Fehler eine auf stderr —
+// das Journal des Timers. Die Schlusszeile kommt nur, wenn der Lauf etwas
+// getan hat; ein Fehler bei einer Sendung macht den Lauf am Ende
+// fehlgeschlagen (Exit 1).
+func runPostDeliver(args []string) error {
+	opts := project.PostDeliverOptions{Log: os.Stdout, Errors: os.Stderr}
+	config := ""
+	for index := 0; index < len(args); index++ {
+		switch args[index] {
+		case "-h", "--help":
+			printPostUsage(os.Stdout)
+			return nil
+		case "--dry-run":
+			opts.DryRun = true
+		case "--config":
+			value, err := feedbackFlagValue(args, &index)
+			if err != nil {
+				return err
+			}
+			config = value
+		default:
+			return fmt.Errorf("unbekanntes Argument: %s — erwartet wird %s", args[index], postDeliverCall)
+		}
+	}
+	hub, err := project.NewKephalaionPostHub(config)
+	if err != nil {
+		return err
+	}
+	report, err := project.DeliverPost(context.Background(), hub, opts)
+	if err != nil {
+		return err
+	}
+	if report.Busy() || opts.DryRun {
+		fmt.Fprintln(os.Stdout, report.Summary())
+	}
+	if report.Failed > 0 {
+		return fmt.Errorf("%d Sendungen nicht zugestellt (Fehler oben); sie bleiben im Ausgang", report.Failed)
+	}
+	return nil
+}
+
 func printPostUsage(out io.Writer) {
 	fmt.Fprint(out, `k-playbook post — Post: Nachrichten an Personen, Meldungen an Projekte
 
@@ -174,7 +221,8 @@ k_playbook_post_* oder /k-post gelesen und geschrieben. Ein Eingang ist für
 jeden sichtbar, der die Collection lesen darf. Die Post braucht die Rechte
 read, write und supersede auf die Collection (oder einen Verzeichnis-Scope
 über dem Ziel); wer supersede hat, kann damit auch fremde Eingänge ändern.
-Jede Ausgabe ist JSON auf stdout, Fehler stehen mit ihrem Code auf stderr.
+Jede Ausgabe außer der von deliver ist JSON auf stdout, Fehler stehen mit
+ihrem Code auf stderr.
 
 Unterbefehle:
   send --sorte nachricht|feedback [--an <user>] [--ziel <hub>:<collection>]
@@ -201,6 +249,17 @@ Unterbefehle:
             done und delete prüfen vorab die Rechte (forbidden mit Abhilfe);
             mit --since wird nichts geschrieben, wenn die Nachricht
             inzwischen eine andere Revision hat (foreign_change).
+  deliver [--config <hub-config>] [--dry-run]
+            Der Zusteller, nur am Hub: holt die Post aus queue/post/ aller
+            Collections über die Hub-CLI von Kephalaion (als Admin) und legt
+            sie in user/<an>/inbox/ bzw. feedback/ der Ziel-Collection ab,
+            mit zugestellt im Umschlag. Unzustellbares geht mit Grund in
+            unzustellbar an den Eingang des Absenders zurück; was sich nicht
+            zurücksenden lässt, liegt danach in queue/post/unzustellbar/.
+            Braucht die Einstellung alias des Hubs (kephalaion config set
+            hub alias <alias>). --config ist der Ort der config des Hubs,
+            --dry-run zeigt nur, was geschähe. Ausgabe: je Vorgang eine
+            Zeile auf stdout, je Fehler eine auf stderr (kein JSON).
 
 Ohne Unterbefehl und mit --help steht hier nur diese Übersicht: der Aufruf
 liest und schreibt dabei nichts.
