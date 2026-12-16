@@ -374,7 +374,9 @@ Unterkommandos:
   post      Post: Nachrichten an Personen und Meldungen an Projekte, direkt in
             der eigenen Collection, sonst über den Ausgang queue/post/:
             k-playbook post send|list|read|done|delete. Die Ausgabe ist JSON
-            auf stdout. Ohne Unterbefehl nur die Kurzhilfe.
+            auf stdout. Am Hub stellt k-playbook post deliver die Post aus
+            den Ausgängen aller Collections zu. Ohne Unterbefehl nur die
+            Kurzhilfe.
   task      Legt Tasks in der Projekt-Collection an: k-playbook task create
             --title <titel> --name <kurzname> [--dry-run] [--no-intent],
             Rumpf von stdin. Prüft, nummeriert und schreibt in einem Zug;
