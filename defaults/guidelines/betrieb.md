@@ -27,7 +27,9 @@ Schreibweise `.k-playbook/...` richtig; zum Schreiben wird der aufgelöste Pfad 
 | Task, offen | `keph:/user/~/tasks/<NNN>-<slug>.md` — in der Projekt-Collection, ein Dokument je Task | `/k-task-create` über `k_playbook_task_create`, `/k-remediation` (abgeschaltet) bis zum Umbau über `k_playbook_doc_create` und Kephalaion `write`; Form nach `k-playbook:/instructions/on-demand/tasks.md` |
 | Task, erledigt | `keph:/user/~/tasks/done/<NNN>-<slug>.md` — in der Projekt-Collection | `/k-task-run` verschiebt sie dorthin mit `k_playbook_doc_done` |
 | Kurznotiz, unsortiert | `todos/` in der Projekt-Collection | `/k-todo`, `k-playbook todo`, die Oberfläche |
-| Meldung: Fehler oder Wunsch, den jemand anderes erledigt (an k-playbook, Kephalaion oder das Projekt) | `keph:/feedback/<NNN>-<slug>.md` — in der Projekt-Collection, projektweit, ein Dokument je Meldung; erledigt und abgelehnt unter `keph:/feedback/done/` | die Sitzung oder der Mensch über `k_playbook_feedback_create` bzw. `k-playbook feedback create` und `/k-feedback`; Status über `k_playbook_feedback_update` bzw. `k-playbook feedback update` |
+| Meldung: Fehler oder Wunsch, den jemand anderes erledigt (an das Projekt dieser Collection) | `keph:/feedback/<NNN>-<slug>.md` — in der Projekt-Collection, projektweit, ein Dokument je Meldung, auch zugestellt aus anderen Collections; erledigt und abgelehnt unter `keph:/feedback/done/` | die Sitzung oder der Mensch über `k_playbook_feedback_create` bzw. `k-playbook feedback create` und `/k-feedback`, Ziel = diese Collection; aus einer anderen Collection der Zusteller; Status über `k_playbook_feedback_update` bzw. `k-playbook feedback update` |
+| Post im Ausgang: Nachricht oder Meldung an eine andere Collection, bis zur Zustellung | `keph:/queue/post/<id>.md` — in der Collection des Absenders, projektweit, ein Dokument je Sendung, `<id>` eine ULID; was sich weder zustellen noch zurücksenden lässt, unter `keph:/queue/post/unzustellbar/<id>.md` | die Sitzung oder der Mensch über `k_playbook_post_send` bzw. `k-playbook post send`, `/k-post` und `/k-feedback`; abgeholt vom Zusteller |
+| Nachricht an eine Person (Eingang) | `keph:/user/<name>/inbox/<NNN>-<slug>.md` — in der Ziel-Collection, im Userbereich des Empfängers; abgelegt unter `keph:/user/<name>/inbox/done/`; lesbar für jeden, der die Collection lesen darf | direkt vom Absender über `k_playbook_post_send` bzw. `k-playbook post send` und `/k-post`, wenn das Ziel die eigene Collection ist, sonst vom Zusteller; abgelegt und gelöscht vom Empfänger über `k_playbook_post_done` und `k_playbook_post_delete` |
 | Befund aus Analyse oder Fehlersuche | `keph:/queue/findings/<NNN>-<slug>.md` — in der Projekt-Collection, ein Dokument je Befund | die Sitzung selbst über `k_playbook_doc_create` und Kephalaion `write`, Nachträge von `/k-danke`; Form nach `k-playbook:/instructions/on-demand/befunde.md` |
 | Doku-Auftrag (Nachzug der erzeugten Doku) | `keph:/queue/docs/<NNN>-<slug>.md` — in der Projekt-Collection, ein Dokument je Auftrag; erledigt unter `keph:/queue/docs/done/` | jede Sitzung nach einer Codeänderung über `k_playbook_docs_order_add`, `/k-docs`; die zerlegten Aufträge `/k-docs-code` über `k_playbook_docs_orders_split`, das sie auch abschließt (`k_playbook_doc_done`); Form nach `k-playbook:/instructions/on-demand/doku-auftraege.md` |
 | Protokoll eines Laufs von `/k-befunde-einordnen` | `keph:/queue/einordnung/<NNN>-<datum>-<sitzung>.md` — in der Projekt-Collection, ein Dokument je Lauf | `/k-befunde-einordnen` |
@@ -62,6 +64,12 @@ Todos: gelesen und geschrieben wird sie über `/k-feedback`, die MCP-Werkzeuge
 `k_playbook_feedback_*` oder das Subkommando `k-playbook feedback`. Den Kopf einer Meldung
 setzt das Werkzeug; eine Meldung ist kein Befund und wartet nicht in der Queue, sondern
 bleibt bis zur Erledigung liegen.
+
+**Post geht ausschließlich über die Post-Werkzeuge, nie von Hand.** Ausgang
+(`keph:/queue/post/`) und Eingang (`keph:/user/<name>/inbox/`) gehören dem Programm wie
+Todos und Meldungen: gelesen und geschrieben werden beide nur über `/k-post`, die
+MCP-Werkzeuge `k_playbook_post_*` oder das Subkommando `k-playbook post`, Meldungen dazu über
+`/k-feedback`. Den Umschlag (Absender, Ziel, Zeitpunkt, Kennung) setzt das Werkzeug.
 
 Die Ergebnisse von `/k-review` legt der Command selbst unter `keph:/results/review/` ab; Fundliste
 und Beleg bleiben im Arbeitsverzeichnis des Laufs. Der Ort für die Ergebnisse von `/k-audit` ist

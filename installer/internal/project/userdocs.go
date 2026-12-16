@@ -79,6 +79,11 @@ type DocKind struct {
 	// Unnumbered sagt, dass die Dateinamen der Sorte keine führende Nummer
 	// tragen; der Filter number von List weist sie ab.
 	Unnumbered bool `json:"unnumbered,omitempty"`
+	// Subdirs sind Unterverzeichnisse der Ablage außer done/, die zur Sorte
+	// gehören, aber weder gelistet noch gezählt werden — etwa unzustellbar/
+	// im Ausgang der Post, in das der Zusteller legt, was sich nicht
+	// zurücksenden lässt. Sie stehen hier, damit der Ort einen Eintrag hat.
+	Subdirs []string `json:"subdirs,omitempty"`
 }
 
 // DocKinds ist die Sorten-Tabelle (Task 088, Klärungen 2026-10-14). tasks
@@ -98,6 +103,12 @@ type DocKind struct {
 // anderes erledigt: projektweit unter feedback/, erledigt und abgelehnt unter
 // feedback/done/, mit eigenen Werkzeugen (feedback.go), weil das Programm den
 // Kopf baut und der Status das Verschieben steuert.
+// post (Task 222) ist der Ausgang der Post: projektweit unter queue/post/,
+// je Sendung <id>.md mit einer ULID statt einer Nummer, ohne done/; der
+// Zusteller holt sie ab und legt, was sich nicht zurücksenden lässt, unter
+// queue/post/unzustellbar/. inbox (Task 222) ist der Eingang einer Person im
+// Userbereich, nummeriert je User über inbox/ samt done/. Beide haben eigene
+// Werkzeuge (post.go, post_ops.go).
 var DocKinds = []DocKind{
 	{Kind: "tasks", Dir: "user/~/tasks", UserArea: true, Counting: DocCountAllUsers, Done: true, Start: 1},
 	{Kind: "workbench", Dir: "user/~/workbench", UserArea: true, Counting: DocCountAllUsers, Done: true, Start: 1},
@@ -106,6 +117,9 @@ var DocKinds = []DocKind{
 	{Kind: "einordnung", Dir: "queue/einordnung", UserArea: false, Counting: DocCountDir, Done: false, Start: 1},
 	{Kind: TodoKindName, Dir: "todos", UserArea: false, Counting: DocCountDir, Done: true, Start: 1, OwnTools: true},
 	{Kind: FeedbackKindName, Dir: "feedback", UserArea: false, Counting: DocCountDir, Done: true, Start: 1, OwnTools: true},
+	{Kind: PostKindName, Dir: "queue/post", UserArea: false, Counting: DocCountDir, Done: false, Start: 1, OwnTools: true,
+		Unnumbered: true, Subdirs: []string{PostUndeliverableDir}},
+	{Kind: InboxKindName, Dir: "user/~/inbox", UserArea: true, Counting: DocCountDir, Done: true, Start: 1, OwnTools: true},
 }
 
 // DocKindNames sind die Namen der Sorten in der Reihenfolge der Tabelle, die
@@ -132,6 +146,10 @@ func ownToolsError(kind DocKind) error {
 	if kind.Kind == FeedbackKindName {
 		return docRefErrorf(DocCodeInvalidInput, "die Sorte %s hat eigene Werkzeuge und ist über die doc-Werkzeuge nicht erreichbar — "+
 			"Meldungen gehen über k_playbook_feedback_* bzw. k-playbook feedback", kind.Kind)
+	}
+	if kind.Kind == PostKindName || kind.Kind == InboxKindName {
+		return docRefErrorf(DocCodeInvalidInput, "die Sorte %s hat eigene Werkzeuge und ist über die doc-Werkzeuge nicht erreichbar — "+
+			"Post geht über k_playbook_post_* bzw. k-playbook post", kind.Kind)
 	}
 	return docRefErrorf(DocCodeInvalidInput, "die Sorte %s hat eigene Werkzeuge und ist über die doc-Werkzeuge nicht erreichbar", kind.Kind)
 }
@@ -227,6 +245,11 @@ func ValidateDocKinds(kinds []DocKind) error {
 		}
 		if kind.Start < 1 {
 			return fmt.Errorf("%s: Startnummer %d, erwartet ab 1", label, kind.Start)
+		}
+		for _, sub := range kind.Subdirs {
+			if !docNamePattern.MatchString(sub) || sub == docDoneDir {
+				return fmt.Errorf("%s: Unterverzeichnis %q ist kein gültiger Name außer %s", label, sub, docDoneDir)
+			}
 		}
 	}
 	for i, a := range kinds {
