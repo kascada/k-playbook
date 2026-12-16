@@ -346,7 +346,7 @@ Ab hier liest der Hauptkontext keinen Abschnitt des Tasks mehr. Mit `DIFF_ENABLE
 oder ohne Snapshot (5b.1) folgt direkt 5f, Schritt 6 — kein Diff, kein Review.
 
 **3. Rezept bestimmen und 4. Review-Sub-Agent.** Der Hauptkontext liest
-`k-playbook:/commands/_task-run/review-starten.md` und folgt ihm: Es bestimmt das Rezept aus
+`k-playbook:/commands/_task-run/review-starten.md` und folgt ihm: Es startet das **Erstreview** und bestimmt das Rezept aus
 dem Briefing (ohne es zu lesen), startet den Review-Sub-Agenten — nicht den ausführenden —
 nach `DIFF_REVIEW_MODULE`, prüft die Rückgabe auf Gültigkeit und setzt `REVISION`. Das
 Ergebnis ist einer der Ausgänge der Tabelle.
@@ -359,25 +359,27 @@ Befunde und die Zeile „Review“ in Schritt 7:
 | gültig, ohne kritischen Befund | nein | `Wichtig:`, `Hinweise:` (nur Anzeige) | `Review: <n> kritisch, <n> wichtig, <n> Hinweis` |
 | gültig, mit kritischem Befund | ja | `Wichtig:`, nach „(b) trotzdem weiter“ dazu `Kritisch:` | wie oben |
 | ungültig: Abbruch, Rückgabe nicht im Format oder kein neuer Review-Abschnitt | ja | nach „(b)“ die Zeilen des Befund-Lesers | `Review: kein gültiges Review`, mit „— Befunde nicht gelesen“, wenn der Leser nicht in seiner Form antwortete |
+| Nachreview ungültig oder Fix-Vergleichsbasis fehlt/ist uneindeutig | ja, auch ohne kritische Befunde | letzter gültiger Bestand | `Review: kein gültiges Nachreview` mit Grund |
 | Rezept fehlt im Briefing | ja, ohne (a) | nichts | `Review: kein gültiges Review` |
 | Rezept abgeschaltet (Herkunft `disabled`) | nein | nichts | `Review: abgeschaltet` |
 | `DIFF_ENABLED=false` oder ohne Snapshot | nein | nichts | `Review: – (ohne Diff)` |
 | zusätzlich `REVIEW_SCOPE` `nur seit Fortsetzung` | ja, ohne (a) | wie sonst | Zusatz „— nur seit Fortsetzung“ |
 
-Maßgeblich ist das letzte Review des Laufs, auch nach 4a und nach „(a)“. Ein Befund „wichtig“ ist kein Grund für die Stopp-Abfrage; er hält den Lauf nicht an. Hinweise werden nur angezeigt: weder Stopp-Abfrage noch Todo-Abfrage noch Nachbessern.
+Der letzte gültige **offene Bestand** (`befundbestand.md`) bestimmt Zahlen und Schweregrade.
+Stoppgründe können sich addieren. Wichtige Befunde allein stoppen nicht; Hinweise werden
+nur angezeigt.
 
-**4a. Nachbessern.** Bei gültigem Review mit kritischem oder wichtigem Befund und `REVIEW_SCOPE`
+**4a. Nachbessern.** Bei gültigem Erstreview mit offenem kritischem oder wichtigem Befund und `REVIEW_SCOPE`
 ≠ `nur seit Fortsetzung` liest der Hauptkontext `k-playbook:/commands/_task-run/nachbessern.md`
 und folgt ihm (mit `TASK_REF`, `REVISION`, Rahmen aus 5c, `SNAPSHOT`, `REVIEW_SCOPE`,
-`DIFF_REVIEW_MODULE`, Befundzeilen). Sonst, nach der Schleife und nach „(a) beheben lassen“: entfällt.
+`DIFF_REVIEW_MODULE`, offener Befundbestand). Sonst, nach der Schleife und nach „(a) beheben lassen“: entfällt.
 Bei `MODUS = light` entfällt 4a: kritische Befunde gehen direkt in die Stopp-Abfrage, wichtige
 in die Todo-Abfrage.
 
 **5. Stopp-Abfrage** — nach dem Review, vor dem Verschieben nach `done/`, vor 5f.1 und vor
 dem nächsten Task. Sie kommt, sobald ein Ausgang der Tabelle eine Abfrage verlangt: erst die
 Fertig-Meldung (`Rückfrage: <Grund>`, der Body nennt die Zahlen), dann liest der Hauptkontext
-`k-playbook:/commands/_task-run/stopp-abfrage.md` und folgt ihm (Abfrage, beheben lassen bzw.
-Review erneut, trotzdem weiter, anhalten).
+`k-playbook:/commands/_task-run/stopp-abfrage.md` und folgt ihm (Behebung und reine Review-Wiederholung getrennt, trotzdem weiter, anhalten).
 
 **6. Abschluss.** Der Hauptkontext liest `k-playbook:/commands/_task-run/abschluss.md` und folgt
 ihm: Es sammelt die Befunde des Tasks für Schritt 7 (nach der Spalte „Für Schritt 7 gesammelt“),

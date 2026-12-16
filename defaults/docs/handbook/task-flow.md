@@ -231,42 +231,55 @@ With `project.vcs: git` and `git` available (`environment.baseTools.missing` doe
 
 Without git there is no diff, no review, and no stop.
 
-### Stop on a critical finding
+### When the run stops after review
 
-After the review and before the task moves to `done/`, before the PR handoff, and before the
-next task, the run asks when the review reports at least one critical finding:
+Before moving a task to `done/`, the run asks about open critical findings, an invalid
+review, a missing or ambiguous fix baseline, or an initial review limited to changes since
+resumption. An invalid follow-up blocks the run even when no critical findings are open.
+An important finding by itself does not stop the run.
 
 ```text
-(a) fix       - a subagent fixes only these findings, then a new review
-(b) continue  - the task counts as done, the findings stay documented
-(c) stop      - the task stays open, no further tasks
+(a) fix           - fix the open critical findings and review only that fix
+(r) repeat review - no fix; same review type, inputs and scope
+(b) continue      - complete the task and keep the open findings on record
+(c) stop          - keep the task open; do not start another task
 ```
 
-A review that aborted, returned no valid result, or wrote no new section counts as critical,
-never as "0 critical"; (a) then means running the review again. A review that covers only the
-changes since the resumption is asked about the same way, with (b) and (c). With (c) the
-task gets the line `**Status nach Review:** angehalten — <reason>` and stays where it is.
-An important finding never stops the run (task 170): `/k-task-run` often runs unattended over
-several tasks, and every stop holds up the whole run.
+The run offers only actions that apply. Fix and repeat are separate choices when both
+apply. Repeating an invalid follow-up uses the very same before/after trees and selected
+findings; if those inputs cannot be recovered, the review remains blocked. Stopping appends
+`**Status nach Review:** angehalten — <reason>` without moving the task.
 
-### Fixing clear findings automatically
+### Fixing and reviewing findings
 
-After a valid review with at least one critical or important finding (and a review scope other than "only since the resumption"), `/k-task-run` fixes what is clear before it asks (task 177, module `commands/_task-run/nachbessern.md`, step 4a of 5f). A round is one fix by a general-purpose subagent, never the reviewing one, followed by a new review against the same snapshot and scope. The order for the fix lives only in `ausfuehrung.md`, section "Behebung": only unambiguous findings are fixed; what is not fixed is named with the reason under `Zusammenfassung:`, in the unchanged return format. Every round checks the lock before the fix and before the review and carries `REVISION` forward; `Foreign-Change:` or a lost lock ends the loop and leads into the usual question.
+The initial review compares the task against its original snapshot when available. After a
+valid initial review with a critical or important finding, a full-mode run tries up to three
+rounds of unambiguous fixes. It does not do so when the initial review covers only changes
+since resumption. A finding left open after an attempt drops out of the automatic loop, not
+out of the open findings. The explicit (a) choice runs one fix without restarting the loop.
 
-There are at most three rounds. A finding that is still or again present after its fix (same file without line number, same core statement; when in doubt it counts as the same) drops out of the loop and counts as remainder, as does every finding the fixer left alone. A technical failure of the fix ends the loop at once. At the end the last valid review of the loop counts: critical remainder goes to the stop question, which names what was tried; important remainder is collected as todos; fixed findings are not collected. "(a) fix" in the stop question stays as an explicit user choice with exactly one fix run and a new review, never back into the loop. The summary carries a line "Nachbessern: <n> Runden, behoben <n>, offen <n>".
+Both routes use `fix-runde.md`. The main context checks the lock and records a separate
+before-fix tree immediately before delegating the fix; it also records the after-fix tree.
+A temporary index includes uncommitted changes and non-ignored untracked files without
+changing the real index or work tree. Separate refs keep these trees available without
+changing the task snapshot. The reviewer can read the trees in the execution root without
+access to the previous assistant session.
+
+The follow-up checks the full **fix diff**, the findings assigned to that fix, and direct
+consequences in relevant tests, callers and contracts, including unchanged files. Only
+failures attributable to the fix are new regressions; pre-existing or unattributed failures
+and missing evidence are reported separately. The report names type, basis and scope. No
+extra full review follows. The task snapshot still anchors the overall diff and changed-path
+list.
 
 ### Findings as todos
 
-Review findings that a run does not fix do not stay hidden in a task under `done/` (task
-170). For every task that moves to `done/`, the main context collects finding lines from the
-return of the **last** review of this run -- after "(a) fix" that is the new review:
-
-- the lines under `Wichtig:`; after "(b) continue" also those under `Kritisch:`;
-- when that return is not valid and the task still moves to `done/` (after "(b) continue"),
-  a lookup subagent, the *finding reader*, reads the last `### Review: Befunde` of this run
-  -- the one after the marker "ausgeführt" of this run -- and returns the same two blocks;
-  the main context collects from that return and still never reads the section itself;
-- a task stopped with (c) keeps its findings in the document; nothing is collected.
+After each valid review the main context appends the complete open findings to the task.
+Only explicit confirmation closes an assigned finding; untouched or unverified findings
+stay open, and confirmed regressions are added. An invalid follow-up does not replace the
+last valid state. For a completed task, the run collects open important findings and, after
+explicitly accepting the stop or completing a stopped task later, open critical findings.
+Notes are shown separately and never offered as todos.
 
 The final summary shows the collected lines below each task's `Review:` line, critical ones
 prefixed with `kritisch:`. After the documentation follow-up and before the final
@@ -297,13 +310,11 @@ marker before reading the task, neither reads nor executes it again, and asks:
 
 - **(a) complete** -- open points are done or accepted; the task gets
   `**Status nach Review:** abgeschlossen vom Nutzer (<date>)` and moves to `done/`. Before
-  that line is appended, the finding reader (see "Findings as todos") reads the last
-  `### Review: Befunde` after the matching marker "ausgeführt" and returns its `Kritisch:` and
-  `Wichtig:` lines. They are collected like after "(b) continue", appear under "Abgeschlossen"
-  in the summary below the line `Review: … — letzter Lauf` and go into the todo question.
-  Without such a section the line reads `Review: kein Abschnitt im letzten Lauf`; a malformed
-  return gives `Review: Befunde nicht gelesen`. The section may predate a fix and name
-  something already fixed; the question lets the user deselect it. The PR handoff does not
+  that line is appended, the finding reader reads the last valid open finding state after the
+  matching execution marker, not the last raw review report. It returns the still-open
+  critical and important findings for the summary and todo question; confirmed fixes do not
+  reappear. For older runs without this state, it can read the last legacy review report.
+  A missing or unreadable state is reported as such. The PR handoff does not
   run; if the task requires a PR, the run names it as an open step.
 - **(b) stop** -- the run ends here, no further tasks.
 
@@ -330,7 +341,7 @@ marker at the first `## Ausführung`, without that the whole task is its body.
 `/k-task-run` and `/k-task-refine` are each a core text that describes the normal flow completely, plus modules that are read only when a case occurs or that a subagent reads itself as its order. The core names at every fork the condition, the module and the values handed over; a module is a reference `k-playbook:/commands/_…/<file>.md` read with `k_playbook_doc_read`. A project-owned file of the same path under `.k-playbook/commands/` replaces it. Tests keep the core at 32,000 bytes and every module at 20,000 bytes with includes resolved.
 
 - `commands/_task/` -- shared by both commands: `fertig-meldung.md`, `revisionskette.md` (since_revision, counting, `foreign_change`, the return lines `Revision:` and `Foreign-Change:`), `sub-agenten.md` (subagent type per client, briefing line, read paths), `ziel-aufloesen.md`.
-- `commands/_task-run/` -- special cases of the main context (`sperre.md`, `nicht-abgeschlossen.md`, `nachbessern.md`, `stopp-abfrage.md`, `snapshot.md`, `abschluss.md`, `review-starten.md`, `pr.md`, `abbruch.md`, `etappen-fortsetzen.md`, `ausfuehrungskontext.md`, `wieder-oeffnen.md`, `liste-neu-pruefen.md`, `ohne-refine.md`, `refine-modus.md`, `intent-alignment.md`, `doku-nachzug.md`, `befunde-als-todo.md`, `zusammenfassung.md`) and orders that a subagent reads itself (`ausfuehrung.md`, `befund-leser.md`, `intent-check.md`, `diff-review.md`).
+- `commands/_task-run/` -- special cases of the main context (`sperre.md`, `nicht-abgeschlossen.md`, `nachbessern.md`, `fix-runde.md`, `befundbestand.md`, `stopp-abfrage.md`, `snapshot.md`, `abschluss.md`, `review-starten.md`, `pr.md`, `abbruch.md`, `etappen-fortsetzen.md`, `ausfuehrungskontext.md`, `wieder-oeffnen.md`, `liste-neu-pruefen.md`, `ohne-refine.md`, `refine-modus.md`, `intent-alignment.md`, `doku-nachzug.md`, `befunde-als-todo.md`, `zusammenfassung.md`) and orders that a subagent reads itself (`ausfuehrung.md`, `befund-leser.md`, `intent-check.md`, `diff-review.md`).
 - `commands/_task-refine/` -- `dialog.md` (the Critic/Editor dialogue; whoever moderates reads only this, also a group subagent, plus `leicht.md` in the lean mode for tasks with `rigor: light`) and `gruppen.md` (forming groups, reviewing them in subagents, the overlap Critic; read by the main context of both commands, with a table of what applies per caller).
 
 The step numbers of `/k-task-run` stay; modules carry sections named by content, and only the core of `/k-task-refine` has step numbers. How the clients follow the module forks is checked by the user after a release.

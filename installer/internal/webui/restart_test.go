@@ -14,6 +14,7 @@ import (
 	"github.com/kascada/k-playbook/installer/internal/githubaccess/accesstest"
 	"github.com/kascada/k-playbook/installer/internal/guiproc"
 	"github.com/kascada/k-playbook/installer/internal/kephalaion/kephtest"
+	"github.com/kascada/k-playbook/installer/internal/modelconfig/modeltest"
 	"github.com/kascada/k-playbook/installer/internal/program"
 	"github.com/kascada/k-playbook/installer/internal/project"
 	"github.com/kascada/k-playbook/installer/internal/project/defaultstest"
@@ -59,6 +60,11 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	cleanupModels, err := modeltest.Isolate()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	// Kein Test läuft im Verzeichnis dieses Pakets. Die Handler suchen das
 	// Projekt ab dem Arbeitsverzeichnis aufwärts (project.Detect), und das
 	// Paketverzeichnis liegt in einem echten k-playbook-Projekt — dem
@@ -89,6 +95,7 @@ func TestMain(m *testing.M) {
 	// Umgebung — abgeschaltet oder die Ersatzquelle.
 	cleanupRelease := releasetest.Isolate()
 	code := m.Run()
+	cleanupModels()
 	cleanupRelease()
 	cleanupBinary()
 	cleanupDefaults()

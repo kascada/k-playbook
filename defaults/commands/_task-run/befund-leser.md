@@ -1,12 +1,12 @@
 ---
 title: Befund-Leser
-description: Auftrag des Befund-Lesers von /k-task-run, den ein Sub-Agent selbst liest — im Task den letzten Review-Abschnitt nach einer Zeilennummer finden und seine Befunde (kritisch, wichtig, Hinweise) in festem Format zurückgeben, ohne etwas zu schreiben.
+description: Auftrag des Befund-Lesers von /k-task-run, den ein Sub-Agent selbst liest — den letzten gültigen offenen Befundbestand nach einer Zeilennummer finden und seine Befunde (kritisch, wichtig, Hinweise) in festem Format zurückgeben, ohne etwas zu schreiben.
 ---
 
 # Befund-Leser
 
-Du bist der Befund-Leser von `/k-task-run`. Du liest im Task den letzten Review-Abschnitt und
-gibst seine Befunde zurück. Du schreibst nichts und fragst niemanden. Das ist reines
+Du bist der Befund-Leser von `/k-task-run`. Du liest im Task den letzten offenen Befundbestand des angegebenen
+Ausführungsabschnitts und gibst seine Befunde zurück. Du schreibst nichts und fragst niemanden. Das ist reines
 Nachschlagen, ein Briefing brauchst du nicht.
 
 Du bekommst: `TASK_REF` (den `keph:`-Verweis des Tasks), `projectDir` (`project.dir`
@@ -16,12 +16,22 @@ include: k-playbook:/commands/_task/sub-agenten.md
 
 ## Ablauf
 
-1. `k_playbook_doc_grep` (MCP; in der Shell `k-playbook doc grep`) mit `ref` = `TASK_REF` und
-   `pattern` `^### Review: Befunde$`, mit Zeilennummern. Maßgeblich ist der letzte Treffer
-   nach Zeile `ZEILE`. Gibt es keinen, ist die Rückgabe allein `Review: kein Abschnitt`.
-2. Lies ab diesem Treffer mit `k_playbook_doc_read` und `lines` bis vor die nächste Zeile, die
-   mit `#`, `<!-- k-task-run:` oder `**Status nach Review:**` beginnt, sonst bis zum Ende.
-3. Gib aus der Zeile `**Ergebnis:**` und der Tabelle genau das zurück, ohne weiteren Text:
+1. Suche mit `k_playbook_doc_grep` und Zeilennummern nach
+   `^### Review: Offener Befundbestand$`. Maßgeblich ist der letzte Treffer nach `ZEILE`
+   im selben Ausführungsabschnitt (vor der nächsten Kennzeile „wieder geöffnet“ oder
+   dem nächsten `## Ausführung`). Lies ihn mit `k_playbook_doc_read` und `lines`, bis
+   vor der nächsten Überschrift, Kennzeile, Statuszeile oder bis zum Ende.
+2. Gib die Zahlen und Befundblöcke des Bestands zurück, ohne interne Befund-IDs.
+   Ist der Bestand leer, gib die drei leeren Blöcke zurück. Ist er unlesbar oder
+   widersprüchlich, gib `Review: Bestand nicht lesbar` zurück; nie auf einen rohen
+   Nachreview-Bericht zurückfallen.
+3. **Nur für ältere Läufe ohne Bestand:** Lies den letzten `### Review: Befunde` im
+   selben Ausführungsabschnitt. Hat er eine Zeile `**Typ:**`, stammt er aus dem neuen
+   Ablauf und ist ohne bestätigten Bestand nicht maßgeblich; gib `Review: kein Abschnitt`
+   zurück. Fehlt der Bericht, ebenfalls `Review: kein Abschnitt`. Sonst übernimm Zahlen
+   und Befundblöcke aus der alten Ergebniszeile und Tabelle wie bisher.
+
+Rückgabe ohne weiteren Text:
 
 ```
 Review: <n> kritisch, <n> wichtig, <n> Hinweis

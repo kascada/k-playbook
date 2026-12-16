@@ -40,6 +40,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Kind unterscheidet die drei Knotenarten.
@@ -61,6 +62,7 @@ type Node struct {
 	Kind   Kind
 	Line   int
 	Value  string
+	Quoted bool // In ParseStrict: Der Skalar war in Anführungszeichen.
 	Keys   []string
 	Fields map[string]*Node
 	Items  []*Node
@@ -142,19 +144,50 @@ func (n *Node) MapKeys() []string {
 // Parse liest ein Dokument. Ein zweites Dokument in derselben Datei wird nicht
 // gelesen — die Quellen des Versionsinventars kennen keines.
 func Parse(data []byte) (*Node, error) {
-	lines, err := scanLines(string(data))
+	return parse(data, false)
+}
+
+// ParseStrict liest die Teilmenge aus defaults/docs/handbook/models.md.
+func ParseStrict(data []byte) (*Node, error) {
+	return parse(data, true)
+}
+
+func parse(data []byte, strict bool) (*Node, error) {
+	if strict && !utf8.Valid(data) {
+		return nil, fmt.Errorf("ungültiges UTF-8 in der YAML-Datei")
+	}
+	lines, err := scanLines(string(data), strict)
 	if err != nil {
 		return nil, err
 	}
-	parser := &parser{lines: lines}
-	parser.skipDocumentStart()
-	parser.skipTopLevelAnchor()
+	parser := &parser{lines: lines, strict: strict}
+	if strict {
+		if line, ok := parser.peek(); ok {
+			switch line.text {
+			case "---":
+				parser.index++
+			case "...":
+				return nil, fmt.Errorf("Zeile %d: Dokumentende ohne Dokumentanfang", line.num)
+			}
+		}
+	} else {
+		parser.skipDocumentStart()
+		parser.skipTopLevelAnchor()
+	}
 
 	first, ok := parser.peek()
 	if !ok {
 		return &Node{Kind: Mapping, Fields: map[string]*Node{}}, nil
 	}
 	root := parser.parseBlock(first.indent)
+	if strict {
+		if line, ok := parser.peek(); ok && line.text == "..." {
+			parser.index++
+		}
+		if line, ok := parser.peek(); ok {
+			parser.note("Zeile %d: unerwarteter Inhalt nach dem Dokument", line.num)
+		}
+	}
 	if err := parser.err(); err != nil {
 		return nil, err
 	}
@@ -176,12 +209,28 @@ type sourceLine struct {
 	blank  bool
 }
 
-func scanLines(content string) ([]sourceLine, error) {
-	raw := strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
+func scanLines(content string, strict bool) ([]sourceLine, error) {
+	withoutComment := stripComment
+	if strict {
+		withoutComment = stripStrictComment
+		content = strings.TrimPrefix(content, "\uFEFF")
+	}
+	content = strings.ReplaceAll(content, "\r\n", "\n")
+	if strict {
+		content = strings.ReplaceAll(content, "\r", "\n")
+	}
+	raw := strings.Split(content, "\n")
 	lines := make([]sourceLine, 0, len(raw))
 	for index, text := range raw {
-		stripped := strings.TrimRight(stripComment(text), " \t")
-		if strings.TrimSpace(stripped) == "" {
+		if strict && strings.ContainsFunc(text, invalidStrictLineRune) {
+			return nil, fmt.Errorf("Zeile %d: unzulässiges YAML-Eingabezeichen", index+1)
+		}
+		body := withoutComment(text)
+		if strict && strings.ContainsRune(text[len(body):], '\uFEFF') {
+			return nil, fmt.Errorf("Zeile %d: BOM außerhalb eines quotierten Skalars", index+1)
+		}
+		stripped := strings.TrimRight(body, " \t")
+		if trimYAMLSpace(stripped, strict) == "" {
 			lines = append(lines, sourceLine{num: index + 1, raw: text, blank: true})
 			continue
 		}
@@ -228,8 +277,9 @@ func stripComment(line string) string {
 }
 
 type parser struct {
-	lines []sourceLine
-	index int
+	strict bool
+	lines  []sourceLine
+	index  int
 	// problems hält die ersten maxReportedProblems verschiedenen Hinweise;
 	// seen zählt alle verschiedenen, damit der Fehlertext sagen kann, wie
 	// viele er verschweigt. Ein wiederholter Hinweis zählt nicht doppelt.
@@ -330,8 +380,22 @@ func (p *parser) parseBlock(indent int) *Node {
 	if !ok || line.indent < indent {
 		return &Node{Kind: Mapping, Fields: map[string]*Node{}}
 	}
-	if isSequenceItem(line.text) {
-		return p.parseSequence(indent)
+	if p.strict {
+		text := line.text[line.indent:]
+		if text[0] == '{' || text[0] == '[' {
+			p.index++
+			return p.parseValue(line, indent, text)
+		}
+	}
+	if isSequenceItem(line.text, p.strict) {
+		p.index++
+		return p.parseSequence(line)
+	}
+	if p.strict && !p.isDocumentBreak(line) {
+		if _, _, found := splitKey(line.text, true); !found {
+			p.index++
+			return p.scalar(line.text, line.num)
+		}
 	}
 	return p.parseMapping(indent)
 }
@@ -340,10 +404,10 @@ func (p *parser) parseMapping(indent int) *Node {
 	node := &Node{Kind: Mapping, Fields: map[string]*Node{}}
 	for {
 		line, ok := p.peek()
-		if !ok || line.indent < indent || isDocumentBreak(line.text) {
+		if !ok || line.indent < indent || p.isDocumentBreak(line) {
 			break
 		}
-		if isSequenceItem(line.text) && line.indent == indent {
+		if isSequenceItem(line.text, p.strict) && line.indent == indent {
 			break
 		}
 		if line.indent > indent {
@@ -351,9 +415,13 @@ func (p *parser) parseMapping(indent int) *Node {
 			p.index++
 			continue
 		}
-		key, rest, found := splitKey(line.text)
+		key, rest, found := splitKey(line.text, p.strict)
 		if !found {
-			p.note("Zeile %d: weder Schlüssel noch Listeneintrag: %q", line.num, strings.TrimSpace(line.text))
+			if p.strict {
+				p.note("Zeile %d: Schlüssel mit Doppelpunkt erwartet", line.num)
+			} else {
+				p.note("Zeile %d: weder Schlüssel noch Listeneintrag: %q", line.num, strings.TrimSpace(line.text))
+			}
 			p.index++
 			continue
 		}
@@ -361,6 +429,7 @@ func (p *parser) parseMapping(indent int) *Node {
 			node.Line = line.num
 		}
 		p.index++
+		key = p.key(key, line.num)
 		child := p.parseValue(line, indent, rest)
 		if _, seen := node.Fields[key]; !seen {
 			node.Keys = append(node.Keys, key)
@@ -373,52 +442,58 @@ func (p *parser) parseMapping(indent int) *Node {
 }
 
 func (p *parser) parseValue(keyLine sourceLine, indent int, rest string) *Node {
-	rest, _ = stripAnchor(rest)
+	if p.strict {
+		rest = trimYAMLSpace(rest, true)
+	} else {
+		rest, _ = stripAnchor(rest)
+	}
 	switch {
 	case rest == "":
 		next, ok := p.peek()
 		if !ok {
 			return &Node{Kind: Scalar, Line: keyLine.num}
 		}
-		if next.indent > indent && !isDocumentBreak(next.text) {
+		if next.indent > indent && !p.isDocumentBreak(next) {
 			return p.parseBlock(next.indent)
 		}
-		if next.indent == indent && isSequenceItem(next.text) {
-			return p.parseSequence(indent)
+		if next.indent == indent && isSequenceItem(next.text, p.strict) {
+			p.index++
+			return p.parseSequence(next)
 		}
 		return &Node{Kind: Scalar, Line: keyLine.num}
 	case rest[0] == '|' || rest[0] == '>':
+		if p.strict {
+			return p.scalar(rest, keyLine.num)
+		}
 		return p.parseBlockScalar(keyLine, indent, rest[0] == '>')
 	case rest[0] == '[' || rest[0] == '{':
-		node, err := parseFlow(rest, keyLine.num)
+		node, err := parseFlow(rest, keyLine.num, p.strict)
 		if err != nil {
 			p.note("Zeile %d: %v", keyLine.num, err)
 			return &Node{Kind: Scalar, Line: keyLine.num, Value: rest}
 		}
 		return node
 	default:
-		return &Node{Kind: Scalar, Line: keyLine.num, Value: unquote(rest)}
+		return p.scalar(rest, keyLine.num)
 	}
 }
 
-func (p *parser) parseSequence(indent int) *Node {
-	node := &Node{Kind: Sequence}
+// Die erste Zeile ist bereits verbraucht. Bei einer kompakten Liste zeigt
+// line.indent auf den inneren Listenstrich derselben Quellzeile.
+func (p *parser) parseSequence(line sourceLine) *Node {
+	indent := line.indent
+	node := &Node{Kind: Sequence, Line: line.num}
 	for {
-		line, ok := p.peek()
-		if !ok || line.indent != indent || !isSequenceItem(line.text) {
-			break
-		}
-		if node.Line == 0 {
-			node.Line = line.num
-		}
-		trimmed := line.text[line.indent:]
+		trimmed := line.text[indent:]
 		offset := 1
 		for offset < len(trimmed) && trimmed[offset] == ' ' {
 			offset++
 		}
-		content, _ := stripAnchor(trimmed[offset:])
-		itemIndent := line.indent + offset
-		p.index++
+		content := trimYAMLSpace(trimmed[offset:], p.strict)
+		if !p.strict {
+			content, _ = stripAnchor(content)
+		}
+		itemIndent := indent + offset
 
 		switch {
 		case content == "":
@@ -428,24 +503,37 @@ func (p *parser) parseSequence(indent int) *Node {
 			} else {
 				node.Items = append(node.Items, &Node{Kind: Scalar, Line: line.num})
 			}
+		case p.strict && trimmed[offset] == '-' && isSequenceItem(content, true):
+			inner := line
+			inner.indent = itemIndent
+			node.Items = append(node.Items, p.parseSequence(inner))
 		case content[0] == '|' || content[0] == '>':
-			node.Items = append(node.Items, p.parseBlockScalar(line, indent, content[0] == '>'))
+			if p.strict {
+				node.Items = append(node.Items, p.scalar(content, line.num))
+			} else {
+				node.Items = append(node.Items, p.parseBlockScalar(line, indent, content[0] == '>'))
+			}
 		case content[0] == '[' || content[0] == '{':
-			item, err := parseFlow(content, line.num)
+			item, err := parseFlow(content, line.num, p.strict)
 			if err != nil {
 				p.note("Zeile %d: %v", line.num, err)
 				item = &Node{Kind: Scalar, Line: line.num, Value: content}
 			}
 			node.Items = append(node.Items, item)
 		default:
-			if key, rest, found := splitKey(content); found {
-				node.Items = append(node.Items, p.parseItemMapping(line, itemIndent, key, rest))
+			if key, rest, found := splitKey(content, p.strict); found {
+				node.Items = append(node.Items, p.parseItemMapping(line, itemIndent, p.key(key, line.num), rest))
 			} else {
-				node.Items = append(node.Items, &Node{Kind: Scalar, Line: line.num, Value: unquote(content)})
+				node.Items = append(node.Items, p.scalar(content, line.num))
 			}
 		}
+		next, ok := p.peek()
+		if !ok || next.indent != indent || !isSequenceItem(next.text, p.strict) {
+			return node
+		}
+		p.index++
+		line = next
 	}
-	return node
 }
 
 // parseItemMapping liest einen Listeneintrag, dessen erster Schlüssel schon auf
@@ -534,23 +622,40 @@ func rawContentLine(line sourceLine) sourceLine {
 	return line
 }
 
-func isSequenceItem(text string) bool {
-	trimmed := strings.TrimSpace(text)
+func isSequenceItem(text string, strict bool) bool {
+	trimmed := trimYAMLSpace(text, strict)
 	if !strings.HasPrefix(trimmed, "-") {
 		return false
 	}
 	return len(trimmed) == 1 || trimmed[1] == ' '
 }
 
-func isDocumentBreak(text string) bool {
-	trimmed := strings.TrimSpace(text)
-	return trimmed == "---" || trimmed == "..."
+func (p *parser) isDocumentBreak(line sourceLine) bool {
+	if !p.strict {
+		text := strings.TrimSpace(line.text)
+		return text == "---" || text == "..."
+	}
+	// Dokumentmarken stehen an Spalte eins. Auch eine Marke mit folgendem
+	// Inhalt muss die Abbildung beenden; verbraucht werden nur einzelne Marken.
+	if line.indent != 0 {
+		return false
+	}
+	text := line.text
+	if len(text) > 3 && (text[3] == ' ' || text[3] == '\t') {
+		text = text[:3]
+	}
+	return text == "---" || text == "..."
 }
 
 // splitKey trennt `schlüssel: rest`. Der Doppelpunkt zählt nur außerhalb von
 // Anführungszeichen und Flow-Klammern und nur, wenn ein Leerzeichen oder das
 // Zeilenende folgt — sonst wäre `image: foo:1.2` zweimal geteilt.
-func splitKey(text string) (string, string, bool) {
+// Im strikten Modus eröffnet eine Klammer nur am Knotenanfang eine Sammlung.
+func splitKey(text string, strict bool) (string, string, bool) {
+	if strict {
+		// Nur am Anfang eines Schlüssels öffnen Anführungszeichen einen Skalar.
+		text = strings.TrimLeft(text, " \t")
+	}
 	single, double := false, false
 	depth := 0
 	for index := 0; index < len(text); index++ {
@@ -558,7 +663,11 @@ func splitKey(text string) (string, string, bool) {
 		switch {
 		case single:
 			if char == '\'' {
-				single = false
+				if strict && index+1 < len(text) && text[index+1] == '\'' {
+					index++
+				} else {
+					single = false
+				}
 			}
 		case double:
 			if char == '\\' {
@@ -566,11 +675,11 @@ func splitKey(text string) (string, string, bool) {
 			} else if char == '"' {
 				double = false
 			}
-		case char == '\'':
+		case char == '\'' && (!strict || index == 0):
 			single = true
-		case char == '"':
+		case char == '"' && (!strict || index == 0):
 			double = true
-		case char == '[' || char == '{':
+		case (char == '[' || char == '{') && (!strict || index == 0 || depth > 0):
 			depth++
 		case char == ']' || char == '}':
 			if depth > 0 {
@@ -578,11 +687,11 @@ func splitKey(text string) (string, string, bool) {
 			}
 		case char == ':' && depth == 0:
 			if index+1 >= len(text) || text[index+1] == ' ' || text[index+1] == '\t' {
-				key := strings.TrimSpace(text[:index])
+				key := trimYAMLSpace(text[:index], strict)
 				if key == "" {
 					return "", "", false
 				}
-				return unquote(key), text[index+1:], true
+				return key, text[index+1:], true
 			}
 		}
 	}

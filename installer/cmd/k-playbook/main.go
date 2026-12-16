@@ -160,6 +160,8 @@ func run(args []string) error {
 		// Probleme, als Klartext oder JSON, und sonst nichts — und ein
 		// Skript liest den Exit-Code.
 		return runHealth(args[1:])
+	case "models":
+		return runModels(os.Stdout, args[1:])
 	case "github":
 		// Ohne Wirt-Pflege wie health: die Ausgabe ist die Konfiguration
 		// oder die Problemliste der persönlichen GitHub-Zugangsdatei, als
@@ -408,7 +410,7 @@ Unterkommandos:
             MCP-Werkzeug k_playbook_briefing.
   health    Nennt Fehler und Warnungen über die Umgebung des Projekts:
             k-playbook health [--json]. Je Eintrag Stufe (error, warning),
-            Bereich (kephalaion, baseTools, versionSources, github, share,
+            Bereich (kephalaion, baseTools, versionSources, github, models, share,
             anchor, frontmatter, program), ein Satz und die Abhilfe; alle
             auf einmal, nichts wird repariert oder angelegt, kein Token
             oder Wert steht darin. Ohne Problem die eine Zeile
@@ -423,6 +425,8 @@ Unterkommandos:
             umgesetzt: gibt nur aus, was der Befehl werden soll, und endet
             mit 0. Das Briefing nennt ihn, wenn Kephalaion nicht erreichbar
             ist.
+  models    Liest die persönliche Modellzuordnung: models show [--json].
+            Vertrag: k-playbook:/docs/handbook/models.md.
   github    Legt an, liest, prüft und testet die persönliche GitHub-
             Zugangsdatei ~/.config/k-playbook/github.yaml: k-playbook github
             init|check|show|test [<dienst>] [--json]; k-playbook github run

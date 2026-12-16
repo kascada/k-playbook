@@ -526,7 +526,7 @@ Gibt aus, was eine Sitzung zu Beginn wissen muss:
     (k-playbook:/docs/handbook/verweisschema.md), keine Pfade;
   - gleich danach die Umgebungsprüfung: Fehler und Warnungen über die
     Umgebung des Projekts (Bereiche kephalaion, baseTools, versionSources,
-    github, share, anchor, frontmatter, program), je Eintrag Stufe,
+    github, models, share, anchor, frontmatter, program), je Eintrag Stufe,
     Bereich, Satz und Abhilfe — dieselbe Liste wie k-playbook health; ohne
     Problem die eine Zeile „Umgebung: keine Probleme“;
   - die Anweisungen auf Abruf, Reviews und Leitlinien — lokal und

@@ -11,29 +11,27 @@ Liste `CHANGED_PATHS` des Laufs.
 
 ## Befunde sammeln
 
-Für jeden Task, der nach `done/` geht, vor dem Verschieben. Der Hauptkontext
-merkt sich je Task die Befundzeilen für die Zusammenfassung und die Abfrage in Schritt 7,
-unverändert in der Form `<datei:zeile oder Prüfbefehl> — <ein Satz>`, jede kritische mit dem
-Merkmal „kritisch“; was gesammelt wird, sagt die Spalte „Für Schritt 7 gesammelt“. Die
-Hinweiszeilen merkt er getrennt davon, nur zur Anzeige: Sie gehen nicht in die Abfrage
-„Als Todo übernehmen?“. Geht ein
-Task mit ungültigem Review (nach „(b) trotzdem weiter“) nach `done/`, sucht der Hauptkontext
-mit `k_playbook_doc_grep` (mit Zeilennummern) die Kennzeile
-`^<!-- k-task-run: ausgeführt <TASK_FILE> -->$` — der letzte Treffer ist die dieses Laufs —
-und startet mit ihrer Zeilennummer den Befund-Leser (5a). Gesammelt werden die Zeilen unter
-`Kritisch:` und `Wichtig:` aus dessen Rückgabe, getrennt davon die unter `Hinweise:`; bei `Review: kein Abschnitt` oder einer
-Rückgabe in anderer Form nichts. Ein angehaltener Task (c) behält seine Befunde im Dokument;
-sie werden nicht gesammelt. Schließt ein späterer Lauf ihn in 5a mit „(a) abschließen“ ab,
-sammelt der Befund-Leser sie dort.
+Für jeden Task vor dem Verschieben: Sammle aus dem letzten gültigen **offenen Bestand**
+(ggf. vom Befund-Leser) die wichtigen und nach „(b) trotzdem weiter“ oder späterem
+„(a) abschließen“ auch die kritischen Befunde. Hinweise bleiben separat, nur zur Anzeige.
+Übernimm die Zeilen ohne interne IDs in der Form `<Ort> — <ein Satz>`. Ein ungültiges
+Nachreview ändert diese Auswahl nicht. Ein angehaltener Task behält den Bestand im
+Dokument; für Schritt 7 wird er erst nach ausdrücklichem Abschluss gesammelt.
+
+Liegt kein Bestand im laufenden Kontext vor (etwa bei einem ungültigen Erstreview oder
+beim späteren Abschluss), starte den Befund-Leser mit `ZEILE` der letzten zutreffenden
+Kennzeile „ausgeführt“, falls nicht schon bei 5a erledigt. Lies als Hauptkontext keinen
+Bericht. Bei `Review: kein Abschnitt` nichts sammeln, bei `Review: Bestand nicht lesbar`
+oder formwidriger Rückgabe die fehlenden Befunde ausdrücklich nennen, nicht als leeren
+Bestand ausweisen.
 
 ## Befund-Leser
 
-Ein General-Purpose-Sub-Agent (OpenCode: `general`, Claude Code: `general-purpose`), reines Nachschlagen ohne Briefing, der im Task den letzten Review-Abschnitt
-liest. Er läuft hier und in `nicht-abgeschlossen.md`. Er bekommt den Verweis
-`k-playbook:/commands/_task-run/befund-leser.md`, `TASK_REF`, `projectDir` und die
-Zeilennummer, nach der er sucht. Seine Rückgabe ist gültig, wenn sie genau
-`Review: kein Abschnitt` lautet oder der Form des Moduls folgt, mit den Blöcken `Kritisch:` und
-`Wichtig:`; fehlt `Hinweise:`, ist sie trotzdem gültig (ohne Hinweiszeilen). Er gibt keine Revision zurück; `REVISION` bleibt.
+General-Purpose-Sub-Agent (OpenCode: `general`, Claude Code: `general-purpose`), reines
+Nachschlagen ohne Briefing: `k-playbook:/commands/_task-run/befund-leser.md`, `TASK_REF`,
+`projectDir`, `ZEILE`. Er liefert den letzten Bestand des Ausführungsabschnitts, bei
+Alt-Läufen ggf. den letzten Review-Abschnitt. Prüfe sein Rückgabeformat; fehlende Hinweiszeilen
+werden nicht als Todo gesammelt. Er schreibt nichts, `REVISION` bleibt unverändert.
 
 ## Verschieben, Pfade, Snapshot
 
@@ -76,3 +74,8 @@ Zeilennummer, nach der er sucht. Seine Rückgabe ist gültig, wenn sie genau
      git -C "<EXEC_ROOT>" update-ref -d "refs/k-task-run/<TASK_STEM>"
    fi
    ```
+
+   Lösche außerdem die Hilfs-Refs dieses Tasks unter
+   `refs/k-task-run-fixes/<TASK_STEM>/` (einschließlich `erst-nach`) nach erfolgreichem
+   Verschieben: mit `git for-each-ref --format='%(refname)'` unter genau diesem Präfix
+   ermitteln, je Ref `git update-ref -d` in `EXEC_ROOT`. Bei Anhalten bleiben sie erhalten.

@@ -6,17 +6,15 @@ description: Ablauf des Review-Sub-Agenten von /k-task-run — den Diff eines Ta
 # diff-review
 
 Dieses Modul ist kein Review-Katalog-Rezept. Es beschreibt den Ablauf des
-Review-Sub-Agenten von `/k-task-run`: den Diff eines Tasks gegen den Snapshot des Tasks
-bilden, an das Task-Dokument anhängen und nach dem übergebenen Rezept prüfen. Eingebunden
+Review-Sub-Agenten von `/k-task-run`: beim Erstreview den Gesamtdiff gegen den Task-Snapshot,
+beim Nachreview nur den Fix-Diff bilden, anhängen und prüfen. Eingebunden
 wird es nur von `/k-task-run`, in 5f; es liegt deshalb im Modulverzeichnis
 `commands/_task-run/` dieses Commands. Der Hauptkontext von `/k-task-run` liest das Modul
 nicht; er gibt dem Sub-Agenten nur den Verweis `k-playbook:/commands/_task-run/diff-review.md`,
 und der liest ihn mit `k_playbook_doc_read`.
 
-Was geprüft wird und wie ein Befund eingestuft wird, steht allein im Rezept — in seinem
-Abschnitt für den Diff eines Tasks und in den Prüfkriterien, die dieser Abschnitt anwendet.
-Dieses Modul wiederholt davon nichts. Es hält nur den Ablauf, die Form der Abschnitte im
-Task-Dokument und das Rückgabeformat.
+Das Rezept liefert Maßstab, Einstufung und Prüfkriterien. Beim Nachreview hat der unten
+festgelegte Fix-Umfang Vorrang vor abweichenden Grenzen des Rezepts.
 
 Überschriftenzeilen und Rückgabeformat sind der Vertrag zwischen diesem Modul und
 `/k-task-run`: Der Command zählt die Überschriftenzeilen, um zu prüfen, ob ein Lauf seinen
@@ -32,8 +30,12 @@ Der Hauptkontext übergibt:
 - `projectDir` für die k-playbook-Werkzeuge: `project.dir` des Hauptkontexts,
 - die Ausführungswurzel — sie gilt nur für `git`. Liegt sie woanders als `projectDir`
   (`Target repo` im `## Ausführungskontext`), bleibt `projectDir` trotzdem das Projekt.
-- die Kennung des Snapshots dieses Tasks — ein Tree-Objekt in der Ausführungswurzel,
-- den Umfang: `ab Task-Beginn` oder `nur seit Fortsetzung`,
+- den Review-Typ `Erstreview` oder `Nachreview`, Basis und Nachstand als Tree-Kennungen in
+  der Ausführungswurzel; beim Erstreview ist die Basis der Task-Snapshot,
+- beim Erstreview den Umfang `ab Task-Beginn` oder `nur seit Fortsetzung`, beim Nachreview
+  `nur Fix und unmittelbare Folgen` und `FIX_BEFUNDE`,
+- die Anweisung „nur Teil 1“ kann beim Erzeugen eines noch fehlenden Gesamtdiffs statt eines
+  festen Nachstands verlangen, den Stand nach dem Task selbst zu ermitteln,
 - die Zeilen „Validierung“ aus der letzten Rückgabe von Ausführung oder Behebung, oder den
   Vermerk, dass es keine gibt,
 - entweder den Verweis des wirksamen Rezepts (etwa `k-playbook:/reviews/review-code.md`) —
@@ -61,7 +63,7 @@ Der Hauptkontext übergibt:
   „Rückgabe“.
 - **Vor jedem Anhängen zählen.** Vor dem Anhängen eines Abschnitts zählt der Sub-Agent mit
   `k_playbook_doc_grep` und `count_only` dessen Überschriftenzeile
-  (`^### Diff: Geänderte Dateien$` bzw. `^### Review: Befunde$`) und merkt sich die Anzahl, nach
+  (die zum Typ passende Diff-Zeile bzw. `^### Review: Befunde$`) und merkt sich die Anzahl, nach
   `k-playbook:/instructions/on-demand/tasks.md`, „Zählen vor dem Anhängen“. Nach
   `outcome_unknown` hängt er nicht blind noch einmal an, sondern zählt erneut: Ist die Zahl
   gestiegen, ist der Abschnitt angekommen, und die Revision aus dieser Antwort gilt; sonst
@@ -83,6 +85,8 @@ Sub-Agent schreibt:
 |---|---|---|
 | `### Diff: Geänderte Dateien` | 1 | ja — Diff-Abschnitte vorhanden |
 | `### Diff: Code-Änderungen` | 1 | nein |
+| `### Diff: Fix-Dateien` | 1 (Nachreview, statt Geänderte Dateien) | ja — Fix-Diff vorhanden |
+| `### Diff: Fix-Änderungen` | 1 (Nachreview, statt Code-Änderungen) | nein |
 | `### Review: Befunde` | 2 | ja — Review-Abschnitt vorhanden |
 
 Sie unterscheiden sich bewusst von den Überschriften des `## Review-Log` aus
@@ -92,33 +96,14 @@ Sie unterscheiden sich bewusst von den Überschriften des `## Review-Log` aus
 
 ### Stand nach dem Task festhalten
 
-Der Snapshot ist ein Tree-Objekt, das der Hauptkontext beim ersten Start des Tasks über
-einen temporären Index angelegt hat; er enthält nicht committete und ungetrackte Dateien.
-Den Stand nach dem Task hält der Sub-Agent auf dieselbe Weise fest, damit beide Seiten
-vergleichbar sind und neu angelegte Dateien im Diff erscheinen. Der echte Index und der
-Arbeitsbaum bleiben unberührt. Die Ausgabe ist allein die Kennung des Stands:
+Verwende die beiden übergebenen Tree-Kennungen. Prüfe mit `git cat-file -t`, dass beide in
+der Ausführungswurzel Trees sind. Beim Nachreview niemals einen Stand selbst ermitteln;
+ist die Basis nicht lesbar oder uneindeutig, melde den Abbruch mit konkretem Grund.
 
-```bash
-if command -v git >/dev/null 2>&1; then
-  (
-    cd "<Ausführungswurzel>" || exit 1
-    git cat-file -e "<Snapshot>^{tree}" || exit 1
-    now_dir="$(mktemp -d)" || exit 1
-    cp "$(git rev-parse --git-path index)" "$now_dir/index" 2>/dev/null || true
-    GIT_INDEX_FILE="$now_dir/index" git add -A &&
-      now="$(GIT_INDEX_FILE="$now_dir/index" git write-tree)" &&
-      printf '%s\n' "$now"
-    status=$?
-    rm -rf "$now_dir"
-    exit "$status"
-  )
-else
-  echo "git fehlt: kein Diff" >&2
-fi
-```
-
-Lässt sich der Snapshot nicht auflösen, fehlt `git` oder scheitert ein Aufruf, ist Teil 1
-fehlgeschlagen.
+Nur für „nur Teil 1“ mit dem Auftrag, den aktuellen Gesamtdiff zu bilden: Sichere den
+Nachstand in der Ausführungswurzel mit temporärem Index (echten Index kopieren, falls er
+existiert, `git add -A` und `git write-tree` mit `GIT_INDEX_FILE`, temporären Index
+entfernen). Die Basis bleibt der Task-Snapshot. Scheitert ein Aufruf, schlägt Teil 1 fehl.
 
 ### Diff bilden
 
@@ -127,8 +112,8 @@ Arbeitsbaum; es gibt nichts auszunehmen.
 
 ```bash
 if command -v git >/dev/null 2>&1; then
-  git -C "<Ausführungswurzel>" diff --stat "<Snapshot>" "<Stand>"
-  git -C "<Ausführungswurzel>" diff "<Snapshot>" "<Stand>"
+  git -C "<Ausführungswurzel>" diff --stat "<Basis>" "<Nachstand>" -- &&
+    git -C "<Ausführungswurzel>" diff --no-ext-diff "<Basis>" "<Nachstand>" --
 fi
 ```
 
@@ -137,11 +122,15 @@ gleichermaßen.
 
 ### Abschnitte schreiben
 
+Beim Nachreview die beiden Fix-Überschriften aus der Tabelle verwenden.
+
 ```text
 ### Diff: Geänderte Dateien
 
-**Umfang:** <ab Task-Beginn | nur seit Fortsetzung>  
-**Snapshot:** `<Kennung>`
+**Typ:** <Erstreview | Nachreview>  
+**Umfang:** <ab Task-Beginn | nur seit Fortsetzung | nur Fix und unmittelbare Folgen>  
+**Basis:** `<Tree>`  
+**Nachstand:** `<Tree>`
 
 <Ausgabe von git diff --stat in einem Codeblock, oder „Keine Änderungen seit dem Snapshot.“>
 
@@ -202,12 +191,34 @@ gilt der Abschnitt „Abbruch“.
   Befehl nicht ausführen, steht das unter „Beleg für Build und Tests“; der Lauf bricht
   deshalb nicht ab.
 
+### Sonderregeln für das Nachreview
+
+- Prüfe jeden übergebenen Befund (`FIX_BEFUNDE`) auf Behebung. Lies dazu neben dem
+  vollständigen Fix-Diff auch zugehörige Tests, Verträge und direkt betroffene Aufrufer,
+  selbst wenn sie unverändert sind. Keine neue Prüfung des ganzen Tasks.
+- Melde nur nachweisbare **unmittelbare Folgen des Fixes** als neue Regressionen, auch
+  wenn die Fundstelle außerhalb des Fix-Diffs liegt. Belege die Zuordnung mit der
+  Änderung und der betroffenen Stelle bzw. Prüfung. Die Einstufung folgt dem Rezept.
+- Ordne Build- und Testfehler nur dann als Regression ein, wenn sie sich dem Fix zurechnen
+  lassen. Bereits vorher rote oder nicht eindeutig zurechenbare Prüfungen stehen separat
+  beim Testbeleg, ebenso fehlende Belege samt Grund. Führe einschlägige Prüfungen aus,
+  soweit möglich; lies bei Bedarf den Vor-Fix-Tree. Ändere oder wechsle den Arbeitsbaum
+  dafür nicht. Fehlender Beleg ist keine Bestätigung der Behebung.
+- Dokumentiere für jede übergebene ID `behoben`, `weiter offen` oder `nicht prüfbar` mit
+  einem Beleg bzw. Grund. `behoben` braucht einen ausdrücklichen Nachweis. Die Tabelle
+  „Befund“ und die drei Befundblöcke der Rückgabe enthalten beim Nachreview **nur neue
+  bestätigte Regressionen** (keine früheren Befunde); die Status der früheren Befunde
+  stehen separat. Beide Abgrenzungen haben Vorrang vor dem Rezept.
+
 ### Abschnitt schreiben
 
 ```text
 ### Review: Befunde
 
-**Umfang:** <ab Task-Beginn | nur seit Fortsetzung>  
+**Typ:** <Erstreview | Nachreview>  
+**Umfang:** <ab Task-Beginn | nur seit Fortsetzung | nur Fix und unmittelbare Folgen>  
+**Basis:** `<Tree>`  
+**Nachstand:** `<Tree>`  
 **Rezept:** `<Verweis des Rezepts>`  
 **Beleg für Build und Tests:** <übergeben | selbst ausgeführt: Befehl → Ergebnis | keiner — Grund>  
 **Ergebnis:** <n> kritisch, <n> wichtig, <n> Hinweis
@@ -219,6 +230,8 @@ gilt der Abschnitt „Abbruch“.
 
 - Befunde in der Reihenfolge kritisch, wichtig, Hinweis; ohne Befunde statt der Tabelle
   „Keine Befunde.“
+- Beim Nachreview nach der Befundtabelle zusätzlich je übergebener ID ihren Status und
+  Beleg festhalten; nicht zurechenbare Prüffehler und fehlende Belege getrennt nennen.
 - Ein Befund zu Build oder Tests trägt statt `datei:zeile` den Prüfbefehl als Ort.
 - Die Zahlen unter „Ergebnis“ stimmen mit der Tabelle überein.
 
@@ -228,13 +241,17 @@ Nach dem Abschnitt gibt der Sub-Agent genau das zurück, ohne Diff, Dateiinhalte
 
 ```text
 Review: <n> kritisch, <n> wichtig, <n> Hinweis
-Umfang: ab Task-Beginn | nur seit Fortsetzung
+Typ: Erstreview | Nachreview
+Umfang: ab Task-Beginn | nur seit Fortsetzung | nur Fix und unmittelbare Folgen
+Basis: <Tree>
+Nachstand: <Tree>
 Kritisch:
   - <datei:zeile oder Prüfbefehl> — <ein Satz>
 Wichtig:
   - <datei:zeile oder Prüfbefehl> — <ein Satz>
 Hinweise:
   - <datei:zeile oder Prüfbefehl> — <ein Satz>
+<nur Nachreview: Block Behoben:>
 Revision: <n>
 ```
 
@@ -242,10 +259,11 @@ Je Befund der Einstufung kritisch, wichtig bzw. Hinweis steht eine Zeile im Bloc
 `Wichtig:` bzw. `Hinweise:`, in derselben Form und mit demselben Ort wie in der Tabelle. Ohne
 Befund einer Einstufung lautet die Zeile `Kritisch: keine`, `Wichtig: keine` bzw.
 `Hinweise: keine`; alle drei Blöcke stehen in jeder Rückgabe nach Teil 2, die Zahlen der ersten
-Zeile stimmen mit den Zeilen überein. „Umfang“ wiederholt den übergebenen Umfang. Der
-Hauptkontext zeigt die Zeilen unter `Wichtig:` in seiner Zusammenfassung und bietet sie als
-Todo an, die unter `Hinweise:` zeigt er nur an; er liest den Abschnitt `### Review: Befunde`
-nicht.
+Zeile stimmen mit den Zeilen überein. „Umfang“ wiederholt den übergebenen Umfang. Typ, Umfang und Trees wiederholen den Auftrag. Beim Nachreview steht vor `Revision:`
+zusätzlich der Block `Behoben:` mit einer Zeile `  - <ID>` je ausdrücklich als behoben
+bestätigtem Befund oder `Behoben: keine`. Beim Erstreview entfällt der Block. Der
+Hauptkontext übernimmt nur diese IDs und neue Regressionen in die Fortschreibung des
+Bestands; er liest den Abschnitt `### Review: Befunde` nicht.
 
 **`Revision: <n>`** steht in jeder Rückgabe dieses Moduls — nach Teil 1 allein, nach Teil 2
 und beim Abbruch — und nennt die Revision des letzten eigenen Anhängens; wurde nichts
@@ -272,6 +290,6 @@ Abbruch: <Grund>
 Revision: <n>
 ```
 
-`/k-task-run` wertet jede Rückgabe, die nicht dem Format aus „Rückgabe“ folgt, und jeden
-Lauf ohne neuen Review-Abschnitt wie einen kritischen Befund (fail-closed). Ein Ersatz wie
+`/k-task-run` wertet eine ungültige Rückgabe oder einen fehlenden neuen Review-Abschnitt als eigenen
+Stoppgrund (fail-closed), nicht als neuen Befund. Ein Ersatz wie
 `Review: 0 kritisch, …` für ein nicht abgeschlossenes Review ist deshalb ausgeschlossen.

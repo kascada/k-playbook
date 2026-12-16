@@ -19,6 +19,7 @@ import (
 	"github.com/kascada/k-playbook/installer/internal/githubaccess/accesstest"
 	"github.com/kascada/k-playbook/installer/internal/guiproc"
 	"github.com/kascada/k-playbook/installer/internal/kephalaion/kephtest"
+	"github.com/kascada/k-playbook/installer/internal/modelconfig/modeltest"
 	"github.com/kascada/k-playbook/installer/internal/procgroup"
 	"github.com/kascada/k-playbook/installer/internal/project"
 	"github.com/kascada/k-playbook/installer/internal/project/defaultstest"
@@ -98,6 +99,11 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	cleanupModels, err := modeltest.Isolate()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	// Kein Test fragt das echte GitHub nach dem neuesten Release-Tag oder
 	// lädt ein Release-Binary (Task 149): Tests mit eigener Version
 	// (setOwnVersion) erreichten sonst über Umgebungsprüfung, Programm-Stand
@@ -113,6 +119,7 @@ func TestMain(m *testing.M) {
 	// den echten.
 	gitSurgeonEnsure = stubbedGitSurgeonCurrent
 	code := m.Run()
+	cleanupModels()
 	cleanupRelease()
 	cleanupDefaults()
 	cleanupGitHub()
@@ -317,8 +324,8 @@ func TestStdoutTraegtNurProtokoll(t *testing.T) {
 	responses := decodeResponses(t, stdout, 1, 2, 3)
 
 	tools, ok := result(t, responses[1])["tools"].([]any)
-	if !ok || len(tools) != 41 {
-		t.Fatalf("tools/list meldet nicht genau einundvierzig Werkzeuge: %v", responses[1])
+	if !ok || len(tools) != 42 {
+		t.Fatalf("tools/list meldet nicht genau zweiundvierzig Werkzeuge: %v", responses[1])
 	}
 	found := map[string]bool{}
 	for _, item := range tools {
@@ -408,8 +415,8 @@ func TestReviewWerkzeugeUeberMCPProtokoll(t *testing.T) {
 	responses := decodeResponses(t, stdout, 1, 2)
 
 	tools, ok := result(t, responses[1])["tools"].([]any)
-	if !ok || len(tools) != 41 {
-		t.Fatalf("tools/list meldet nicht genau einundvierzig Werkzeuge: %v", responses[1])
+	if !ok || len(tools) != 42 {
+		t.Fatalf("tools/list meldet nicht genau zweiundvierzig Werkzeuge: %v", responses[1])
 	}
 
 	resultsDir := mcpReviewResultsDir(root)
@@ -565,8 +572,8 @@ func TestProjectDirIstImSchemaOptional(t *testing.T) {
 			t.Errorf("%s: Beschreibung von projectDir beginnt nicht mit „Pflicht.“: %q", name, description)
 		}
 	}
-	if withProjectDir != 41 {
-		t.Errorf("%d Werkzeuge mit projectDir, erwartet 41", withProjectDir)
+	if withProjectDir != 42 {
+		t.Errorf("%d Werkzeuge mit projectDir, erwartet 42", withProjectDir)
 	}
 }
 

@@ -143,6 +143,8 @@ Die Bereiche heute:
                   GitHub über run: fehlen sie trotz Dienst, stehen sie ohne
                   Dienst noch da, lassen sie sich nicht eintragen oder
                   widerspricht ihnen ein Eintrag, je eine warning
+  models          Warnungen oder Fehler der persönlichen Modellzuordnung;
+                  eine fehlende Datei ist kein Eintrag
   share           das Verzeichnis der mitgelieferten Dateien ist unbekannt,
                   oder ein Container teilt den Projektordner mit dem Host,
                   ohne dass K_PLAYBOOK_SHARE_DIR gesetzt ist: warning

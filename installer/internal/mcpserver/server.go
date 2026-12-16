@@ -52,6 +52,7 @@ func Run(ctx context.Context) error {
 	addBriefingTool(server)
 	addHealthTool(server)
 	addGitHubTestTool(server)
+	addModelsTool(server)
 	addGUITools(server)
 	addNotifyTool(server)
 	addFindingsTool(server)

@@ -8,10 +8,10 @@
 // weitere Quelle daneben, ohne dass Briefing, CLI oder GUI sich ändern. Die
 // Quellen stehen bewusst nicht hier, sondern alle im Paket project, das sie
 // beim Laden registriert (project/health.go und die Dateien health_*.go
-// daneben). Sie melden acht Bereiche (die Konstanten Area… unten):
+// daneben). Sie melden neun Bereiche (die Konstanten Area… unten):
 // kephalaion, baseTools, versionSources, github — die persönliche
 // GitHub-Zugangsdatei über das Paket githubaccess und die Berechtigungen der
-// Clients —, share, anchor, frontmatter und program. project trägt den Report
+// Clients —, models, share, anchor, frontmatter und program. project trägt den Report
 // im Briefing — dieses Paket darf project darum nicht importieren.
 //
 // Repariert und geschrieben wird nichts — auch die Quelle github legt eine
@@ -46,6 +46,7 @@ const (
 	AreaBaseTools      = "baseTools"
 	AreaVersionSources = "versionSources"
 	AreaGitHub         = "github"
+	AreaModels         = "models"
 	AreaShare          = "share"
 	AreaAnchor         = "anchor"
 	AreaFrontmatter    = "frontmatter"

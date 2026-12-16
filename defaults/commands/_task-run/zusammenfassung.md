@@ -36,14 +36,16 @@ Doku:          eingereiht <verweis> [, <verweis>] | schon eingereiht <verweis> |
 ```
 
 Die Zeile „Review“ steht je erfolgreichem Task und gibt das letzte gültige Review wieder, wie
-die letzte Spalte der Tabelle „Ausgänge des Reviews“ (5f) sie nennt. Unter ihr stehen die für
+die letzte Spalte der Tabelle „Ausgänge des Reviews“ (5f) sie nennt; die Zahlen beziehen
+sich auf den offenen Befundbestand. Ein nicht gültiges Nachreview mit seinem Grund wird
+zusätzlich genannt, auch wenn ein gültiger Bestand vorliegt. Unter ihr stehen die für
 diesen Task gesammelten Befundzeilen, kritische mit dem Vorsatz `kritisch:`, danach die Hinweiszeilen mit dem Vorsatz `Hinweis:`;
 ohne gesammelte Zeilen keine. Fehlt der Block `Hinweise:` oder ist er formwidrig, oder stimmt
 die Zahl in der Zeile nicht mit den Hinweiszeilen überein, steht hinter der Zeile „Review“ der
 Zusatz „— Hinweise nicht übermittelt“.
 
 Je Task unter „Abgeschlossen“ steht die Zeile `Review:` aus der Rückgabe des Befund-Lesers mit
-dem Zusatz „— letzter Lauf“, darunter die gesammelten Zeilen und Hinweise wie oben. Bei
+dem Zusatz „— offener Bestand des letzten Laufs“, darunter die gesammelten Zeilen und Hinweise wie oben. Bei
 `Review: kein Abschnitt` lautet sie `Review: kein Abschnitt im letzten Lauf`, bei einer
 Rückgabe in anderer Form `Review: Befunde nicht gelesen`.
 

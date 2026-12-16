@@ -38,6 +38,7 @@ func init() {
 	health.Register(healthBaseTools)
 	health.Register(healthVersionSources)
 	health.Register(healthGitHub)
+	health.Register(healthModels)
 }
 
 // healthKephalaion bewertet die Anbindung an die Collection: Jede nicht

@@ -22,19 +22,18 @@ Wie weiter?
   (b) anhalten     - der Lauf endet hier, keine weiteren Tasks
 ```
 
-- (a): Zuerst die Befunde des letzten Laufs holen, ohne sie selbst zu lesen: Der
-  Hauptkontext startet den **Befund-Leser** (`abschluss.md`, Abschnitt „Befund-Leser“) mit der Zeilennummer der letzten
-  Kennzeile „ausgeführt“, die oben trifft. Aus seiner Rückgabe sammelt er die Zeilen unter
-  `Kritisch:` und `Wichtig:` für diesen Task, dazu getrennt die unter `Hinweise:` (nur zur Anzeige), wie nach „(b) trotzdem weiter“ (Tabelle „Ausgänge des
-  Reviews“ im Command, `abschluss.md`, „Befunde sammeln“); bei `Review: kein Abschnitt` oder einer Rückgabe in anderer Form
-  sammelt er nichts. Der Leser schreibt nichts, `REVISION` bleibt. Dann mit
+- (a): Zuerst den letzten gültigen offenen Befundbestand dieses Ausführungsabschnitts
+  mit dem Befund-Leser (`abschluss.md`, Abschnitt „Befund-Leser“) und `ZEILE` holen.
+  Sammle offene kritische und wichtige Befunde wie nach „(b) trotzdem weiter“, Hinweise
+  nur zur Anzeige. Bestätigt behobene Befunde kommen nicht erneut in die Todo-Abfrage.
+  Fehlt ein lesbarer Bestand, melde das nach `abschluss.md`. Dann mit
   `k_playbook_doc_append` und `since_revision: REVISION` anhängen:
 
   ```text
   **Status nach Review:** abgeschlossen vom Nutzer (<now.date>)
   ```
 
-  Dann weiter wie 5f, Schritt 6 (nach `done/` verschieben, Snapshot freigeben); die
+  Dann weiter wie 5f, Schritt 6 (nach `done/` verschieben, Snapshots und Fix-Refs freigeben; nicht erneut sammeln); die
   Ausführungswurzel dafür ist `Target repo` aus `## Ausführungskontext` (`section`, erster
   Treffer), sonst die Projektwurzel. 5f.1 läuft nicht; steht dort `PR required: true`, nennt
   der Command den PR als offenen Schritt. Weiter mit dem nächsten Task.

@@ -317,6 +317,7 @@ service name can be overridden with `GITHUB_SERVICE=…`.
 ## Documentation
 
 - [`docs/README.md`](./docs/README.md) - the complete documentation index.
+- [`defaults/docs/handbook/models.md`](./defaults/docs/handbook/models.md) - the personal `models.yaml` contract, `k-playbook models show`, the absolute-path override, and health diagnostics.
 - [`defaults/docs/handbook/manual.md`](./defaults/docs/handbook/manual.md) - purpose, core model and standard workflows.
 - [`defaults/docs/handbook/k-playbook-format.md`](./defaults/docs/handbook/k-playbook-format.md) - the contract: `K-PLAYBOOK.yaml`, structure, overlay.
 - [`defaults/docs/handbook/installation.md`](./defaults/docs/handbook/installation.md) - installing the binary, setup steps, updating, security tools.

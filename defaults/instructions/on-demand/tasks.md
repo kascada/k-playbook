@@ -246,12 +246,15 @@ Dokuments, der letzte Pfadteil des Verweises, etwa `014-setup-tts.md`; `<datum>`
 | `<!-- k-task-run: wieder geöffnet <datei> <datum> -->` | `/k-task-run`, Hauptkontext, nach `k_playbook_doc_reopen` | der erledigte Task ist wieder offen; eine frühere Kennzeile „ausgeführt“ gilt nicht mehr |
 | `### Diff: Geänderte Dateien` | Review-Sub-Agent (`k-playbook:/commands/_task-run/diff-review.md`) | Diff-Abschnitte eines Laufs |
 | `### Review: Befunde` | Review-Sub-Agent | Review-Abschnitt eines Laufs |
+| `### Diff: Fix-Dateien` | Review-Sub-Agent (Nachreview) | Fix-Diff gegen eigene Vor-Fix-Basis, kein Gesamtdiff |
+| `### Review: Offener Befundbestand` | `/k-task-run`, Hauptkontext nach einem gültigen Review | Vollständiger aktueller Bestand offener Befunde; maßgeblich für Stopp, Abschluss und Todos |
 
 Gesucht wird mit `k_playbook_doc_grep`, am Zeilenanfang und am Zeilenende verankert, Punkte im
 Dateinamen maskiert. Die Kommentarzeilen mit `<datei>` tragen den eigenen Dateinamen: Ein
 Task, der diese Vorlagen zitiert, trägt dort `<datei>` oder einen fremden Namen und gilt
-deshalb nicht als ausgeführt. Die beiden Überschriftenzeilen `### Diff: …` und
-`### Review: …` sind der Vertrag mit dem Modul `diff-review.md`; die Fortschrittszeilen der
+deshalb nicht als ausgeführt. Die Diff-Überschriften und `### Review: Befunde` sind der Vertrag mit dem Modul
+`diff-review.md`; den offenen Bestand regelt `befundbestand.md` im selben Modulverzeichnis.
+Fortschrittszeilen folgen dem
 Vertrag mit dem Ausführungs-Sub-Agenten.
 
 Die Kennzeilen „ausgeführt“ und „abgebrochen“ stehen als erste Zeile nach `## Ausführung` und
