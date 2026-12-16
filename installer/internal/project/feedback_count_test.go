@@ -69,8 +69,8 @@ func TestCountFeedbackUeberCollections(t *testing.T) {
 		byAddress[count.Address] = count
 	}
 	omni := byAddress["vm:omni"]
-	if omni.Open != 4 || omni.ByBetrifft["kephalaion"] != 2 || omni.ByBetrifft["k-playbook"] != 1 ||
-		omni.ByBetrifft["unbekannt"] != 1 || omni.Unreadable != 1 || omni.Error != "" {
+	// Alte Meldungen mit betrifft und neue ohne zählen gleich.
+	if omni.Open != 4 || omni.Unreadable != 1 || omni.Error != "" {
 		t.Errorf("omni: %+v", omni)
 	}
 	if readable.paths[0] != "feedback" {

@@ -181,6 +181,9 @@ func writeBriefingText(out io.Writer, briefing project.Briefing) error {
 		writeBriefingWorkList(&b, "Offene Tasks", "", "tasks", work.User, work.Tasks, work.Total.Tasks)
 		writeBriefingWorkList(&b, "Aktive Arbeitsstände", "zuletzt geänderte zuerst", "workbench", work.User, work.Workbench, work.Total.Workbench)
 		fmt.Fprintf(&b, "  Offene Befunde: %d\n", work.OpenFindings)
+		if line := briefingPostLine(work.Post.Unread); line != "" {
+			b.WriteString(line)
+		}
 	}
 	fmt.Fprintf(&b, "Projektdoku: %s\n", briefing.ProjectDocs)
 	// Die Dienste der GitHub-Zugangsdatei als eigene Zeile, nicht im Block
@@ -192,6 +195,18 @@ func writeBriefingText(out io.Writer, briefing project.Briefing) error {
 
 	_, err := io.WriteString(out, b.String())
 	return err
+}
+
+// briefingPostLine ist die Zeile zur neuen Post, nur bei mehr als null: die
+// Zahl, keine Titel, kein Inhalt (Task 222).
+func briefingPostLine(unread int) string {
+	switch {
+	case unread <= 0:
+		return ""
+	case unread == 1:
+		return "  Post: Du hast 1 neue Nachricht (/k-post zeigt sie)\n"
+	}
+	return fmt.Sprintf("  Post: Du hast %d neue Nachrichten (/k-post zeigt sie)\n", unread)
 }
 
 // briefingEnvironmentHint ist die letzte Zeile des Klartexts: wo die

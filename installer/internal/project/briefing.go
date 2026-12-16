@@ -298,6 +298,16 @@ type BriefingWork struct {
 	Total BriefingWorkTotal `json:"total"`
 	// OpenFindings ist die Zahl der offenen Befunde in queue/findings/.
 	OpenFindings int `json:"openFindings"`
+	// Post ist der eigene Eingang: nur die Zahl, keine Titel, kein Inhalt.
+	Post BriefingPost `json:"post"`
+}
+
+// BriefingPost ist der eigene Eingang im Briefing (Task 222).
+type BriefingPost struct {
+	// Unread ist die Zahl der Nachrichten in user/<eigener-user>/inbox/, die
+	// nicht unter done/ liegen. Das Briefing legt nie selbst ab; gezeigt
+	// werden sie erst auf Anfrage über /k-post.
+	Unread int `json:"unread"`
 }
 
 // BriefingWorkLimit ist der Deckel je Liste der eigenen Arbeit.
@@ -673,7 +683,7 @@ func firstHeading(body []byte) string {
 }
 
 // briefingWork liest die eigene Arbeit aus der Collection: offene Tasks,
-// aktive Arbeitsstände, die Zahl der offenen Befunde — das, was
+// aktive Arbeitsstände, die Zahl der offenen Befunde und der neuen Post — das, was
 // k_playbook_doc_list ohne done liefert, sortiert und je Liste auf
 // BriefingWorkLimit gedeckelt; die volle Zahl steht unter Total. Jeder Fehler
 // dabei ist ein Zustand: Available false mit Message, die Listen leer.
@@ -701,6 +711,11 @@ func briefingWork(ctx context.Context, projectDir string) BriefingWork {
 		work.Message = err.Error()
 		return work
 	}
+	unread, err := briefingUnreadPost(ctx, docs)
+	if err != nil {
+		work.Message = err.Error()
+		return work
+	}
 
 	sortBriefingDocsByNumber(tasks)
 	sortBriefingDocsByUpdated(workbench)
@@ -711,7 +726,28 @@ func briefingWork(ctx context.Context, projectDir string) BriefingWork {
 	work.Tasks = capBriefingDocs(tasks)
 	work.Workbench = capBriefingDocs(workbench)
 	work.OpenFindings = len(findings.Items)
+	work.Post.Unread = unread
 	return work
+}
+
+// briefingUnreadPost zählt die Nachrichten im eigenen Eingang, die nicht
+// unter done/ liegen — aus der Liste, ohne ein Dokument zu lesen.
+func briefingUnreadPost(ctx context.Context, docs *UserDocs) (int, error) {
+	kind, ok := docs.anyKind(InboxKindName)
+	if !ok {
+		return 0, nil
+	}
+	_, matches, err := docs.listKind(ctx, kind, docs.User(), false)
+	if err != nil {
+		return 0, err
+	}
+	unread := 0
+	for _, m := range matches {
+		if _, numbered := docNumber(m.file); numbered && !m.done {
+			unread++
+		}
+	}
+	return unread, nil
 }
 
 // briefingDocs listet die eigenen Dokumente einer Sorte, die nicht in done/

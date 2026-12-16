@@ -19,7 +19,8 @@ func feedbackProject(t *testing.T) *kephtest.Store {
 	store := kephtest.New()
 	original, version := project.OpenFeedbackStore, project.FeedbackVersion
 	project.OpenFeedbackStore = func(string) (project.FeedbackStore, project.FeedbackIdentity, error) {
-		return store, project.FeedbackIdentity{User: "kamran", Account: "kamran-wsl", Address: "vm:test"}, nil
+		return store, project.FeedbackIdentity{User: "kamran", Account: "kamran-wsl", Address: "vm:test",
+			Rights: []string{"read", "write", "supersede"}}, nil
 	}
 	project.FeedbackVersion = func() string { return "v9.9.9" }
 	t.Cleanup(func() { project.OpenFeedbackStore, project.FeedbackVersion = original, version })
@@ -56,7 +57,7 @@ func runFeedbackCaptured(t *testing.T, stdin string, args ...string) (string, er
 func TestFeedbackSubkommando(t *testing.T) {
 	store := feedbackProject(t)
 	base := []string{"create", "--title", "Wunsch: mehr Farbe", "--art", "wunsch", "--dringlichkeit", "niedrig",
-		"--betrifft", "k-playbook"}
+		"--ziel", "vm:test"}
 
 	if _, err := runFeedbackCaptured(t, "Text\n", base...); err == nil || !strings.Contains(err.Error(), "--von") {
 		t.Fatalf("ohne --von: %v", err)
@@ -79,7 +80,7 @@ func TestFeedbackSubkommando(t *testing.T) {
 		t.Errorf("Kopf: %s", content)
 	}
 
-	stdout, err = runFeedbackCaptured(t, "", "list", "--betrifft", "k-playbook")
+	stdout, err = runFeedbackCaptured(t, "", "list", "--art", "wunsch")
 	var list project.FeedbackListing
 	if err != nil || json.Unmarshal([]byte(stdout), &list) != nil || len(list.Items) != 1 || list.Items[0].Body != "Bitte bunter." {
 		t.Fatalf("list: %q %v", stdout, err)

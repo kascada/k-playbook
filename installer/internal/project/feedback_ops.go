@@ -71,7 +71,6 @@ type FeedbackListOptions struct {
 	// Filter status auf erledigt oder abgelehnt tut das von selbst.
 	IncludeDone bool
 	Art         string
-	Betrifft    string
 	Status      string
 	// AllCollections zählt zusätzlich die offenen Meldungen in jeder anderen
 	// lesbaren Collection aller Hubs (feedback_count.go); die Filter gelten
@@ -99,7 +98,6 @@ func ListFeedback(ctx context.Context, projectDir string, opts FeedbackListOptio
 		allowed     []string
 	}{
 		{"art", strings.TrimSpace(opts.Art), FeedbackArten},
-		{"betrifft", strings.TrimSpace(opts.Betrifft), FeedbackBetreffe},
 		{"status", strings.TrimSpace(opts.Status), FeedbackStatus},
 	}
 	for _, filter := range filters {
@@ -109,7 +107,7 @@ func ListFeedback(ctx context.Context, projectDir string, opts FeedbackListOptio
 			}
 		}
 	}
-	art, betrifft, status := filters[0].value, filters[1].value, filters[2].value
+	art, status := filters[0].value, filters[1].value
 	includeDone := opts.IncludeDone || feedbackStatusDone(status)
 	access, err := openFeedback(projectDir)
 	if err != nil {
@@ -125,7 +123,6 @@ func ListFeedback(ctx context.Context, projectDir string, opts FeedbackListOptio
 		switch {
 		case f.Done && !includeDone:
 		case art != "" && f.Art != art:
-		case betrifft != "" && f.Betrifft != betrifft:
 		case status != "" && f.Status != status:
 		default:
 			out = append(out, f)
@@ -208,6 +205,12 @@ func (a *feedbackAccess) find(ctx context.Context, target string) (feedbackEntry
 // Vorgang den Status am richtigen Ort zeigt oder beim nächsten Ändern
 // bereinigt wird.
 //
+// Vorher prüft es die Rechte wie die Vorprüfung der Befunde (checkPostRights):
+// Meldungen gehören meist anderen — dem Meldenden oder, zugestellt aus einer
+// anderen Collection, admin —, und Kephalaion ändert fremde Dokumente nur mit
+// supersede. Fehlt es, kommt forbidden mit Abhilfe, bevor etwas geschrieben
+// wird.
+//
 // sinceRevision ist die Revision, die der Aufrufer zuletzt gesehen hat; 0
 // heißt ohne Vorbedingung. Weicht die Meldung davon ab, ist das
 // foreign_change und nichts wird geschrieben; liegt die gelesene Revision
@@ -223,6 +226,9 @@ func UpdateFeedback(ctx context.Context, projectDir, target, status string, sinc
 	}
 	access, err := openFeedback(projectDir)
 	if err != nil {
+		return FeedbackUpdated{}, err
+	}
+	if err := checkPostRights(access.identity, access.kind.Dir, "Den Status einer Meldung zu ändern"); err != nil {
 		return FeedbackUpdated{}, err
 	}
 	entry, err := access.find(ctx, target)

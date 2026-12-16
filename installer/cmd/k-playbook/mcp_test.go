@@ -324,8 +324,8 @@ func TestStdoutTraegtNurProtokoll(t *testing.T) {
 	responses := decodeResponses(t, stdout, 1, 2, 3)
 
 	tools, ok := result(t, responses[1])["tools"].([]any)
-	if !ok || len(tools) != 42 {
-		t.Fatalf("tools/list meldet nicht genau zweiundvierzig Werkzeuge: %v", responses[1])
+	if !ok || len(tools) != 47 {
+		t.Fatalf("tools/list meldet nicht genau siebenundvierzig Werkzeuge: %v", responses[1])
 	}
 	found := map[string]bool{}
 	for _, item := range tools {
@@ -352,6 +352,11 @@ func TestStdoutTraegtNurProtokoll(t *testing.T) {
 		"k_playbook_feedback_create",
 		"k_playbook_feedback_list",
 		"k_playbook_feedback_update",
+		"k_playbook_post_send",
+		"k_playbook_post_list",
+		"k_playbook_post_read",
+		"k_playbook_post_done",
+		"k_playbook_post_delete",
 		"k_playbook_doc_read",
 		"k_playbook_doc_create",
 		"k_playbook_task_create",
@@ -415,8 +420,8 @@ func TestReviewWerkzeugeUeberMCPProtokoll(t *testing.T) {
 	responses := decodeResponses(t, stdout, 1, 2)
 
 	tools, ok := result(t, responses[1])["tools"].([]any)
-	if !ok || len(tools) != 42 {
-		t.Fatalf("tools/list meldet nicht genau zweiundvierzig Werkzeuge: %v", responses[1])
+	if !ok || len(tools) != 47 {
+		t.Fatalf("tools/list meldet nicht genau siebenundvierzig Werkzeuge: %v", responses[1])
 	}
 
 	resultsDir := mcpReviewResultsDir(root)
@@ -572,8 +577,8 @@ func TestProjectDirIstImSchemaOptional(t *testing.T) {
 			t.Errorf("%s: Beschreibung von projectDir beginnt nicht mit „Pflicht.“: %q", name, description)
 		}
 	}
-	if withProjectDir != 42 {
-		t.Errorf("%d Werkzeuge mit projectDir, erwartet 42", withProjectDir)
+	if withProjectDir != 47 {
+		t.Errorf("%d Werkzeuge mit projectDir, erwartet 47", withProjectDir)
 	}
 }
 
@@ -616,8 +621,11 @@ var projectDirCalls = []struct {
 	{name: "k_playbook_todo_list", args: map[string]any{}},
 	{name: "k_playbook_todo_add", args: map[string]any{"title": "Ohne projectDir"}},
 	{name: "k_playbook_feedback_list", args: map[string]any{}},
-	{name: "k_playbook_feedback_create", args: map[string]any{"title": "T", "art": "fehler", "dringlichkeit": "hoch",
-		"betrifft": "projekt", "body": "Text", "sitzung": "s", "modell": "m"}},
+	{name: "k_playbook_feedback_create", args: map[string]any{"ziel": "vm:test", "title": "T", "art": "fehler",
+		"dringlichkeit": "hoch", "body": "Text", "sitzung": "s", "modell": "m"}},
+	{name: "k_playbook_post_list", args: map[string]any{}},
+	{name: "k_playbook_post_send", args: map[string]any{"sorte": "nachricht", "an": "kamran", "title": "T",
+		"body": "Text", "sitzung": "s", "modell": "m"}},
 	{name: "k_playbook_doc_read", args: map[string]any{"ref": "k-playbook:/instructions/always/"}},
 	{name: "k_playbook_doc_create", args: map[string]any{"kind": "tasks", "name": "ohne-projectdir"}},
 	{name: "k_playbook_task_create", args: map[string]any{"title": "T", "name": "ohne-projectdir", "body": "Ein Satz.\n"}},

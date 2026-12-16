@@ -136,7 +136,8 @@ lists. Large results are paginated (`truncated`, `next.after`; continue with `--
 `/k-upgrade` proposes the conversion of open legacy todos before changing them.
 
 Tasks, todos, reports (`keph:/feedback/`: bugs and wishes someone else is to handle, kept
-through `/k-feedback`), the project documentation and the source configuration of the version
+through `/k-feedback`), the post (inboxes `keph:/user/<user>/inbox/` and the outbox
+`keph:/queue/post/`, through `/k-post`), the project documentation and the source configuration of the version
 inventory (`keph:/k-playbook/inventory.md`) live in the collection, and so do project-owned
 review recipes, instructions and includes (`keph:/k-playbook/`) and project-owned
 guidelines (`keph:/docs/guidelines/`); guidelines behind `k-playbook:` come shipped only.
@@ -145,6 +146,18 @@ The collection's hub and name stand in the block `kephalaion:` of
 token and the node's address come from Kephalaion itself (`kephalaion node client`).
 Project-owned commands and skills live in `.k-playbook/commands/` and
 `.k-playbook/skills/`.
+
+The post carries messages to a person and reports to a project. `/k-post <user>
+[<hub>:<collection>] <text>` sends a message, `/k-feedback` a report to the collection of
+the project that is to handle it; the target collection is always given or asked for, there
+is no silent default. Is the target the own collection, the message lands at once in
+`keph:/user/<user>/inbox/` or the report in `keph:/feedback/`; for another collection it waits
+in the own outbox `keph:/queue/post/` until a deliverer on the hub collects it. The briefing
+only names the number of new messages; `/k-post` shows them on request and asks per message
+whether to file or delete it. The post needs the rights `read`, `write` and `supersede` on the
+collection, because an inbox holds documents of others; whoever has `supersede` can change
+someone else's inbox with it as well, as with findings and tasks. An inbox is visible to
+everyone who may read the collection.
 
 `/k-review` runs a single review recipe again: it collects the findings as a SARIF finding
 list into a working directory (by default a new one under `/tmp/` that only the own user can

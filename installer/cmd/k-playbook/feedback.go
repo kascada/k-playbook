@@ -47,13 +47,13 @@ func feedbackFlagValue(args []string, index *int) (string, error) {
 	return args[*index], nil
 }
 
-const feedbackCreateCall = "feedback create --title <titel> --art fehler|wunsch --dringlichkeit hoch|mittel|niedrig " +
-	"--betrifft k-playbook|kephalaion|projekt --von ki|mensch [--client <client>] [--modell <modell>] [--sitzung <id>] (Text von stdin)"
+const feedbackCreateCall = "feedback create --ziel <hub>:<collection> --title <titel> --art fehler|wunsch " +
+	"--dringlichkeit hoch|mittel|niedrig --von ki|mensch [--client <client>] [--modell <modell>] [--sitzung <id>] (Text von stdin)"
 
 func runFeedbackCreate(args []string, stdin io.Reader) error {
 	opts := project.FeedbackCreateOptions{}
 	targets := map[string]*string{
-		"--title": &opts.Title, "--art": &opts.Art, "--dringlichkeit": &opts.Dringlichkeit, "--betrifft": &opts.Betrifft,
+		"--ziel": &opts.Ziel, "--title": &opts.Title, "--art": &opts.Art, "--dringlichkeit": &opts.Dringlichkeit,
 		"--von": &opts.Von, "--client": &opts.Client, "--modell": &opts.Modell, "--sitzung": &opts.Sitzung,
 	}
 	for index := 0; index < len(args); index++ {
@@ -102,12 +102,10 @@ func runFeedbackList(args []string) error {
 			opts.AllCollections = true
 		case "--art":
 			opts.Art, err = feedbackFlagValue(args, &index)
-		case "--betrifft":
-			opts.Betrifft, err = feedbackFlagValue(args, &index)
 		case "--status":
 			opts.Status, err = feedbackFlagValue(args, &index)
 		default:
-			return fmt.Errorf("unbekanntes Argument: %s — erwartet wird feedback list [--all] [--art <art>] [--betrifft <betreff>] [--status <status>] [--all-collections]", args[index])
+			return fmt.Errorf("unbekanntes Argument: %s — erwartet wird feedback list [--all] [--art <art>] [--status <status>] [--all-collections]", args[index])
 		}
 		if err != nil {
 			return err
@@ -174,28 +172,35 @@ func printFeedbackUsage(out io.Writer) {
 	fmt.Fprint(out, `k-playbook feedback — Meldungen des Projekts
 
 Eine Meldung ist ein Fehler oder Wunsch, den jemand anderes erledigen soll —
-an k-playbook, an Kephalaion oder am Projekt selbst. Sie liegt als Dokument in
-der Kephalaion-Collection des Projekts: offen unter feedback/, erledigt und
-abgelehnt unter feedback/done/. Gelesen und geschrieben wird sie nur über
-diesen Weg, die MCP-Werkzeuge k_playbook_feedback_* oder /k-feedback. Ohne
-erreichbares Kephalaion gibt es keine Meldungen (kephalaion_unavailable).
+das Projekt der Ziel-Collection. Sie liegt als Dokument in dessen
+Kephalaion-Collection: offen unter feedback/, erledigt und abgelehnt unter
+feedback/done/. An eine andere Collection als die eigene wartet sie bis zur
+Zustellung im eigenen Ausgang queue/post/ (k-playbook post). Gelesen und
+geschrieben wird sie nur über diesen Weg, die MCP-Werkzeuge
+k_playbook_feedback_* oder /k-feedback. Den Status zu ändern braucht die
+Rechte read, write und supersede. Ohne erreichbares Kephalaion gibt es keine
+Meldungen (kephalaion_unavailable).
 Jede Ausgabe ist JSON auf stdout, Fehler stehen mit ihrem Code auf stderr.
 
 Unterbefehle:
-  create --title <titel> --art fehler|wunsch --dringlichkeit hoch|mittel|niedrig
-         --betrifft k-playbook|kephalaion|projekt --von ki|mensch
+  create --ziel <hub>:<collection> --title <titel> --art fehler|wunsch
+         --dringlichkeit hoch|mittel|niedrig --von ki|mensch
          [--client <client>] [--modell <modell>] [--sitzung <id>]   (Text von stdin)
-            Legt eine Meldung mit der nächsten Nummer an. --von ist Pflicht.
+            Sendet eine Meldung an die Ziel-Collection: an die eigene mit der
+            nächsten Nummer unter feedback/ (zugestellt true), an eine andere
+            in den Ausgang queue/post/ (zugestellt false). --ziel und --von
+            sind Pflicht.
             Bei --von ki sind --client, --modell und --sitzung Pflicht (die
             Sitzung aus der Zeile Sitzung: des Briefings); bei --von mensch
             stehen --client und --modell nicht, --sitzung ist wahlweise.
-            User, Account, Version und status offen setzt das Programm.
-  list [--all] [--art <art>] [--betrifft <betreff>] [--status <status>] [--all-collections]
+            Umschlag, User, Account, Version und status offen setzt das
+            Programm.
+  list [--all] [--art <art>] [--status <status>] [--all-collections]
             Listet die Meldungen der eigenen Collection mit Kopf und Text
             (items); --all nimmt feedback/done/ mit. --all-collections zählt
             dazu in jeder anderen Collection aller Hubs, die der Account des
             jeweiligen Hubs lesen darf (ohne die eigene und die öffentliche
-            k-playbook), die offenen Meldungen nach betrifft (collections);
+            k-playbook), die offenen Meldungen (collections);
             eine Collection, die beim Lesen scheitert, steht mit ihrem
             Fehler da.
   update <keph:-verweis|nummer> --status offen|angenommen|erledigt|abgelehnt [--since <revision>]

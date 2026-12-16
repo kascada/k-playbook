@@ -609,6 +609,10 @@ func TestBriefingKlartextDeckeltArbeitsliste(t *testing.T) {
 			t.Errorf("Ausgabe enthält nicht %q:\n%s", want, stdout)
 		}
 	}
+	// Ohne neue Post keine Zeile Post:.
+	if strings.Contains(stdout, "Post:") {
+		t.Errorf("Zeile Post: ohne neue Nachrichten:\n%s", stdout)
+	}
 	if got := strings.Count(stdout, "-ein-task-mit-einem-ueblichen-namen.md  "); got != project.BriefingWorkLimit {
 		t.Errorf("%d Tasks im Klartext, erwartet %d", got, project.BriefingWorkLimit)
 	}

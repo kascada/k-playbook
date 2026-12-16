@@ -79,11 +79,11 @@ type DocKind struct {
 	// Unnumbered sagt, dass die Dateinamen der Sorte keine führende Nummer
 	// tragen; der Filter number von List weist sie ab.
 	Unnumbered bool `json:"unnumbered,omitempty"`
-	// Subdirs sind Unterverzeichnisse der Ablage außer done/, die zur Sorte
-	// gehören, aber weder gelistet noch gezählt werden — etwa unzustellbar/
-	// im Ausgang der Post, in das der Zusteller legt, was sich nicht
-	// zurücksenden lässt. Sie stehen hier, damit der Ort einen Eintrag hat.
-	Subdirs []string `json:"subdirs,omitempty"`
+	// Subdir ist ein Unterverzeichnis der Ablage außer done/, das zur Sorte
+	// gehört, aber weder gelistet noch gezählt wird — unzustellbar/ im
+	// Ausgang der Post, in das der Zusteller legt, was sich nicht
+	// zurücksenden lässt. Es steht hier, damit der Ort einen Eintrag hat.
+	Subdir string `json:"subdir,omitempty"`
 }
 
 // DocKinds ist die Sorten-Tabelle (Task 088, Klärungen 2026-10-14). tasks
@@ -118,7 +118,7 @@ var DocKinds = []DocKind{
 	{Kind: TodoKindName, Dir: "todos", UserArea: false, Counting: DocCountDir, Done: true, Start: 1, OwnTools: true},
 	{Kind: FeedbackKindName, Dir: "feedback", UserArea: false, Counting: DocCountDir, Done: true, Start: 1, OwnTools: true},
 	{Kind: PostKindName, Dir: "queue/post", UserArea: false, Counting: DocCountDir, Done: false, Start: 1, OwnTools: true,
-		Unnumbered: true, Subdirs: []string{PostUndeliverableDir}},
+		Unnumbered: true, Subdir: PostUndeliverableDir},
 	{Kind: InboxKindName, Dir: "user/~/inbox", UserArea: true, Counting: DocCountDir, Done: true, Start: 1, OwnTools: true},
 }
 
@@ -246,10 +246,8 @@ func ValidateDocKinds(kinds []DocKind) error {
 		if kind.Start < 1 {
 			return fmt.Errorf("%s: Startnummer %d, erwartet ab 1", label, kind.Start)
 		}
-		for _, sub := range kind.Subdirs {
-			if !docNamePattern.MatchString(sub) || sub == docDoneDir {
-				return fmt.Errorf("%s: Unterverzeichnis %q ist kein gültiger Name außer %s", label, sub, docDoneDir)
-			}
+		if sub := kind.Subdir; sub != "" && (!docNamePattern.MatchString(sub) || sub == docDoneDir) {
+			return fmt.Errorf("%s: Unterverzeichnis %q ist kein gültiger Name außer %s", label, sub, docDoneDir)
 		}
 	}
 	for i, a := range kinds {

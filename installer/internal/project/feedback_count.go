@@ -10,9 +10,14 @@ import (
 
 // Die Zählung über alle lesbaren Collections (Task 198, Etappe 3): Je
 // Collection aller Hubs, die der Node für den Account des jeweiligen Hubs als
-// lesbar meldet, die Zahl offener Meldungen unter feedback/ ohne done/,
-// aufgeteilt nach betrifft. Eine Prüfung, wer der Aufrufer ist, gibt es
+// lesbar meldet, die Zahl offener Meldungen unter feedback/ ohne done/. Seit
+// Task 222 nicht mehr nach betrifft aufgeteilt: Eine Meldung liegt in der
+// Collection des Projekts, das sie erledigen soll; alte offene Meldungen mit
+// betrifft zählen weiter mit. Eine Prüfung, wer der Aufrufer ist, gibt es
 // nicht: Die Sichtbarkeit folgt allein den Leserechten in Kephalaion. Die
+// Zählung liest nur Collections, die der Aufrufer ohnehin lesen darf; der
+// Grundsatz, dass niemand fremde Collections liest, gilt für die Zustellung
+// der Post. Die
 // eigene Collection fehlt (sie listet ListFeedback ganz), die öffentliche
 // <hub>:k-playbook ebenso — dort meldet niemand außer dem Admin.
 //
@@ -29,9 +34,6 @@ type FeedbackCollectionCount struct {
 	Address string `json:"address"`
 	// Open ist die Zahl der Meldungen mit status: offen unter feedback/.
 	Open int `json:"open"`
-	// ByBetrifft teilt Open nach betrifft auf; ein fehlender Wert zählt als
-	// „unbekannt“.
-	ByBetrifft map[string]int `json:"byBetrifft"`
 	// Unreadable ist die Zahl der Meldungen, deren Kopf der Node nicht lesen
 	// konnte; sie stecken in keiner Zahl darüber.
 	Unreadable int `json:"unreadable,omitempty"`
@@ -139,7 +141,7 @@ func countFeedback(ctx context.Context, sources []FeedbackSource) []FeedbackColl
 	}
 	counts := make([]FeedbackCollectionCount, 0, len(sources))
 	for _, source := range sources {
-		count := FeedbackCollectionCount{Address: source.Address, ByBetrifft: map[string]int{}}
+		count := FeedbackCollectionCount{Address: source.Address}
 		if source.Err != nil {
 			count.Error = source.Err.Error()
 			counts = append(counts, count)
@@ -166,12 +168,7 @@ func countFeedback(ctx context.Context, sources []FeedbackSource) []FeedbackColl
 			if status, _ := entry.Frontmatter["status"].(string); strings.TrimSpace(status) != FeedbackStatusOffen {
 				continue
 			}
-			betrifft, _ := entry.Frontmatter["betrifft"].(string)
-			if betrifft = strings.TrimSpace(betrifft); betrifft == "" {
-				betrifft = "unbekannt"
-			}
 			count.Open++
-			count.ByBetrifft[betrifft]++
 		}
 		counts = append(counts, count)
 	}

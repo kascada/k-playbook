@@ -60,7 +60,7 @@ func addBriefingTool(server *mcp.Server) {
 			"was beim Zusammenbau übergangen wurde, steht unter documents.always.problems. work: die eigenen offenen Tasks (nach Nummer) und aktiven Arbeitsstände (zuletzt geänderte zuerst) aus der Projekt-Collection " +
 			"mit Titel — und problem, wenn das Frontmatter nicht lesbar oder der Titel vermutlich an ‚ #‘ abgeschnitten " +
 			"ist —, je Liste höchstens 10 Einträge; total nennt je Liste die Zahl aller, den Rest liefert " +
-			"k_playbook_doc_list (kind tasks bzw. workbench) — und openFindings, die Zahl der offenen Befunde in queue/findings/ — offen heißt nicht in done/; " +
+			"k_playbook_doc_list (kind tasks bzw. workbench) — und openFindings, die Zahl der offenen Befunde in queue/findings/, und post.unread, die Zahl der neuen Nachrichten im eigenen Eingang user/<user>/inbox/ (ohne Titel und Inhalt; /k-post zeigt sie) — offen heißt nicht in done/; " +
 			"ist Kephalaion nicht nutzbar, steht available false mit message. projectDocs: der Einstieg der " +
 			"Projektdoku, der Verzeichnis-Verweis keph:/docs/ in der Collection des Projekts — gelesen mit " +
 			"Kephalaion list auf docs/ (recursive, frontmatter), nicht mit k_playbook_doc_read; zuerst docs/index.md, " +

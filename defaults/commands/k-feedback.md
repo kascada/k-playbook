@@ -1,10 +1,11 @@
 # k-feedback
 
 Zeigt und pflegt die Meldungen des Projekts: Fehler und Wünsche, die jemand anderes erledigen
-soll — an k-playbook, an Kephalaion oder am Projekt selbst. Ohne Argument listet er die
-eigenen offenen Meldungen und zählt die offenen in jeder anderen Collection, die du lesen
-darfst; mit einem Text legt er eine Meldung an, mit `done`, `ablehnen` oder `annehmen` und
-einer Nummer ändert er ihren Status.
+soll. Eine Meldung geht an die Collection des Projekts, das sie erledigen soll — an die
+eigene oder an eine andere, etwa die von k-playbook oder Kephalaion. Ohne Argument listet er
+die Meldungen der eigenen Collection und zählt die offenen in jeder anderen Collection, die du
+lesen darfst; mit einem Text legt er eine Meldung an, mit `done`, `ablehnen` oder `annehmen`
+und einer Nummer ändert er ihren Status.
 
 Eine Meldung ist kein Befund. Ein Befund ist belegtes Wissen über das Projekt und geht in die
 Wissensablage; eine Meldung wartet darauf, dass jemand anderes sie erledigt, und bleibt bis
@@ -13,8 +14,11 @@ hierher.
 
 Produces:
 
-- `keph:/feedback/<NNN>-<slug>.md` — eine neue Meldung, nur mit einem Text als Argument und
-  erst nach Bestätigung, angelegt über `k_playbook_feedback_create`.
+- `keph:/feedback/<NNN>-<slug>.md` — eine neue Meldung an die eigene Collection, nur mit einem
+  Text als Argument und erst nach Bestätigung, angelegt über `k_playbook_feedback_create`.
+- `keph:/queue/post/<id>.md` — eine neue Meldung an eine andere Collection, ebenso nur nach
+  Bestätigung; sie wartet im eigenen Ausgang, bis der Zusteller am Hub sie in `feedback/` der
+  Ziel-Collection bringt.
 - Der geänderte Status einer Meldung; erledigt und abgelehnt liegt sie danach unter
   `keph:/feedback/done/`.
 
@@ -24,9 +28,10 @@ Nichts sonst. Auf die Platte schreibt dieser Command nichts.
 
 include: _shared/erster-schritt.md
 
-Die Meldungen liegen als Dokumente unter `feedback/` in der Projekt-Collection, die erledigten
-und abgelehnten unter `feedback/done/` (`k-playbook:/guidelines/betrieb.md`, „Was wohin“). Ihr
-Format gehört Go. **Sie werden in diesem Command nie direkt gelesen und nie direkt
+Die Meldungen liegen als Dokumente unter `feedback/` in der Collection des Projekts, das sie
+erledigen soll, die erledigten und abgelehnten unter `feedback/done/`; an eine andere
+Collection warten sie bis zur Zustellung im eigenen Ausgang `queue/post/`
+(`k-playbook:/guidelines/betrieb.md`, „Was wohin“). Ihr Format gehört Go. **Sie werden in diesem Command nie direkt gelesen und nie direkt
 geschrieben** — weder über Kephalaion noch mit Read, Write oder Edit. Jede Auskunft und jede
 Änderung läuft über den Zugriffsweg unten.
 
@@ -43,8 +48,9 @@ Zugriffsweg, in dieser Reihenfolge, der erste verfügbare gewinnt:
    ist mit der Installation da. `k-playbook feedback --help` nennt die Flags.
 
 Beide Wege rufen dieselbe Fachlogik und geben dieselben Felder zurück: je Meldung `ref`,
-`number`, `revision`, `title`, `art`, `dringlichkeit`, `betrifft`, `status`, `body` und die
-Felder zur Herkunft.
+`number`, `revision`, `title`, `art`, `dringlichkeit`, `status`, `body`, der Umschlag (`sorte`,
+`id`, `ziel`, `absender`, `gesendet`, `zugestellt`) und die Felder zur Herkunft. Meldungen von
+früher tragen statt des Umschlags noch `betrifft`.
 
 ## Schritt 2 — Argument deuten
 
@@ -53,6 +59,7 @@ Felder zur Herkunft.
 | kein Argument | eigene Meldungen zeigen, darunter die Zählung (Schritt 3) |
 | `alle` | wie ohne Argument, dazu die erledigten und abgelehnten |
 | `neu` oder ein Text | Meldung anlegen (Schritt 4) |
+| `<hub>:<collection>` vor dem Text | Meldung an diese Ziel-Collection anlegen (Schritt 4) |
 | `done <nr>` | Status `erledigt` (Schritt 5) |
 | `ablehnen <nr>` | Status `abgelehnt` (Schritt 5) |
 | `annehmen <nr>` | Status `angenommen` (Schritt 5) |
@@ -63,45 +70,54 @@ Felder zur Herkunft.
 Rufe `k_playbook_feedback_list` mit `allCollections: true` auf, bei `alle` dazu
 `includeDone: true` — bzw. `k-playbook feedback list --all-collections` (`--all`).
 
-Zeige zuerst die eigenen Meldungen, nach Dringlichkeit geordnet (`hoch`, `mittel`, `niedrig`),
-innerhalb derselben nach Nummer. Je Meldung eine Zeile: Nummer, Art, Betreff, Status, Titel,
-etwa `#3 fehler · kephalaion · offen — Sync hängt nach Rename`. Den Text (`body`) zeigst du
+Zeige zuerst die Meldungen der eigenen Collection, nach Dringlichkeit geordnet (`hoch`,
+`mittel`, `niedrig`), innerhalb derselben nach Nummer. Je Meldung eine Zeile: Nummer, Art,
+Absender (`absender`, sonst `user`), Status, Titel, etwa
+`#3 fehler · vm:omni · offen — Sync hängt nach Rename`. Den Text (`body`) zeigst du
 nur, wenn der Nutzer nach einer Meldung fragt. Gibt es keine, sag das in einem Satz.
 
 Darunter die Zählung, wenn `collections` Einträge trägt: je Collection eine Zeile mit
-`address`, der Zahl offener Meldungen und der Aufteilung nach `betrifft`, etwa
-`vm:omni — 2 offen (kephalaion 1, k-playbook 1)`. Eine Collection mit `error` erscheint mit
+`address` und der Zahl offener Meldungen, etwa `vm:omni — 2 offen`. Eine Collection mit `error` erscheint mit
 diesem Fehler statt einer Zahl; `collectionsError` nennst du in einem Satz. Welche Collections
 dort stehen, entscheiden allein die Leserechte in Kephalaion; du filterst nichts weg und
 fügst nichts hinzu. Die Meldungen fremder Collections liest dieser Command nicht.
 
 ## Schritt 4 — Anlegen
 
-Der Text ist das, was gemeldet werden soll; bei `neu` ohne Text fragst du danach. Schlage aus
-dem Text vor:
+Der Text ist das, was gemeldet werden soll; bei `neu` ohne Text fragst du danach.
+
+**Ziel-Collection.** Steht vor dem Text ein Wort mit `:`, ist es die Ziel-Collection
+(`<hub>:<collection>`). Sonst fragst du immer danach — es gibt keinen stillen Standard auf die
+eigene Collection. Zur Auswahl stehen die lesbaren Collections aus Kephalaion `whoami` (je Hub
+`collections[].address`, ohne die öffentliche `<hub>:k-playbook`), dazu die eigene
+(`kephalaion.address`) und eine freie Eingabe. Die Ziel-Collection ist die des Projekts, das
+den Fehler beheben oder den Wunsch erfüllen soll. Liegt sie nicht in der eigenen Collection,
+sag dazu: Die Meldung wartet im eigenen Ausgang, bis der Zusteller am Hub sie zustellt.
+
+Schlage aus dem Text vor:
 
 - `title` — eine Zeile, die die Meldung ohne den Text erkennbar macht,
 - `art` — `fehler` oder `wunsch`,
 - `dringlichkeit` — `hoch`, `mittel` oder `niedrig`; `hoch` beim Fehler heißt, er blockiert
   die Arbeit,
-- `betrifft` — `k-playbook`, `kephalaion` oder `projekt`,
 - `body` — der Text in Markdown: was geschah, was erwartet war, wie es sich nachstellen lässt.
   Der Text des Nutzers geht dabei nicht verloren; ergänze ihn, schreib ihn nicht um.
 
 Zeige den Vorschlag und frage: „Passt das so, oder soll ich etwas anpassen?“ Erst nach der
 Bestätigung genau ein Aufruf:
 
-- **MCP:** `k_playbook_feedback_create` mit `title`, `art`, `dringlichkeit`, `betrifft`,
+- **MCP:** `k_playbook_feedback_create` mit `ziel`, `title`, `art`, `dringlichkeit`,
   `body`, `sitzung` (die Sitzungs-ID aus der Zeile `Sitzung:` des Briefings) und `modell`
   (deine Modell-ID); `client` nur, wenn du ihn kennst — sonst nimmt das Werkzeug den Namen aus
   der Initialisierung. Über MCP gilt die Meldung als von der KI.
-- **Subkommando:** `k-playbook feedback create --title … --art … --dringlichkeit …
-  --betrifft … --von ki --client <client> --modell <modell> --sitzung <sitzung>`, den Text auf
+- **Subkommando:** `k-playbook feedback create --ziel <hub>:<collection> --title … --art …
+  --dringlichkeit … --von ki --client <client> --modell <modell> --sitzung <sitzung>`, den Text auf
   stdin. Schreibt der Mensch die Meldung selbst in der Shell, nimmt er `--von mensch` ohne
   `--client` und `--modell`.
 
-User, Account, Version und Status `offen` setzt das Werkzeug; du schreibst sie nicht in den
-Text. Bestätige in einer Zeile: „Meldung angelegt: `<ref>`“.
+Umschlag, User, Account, Version und Status `offen` setzt das Werkzeug; du schreibst sie nicht
+in den Text. Bestätige in einer Zeile: bei `zugestellt: true` „Meldung angelegt: `<ref>`“,
+sonst „Meldung wartet im Ausgang auf den Zusteller: `<ref>`“.
 
 ## Schritt 5 — Status ändern
 
@@ -112,7 +128,9 @@ Sitzung gelistet, gib ihre `revision` als `since_revision` (`--since`) mit.
 
 Den Status ändert, wer in der Collection der Meldung arbeitet: der Meldende oder ein
 Empfänger mit einer Sitzung in diesem Projekt. Meldungen in fremden Collections ändert dieser
-Command nicht.
+Command nicht. Das Werkzeug prüft vorab die Rechte: Meldungen gehören meist anderen, und den
+Status zu ändern braucht `read`, `write` und `supersede` (oder einen Verzeichnis-Scope über
+`feedback/`).
 
 Bestätige in einer Zeile mit Nummer, neuem Status und `ref`.
 
@@ -120,6 +138,8 @@ Bestätige in einer Zeile mit Nummer, neuem Status und `ref`.
 
 - `invalid_input`: ein ungültiger Wert oder ein fehlendes Feld; die Meldung nennt alle.
   Korrigieren und erneut aufrufen, nichts wurde geschrieben.
+- `forbidden`: Dem Account fehlt ein Recht, meist `supersede`. Die Meldung nennt die Abhilfe;
+  gib sie weiter, nichts wurde geschrieben.
 - `not_found` oder eine mehrdeutige Nummer: die Liste zeigen und wählen lassen.
 - `foreign_change`: Die Meldung hat inzwischen jemand anderes geändert; nichts wurde
   geschrieben. Nicht still nachziehen — den Nutzer mit `revision` und `updatedAt` fragen.

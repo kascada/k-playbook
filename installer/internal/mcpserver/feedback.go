@@ -23,10 +23,10 @@ const (
 
 type feedbackCreateInput struct {
 	ProjectDir    string `json:"projectDir,omitempty" jsonschema:"Pflicht. Verzeichnis, ab dem aufwärts nach K-PLAYBOOK.yaml gesucht wird. Relative Pfade werden relativ zum Arbeitsverzeichnis des MCP-Servers aufgelöst."`
+	Ziel          string `json:"ziel" jsonschema:"Pflicht. Die Collection des Projekts, das die Meldung erledigen soll, als <hub>:<collection>, etwa vm:kephalaion-dev — die eigene (kephalaion.address) oder eine andere lesbare aus whoami. Kein Standard."`
 	Title         string `json:"title" jsonschema:"Pflicht. Der Titel der Meldung in einer Zeile; das Werkzeug setzt ihn in doppelte Anführungszeichen ins Frontmatter."`
 	Art           string `json:"art" jsonschema:"Pflicht. fehler oder wunsch."`
 	Dringlichkeit string `json:"dringlichkeit" jsonschema:"Pflicht. hoch, mittel oder niedrig; hoch beim Fehler heißt: er blockiert die Arbeit."`
-	Betrifft      string `json:"betrifft" jsonschema:"Pflicht. k-playbook, kephalaion oder projekt."`
 	Body          string `json:"body" jsonschema:"Pflicht. Der Text der Meldung in Markdown, ohne Frontmatter und ohne Überschrift: was geschah, was erwartet war, wie es sich nachstellen lässt."`
 	Sitzung       string `json:"sitzung" jsonschema:"Pflicht. Die Sitzungs-ID aus der Zeile Sitzung: des Briefings."`
 	Modell        string `json:"modell" jsonschema:"Pflicht. Die Modell-ID der Sitzung, etwa claude-opus-5-5."`
@@ -37,11 +37,10 @@ type feedbackListInput struct {
 	ProjectDir  string `json:"projectDir,omitempty" jsonschema:"Pflicht. Verzeichnis, ab dem aufwärts nach K-PLAYBOOK.yaml gesucht wird. Relative Pfade werden relativ zum Arbeitsverzeichnis des MCP-Servers aufgelöst."`
 	IncludeDone bool   `json:"includeDone,omitempty" jsonschema:"Nimmt die erledigten und abgelehnten Meldungen unter feedback/done/ mit auf. Ohne Angabe nur die übrigen."`
 	Art         string `json:"art,omitempty" jsonschema:"Nur Meldungen dieser Art: fehler oder wunsch."`
-	Betrifft    string `json:"betrifft,omitempty" jsonschema:"Nur Meldungen mit diesem Betreff: k-playbook, kephalaion oder projekt."`
 	Status      string `json:"status,omitempty" jsonschema:"Nur Meldungen mit diesem Status: offen, angenommen, erledigt oder abgelehnt; erledigt und abgelehnt suchen von selbst in feedback/done/."`
 	// AllCollections fragt alle Hubs nach den lesbaren Collections und liest
 	// in jeder feedback/; das dauert länger als die eigene Liste.
-	AllCollections bool `json:"allCollections,omitempty" jsonschema:"Zählt zusätzlich in jeder anderen Collection aller Hubs, die du lesen darfst (ohne die eigene und die öffentliche k-playbook), die offenen Meldungen: collections mit address, open, byBetrifft und bei einem Lesefehler error. Die Filter gelten dafür nicht."`
+	AllCollections bool `json:"allCollections,omitempty" jsonschema:"Zählt zusätzlich in jeder anderen Collection aller Hubs, die du lesen darfst (ohne die eigene und die öffentliche k-playbook), die offenen Meldungen: collections mit address, open und bei einem Lesefehler error. Die Filter gelten dafür nicht."`
 }
 
 type feedbackUpdateInput struct {
@@ -53,7 +52,7 @@ type feedbackUpdateInput struct {
 }
 
 // feedbackEnvelope ist die Antwortform der drei Werkzeuge. create trägt
-// ref, number, name, revision und feedback; list items (feedbackListEnvelope); update
+// ref, id, zugestellt, number, name, revision und feedback; list items (feedbackListEnvelope); update
 // feedback, from und changed. Bei foreign_change stehen revision,
 // sinceRevision und updatedAt der Meldung daneben.
 type feedbackEnvelope struct {
@@ -61,6 +60,8 @@ type feedbackEnvelope struct {
 	Tool          string            `json:"tool"`
 	ProjectDir    string            `json:"projectDir"`
 	Ref           string            `json:"ref,omitempty"`
+	ID            string            `json:"id,omitempty"`
+	Zugestellt    *bool             `json:"zugestellt,omitempty"`
 	Number        int               `json:"number,omitempty"`
 	Name          string            `json:"name,omitempty"`
 	Revision      int64             `json:"revision,omitempty"`
@@ -73,9 +74,10 @@ type feedbackEnvelope struct {
 }
 
 // feedbackHelp ist der gemeinsame Teil der Beschreibungen: Ablage und Codes.
-const feedbackHelp = " Meldungen liegen als Dokumente in der Kephalaion-Collection des Projekts (feedback/, erledigt und " +
-	"abgelehnt feedback/done/) und werden nur über diese Werkzeuge gelesen und geschrieben. kephalaion_unavailable " +
-	"heißt: Kephalaion ist nicht erreichbar, es gibt dann keine Meldungen und keinen Rückfall auf die Platte."
+const feedbackHelp = " Meldungen liegen als Dokumente in der Kephalaion-Collection des Projekts, das sie erledigen soll " +
+	"(feedback/, erledigt und abgelehnt feedback/done/), und werden nur über diese Werkzeuge gelesen und geschrieben. " +
+	"kephalaion_unavailable heißt: Kephalaion ist nicht erreichbar, es gibt dann keine Meldungen und keinen Rückfall " +
+	"auf die Platte."
 
 // feedbackWriteHelp ergänzt die Beschreibungen der schreibenden Werkzeuge.
 const feedbackWriteHelp = " outcome_unknown: Der Vorgang kann angekommen sein — nicht wiederholen, sondern mit " +
@@ -84,19 +86,23 @@ const feedbackWriteHelp = " outcome_unknown: Der Vorgang kann angekommen sein �
 func addFeedbackTools(server *mcp.Server) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: feedbackToolCreate,
-		Description: "Legt eine Meldung an — einen Fehler oder Wunsch, den jemand anderes erledigen soll (an k-playbook, " +
-			"Kephalaion oder das Projekt) —, mit der nächsten Nummer und fertigem Inhalt in einem Zug. Du lieferst title, " +
-			"art, dringlichkeit, betrifft, body, sitzung und modell; den Kopf baut das Werkzeug: von ki, client aus der " +
-			"clientInfo (oder dem Parameter client), user und account vom Kephalaion-Node, die k-playbook-Version, status " +
-			"offen. Ungültige Werte kommen gesammelt als invalid_input. Antwort: ref, number, name, revision, feedback." +
+		Description: "Legt eine Meldung an — einen Fehler oder Wunsch, den jemand anderes erledigen soll — und sendet " +
+			"sie an die Ziel-Collection ziel, die des Projekts, das sie erledigen soll. Ist ziel die eigene Collection, " +
+			"liegt sie sofort unter feedback/ mit der nächsten Nummer (zugestellt true); sonst wartet sie im eigenen " +
+			"Ausgang queue/post/, bis der Zusteller sie abholt (zugestellt false, number fehlt). Du lieferst ziel, title, " +
+			"art, dringlichkeit, body, sitzung und modell; den Kopf baut das Werkzeug: Umschlag (sorte feedback, id, " +
+			"absender, gesendet), von ki, client aus der clientInfo (oder dem Parameter client), user und account vom " +
+			"Kephalaion-Node, die k-playbook-Version, status offen. Ungültige Werte kommen gesammelt als invalid_input. " +
+			"Antwort: ref, id, zugestellt, number, name, revision, feedback. Dasselbe wie k_playbook_post_send mit sorte " +
+			"feedback." +
 			feedbackHelp + feedbackWriteHelp + " Hülle über `k-playbook feedback create`.",
 	}, feedbackCreateTool)
 	mcp.AddTool(server, &mcp.Tool{
 		Name: feedbackToolList,
 		Description: "Listet die Meldungen der eigenen Collection nach Nummer, mit Kopf, Text und revision (items). Ohne " +
-			"includeDone nur die unter feedback/; art, betrifft und status filtern. Mit allCollections dazu je anderer " +
-			"lesbarer Collection aller Hubs die Zahl offener Meldungen, aufgeteilt nach betrifft (collections: address, " +
-			"open, byBetrifft, error); eine Collection ohne feedback/ zählt 0, eine, die beim Lesen scheitert, steht mit " +
+			"includeDone nur die unter feedback/; art und status filtern. Mit allCollections dazu je anderer " +
+			"lesbarer Collection aller Hubs die Zahl offener Meldungen (collections: address, open, error); eine " +
+			"Collection ohne feedback/ zählt 0, eine, die beim Lesen scheitert, steht mit " +
 			"ihrem Fehler da. Wer liest, entscheiden allein die Leserechte in Kephalaion." + feedbackHelp +
 			" Hülle über `k-playbook feedback list`.",
 	}, feedbackListTool)
@@ -104,7 +110,9 @@ func addFeedbackTools(server *mcp.Server) {
 		Name: feedbackToolUpdate,
 		Description: "Setzt den Status einer Meldung der eigenen Collection, gewählt über ref oder number: erledigt " +
 			"und abgelehnt verschieben nach feedback/done/, offen und angenommen holen sie zurück; derselbe Status " +
-			"schreibt nichts (changed false). Sonst bleibt das Dokument, wie es ist. since_revision: weicht die Meldung " +
+			"schreibt nichts (changed false). Sonst bleibt das Dokument, wie es ist. Prüft vorab die Rechte (read, write " +
+			"und supersede oder ein Verzeichnis-Scope über feedback/), denn Meldungen gehören meist anderen; fehlt " +
+			"supersede, kommt forbidden mit Abhilfe, nichts geschrieben. since_revision: weicht die Meldung " +
 			"ab, ist das foreign_change mit revision und updatedAt, nichts geschrieben — nicht still nachziehen, sondern " +
 			"den Nutzer fragen. Antwort: feedback (mit neuem ref und revision), from, changed." + feedbackHelp +
 			feedbackWriteHelp + " Hülle über `k-playbook feedback update`.",
@@ -143,7 +151,7 @@ func feedbackCreateTool(ctx context.Context, req *mcp.CallToolRequest, input fee
 		return feedbackFailure(feedbackToolCreate, projectDir, projectDirErrorCode(err), err), nil, nil
 	}
 	created, err := project.CreateFeedback(ctx, projectDir, project.FeedbackCreateOptions{
-		Title: input.Title, Art: input.Art, Dringlichkeit: input.Dringlichkeit, Betrifft: input.Betrifft,
+		Ziel: input.Ziel, Title: input.Title, Art: input.Art, Dringlichkeit: input.Dringlichkeit,
 		Body: input.Body, Von: project.FeedbackVonKI, Client: feedbackClient(req, input.Client),
 		Modell: input.Modell, Sitzung: input.Sitzung,
 	})
@@ -151,7 +159,8 @@ func feedbackCreateTool(ctx context.Context, req *mcp.CallToolRequest, input fee
 		return feedbackFailure(feedbackToolCreate, projectDir, docErrorCode(err), err), nil, nil
 	}
 	return jsonToolResult(feedbackEnvelope{OK: true, Tool: feedbackToolCreate, ProjectDir: projectDir,
-		Ref: created.Ref, Number: created.Number, Name: created.Name, Revision: created.Revision,
+		Ref: created.Ref, ID: created.ID, Zugestellt: &created.Zugestellt, Number: created.Number, Name: created.Name,
+		Revision: created.Revision,
 		Feedback: &created.Feedback}, false), nil, nil
 }
 
@@ -161,7 +170,7 @@ func feedbackListTool(ctx context.Context, _ *mcp.CallToolRequest, input feedbac
 		return feedbackFailure(feedbackToolList, projectDir, projectDirErrorCode(err), err), nil, nil
 	}
 	listing, err := project.ListFeedback(ctx, projectDir, project.FeedbackListOptions{
-		IncludeDone: input.IncludeDone, Art: input.Art, Betrifft: input.Betrifft, Status: input.Status,
+		IncludeDone: input.IncludeDone, Art: input.Art, Status: input.Status,
 		AllCollections: input.AllCollections,
 	})
 	if err != nil {

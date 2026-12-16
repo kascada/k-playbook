@@ -16,16 +16,40 @@ func useFeedbackStore(t *testing.T) *kephtest.Store {
 	store := kephtest.New()
 	original, originalVersion := OpenFeedbackStore, FeedbackVersion
 	OpenFeedbackStore = func(string) (FeedbackStore, FeedbackIdentity, error) {
-		return store, FeedbackIdentity{User: "kamran", Account: "kamran-wsl", Address: "vm:k-playbook-dev"}, nil
+		return store, testPostIdentity(), nil
 	}
 	FeedbackVersion = func() string { return "v0.16.60" }
 	t.Cleanup(func() { OpenFeedbackStore, FeedbackVersion = original, originalVersion })
+	usePostClock(t)
 	return store
 }
 
+// testPostIdentity ist der Absender der Tests: alle Rechte auf die eigene
+// Collection.
+func testPostIdentity() FeedbackIdentity {
+	return FeedbackIdentity{User: "kamran", Account: "kamran-wsl", Address: "vm:k-playbook-dev",
+		Rights: []string{"read", "write", "supersede"}}
+}
+
+// testPostTime und testPostID sind Zeitpunkt und Kennung jeder Sendung der
+// Tests; usePostClock setzt sie fest.
+const (
+	testPostTime = "2026-12-16T20:00:00+01:00"
+	testPostID   = "01KCM5XV00" + "0000000000000000"
+)
+
+func usePostClock(t *testing.T) {
+	t.Helper()
+	originalNow, originalID := PostNow, newPostID
+	at, _ := time.Parse(time.RFC3339, testPostTime)
+	PostNow = func() time.Time { return at }
+	newPostID = func(time.Time) (string, error) { return testPostID, nil }
+	t.Cleanup(func() { PostNow, newPostID = originalNow, originalID })
+}
+
 func validFeedbackOptions() FeedbackCreateOptions {
-	return FeedbackCreateOptions{Title: "Sync hängt: Replica läuft nach #2", Art: "fehler", Dringlichkeit: "hoch",
-		Betrifft: "kephalaion", Body: "Was passiert ist.\n\nWas erwartet war.", Von: "ki", Client: "claude-code",
+	return FeedbackCreateOptions{Ziel: "vm:k-playbook-dev", Title: "Sync hängt: Replica läuft nach #2", Art: "fehler", Dringlichkeit: "hoch",
+		Body: "Was passiert ist.\n\nWas erwartet war.", Von: "ki", Client: "claude-code",
 		Modell: "claude-opus-5-5", Sitzung: "20261127-141205-619d6d"}
 }
 
@@ -86,8 +110,9 @@ func TestFeedbackCreateWeistUngueltigesAb(t *testing.T) {
 	ctx := context.Background()
 	cases := map[string]func(*FeedbackCreateOptions){
 		"art":                func(o *FeedbackCreateOptions) { o.Art = "bug" },
+		"ziel fehlt":         func(o *FeedbackCreateOptions) { o.Ziel = "" },
+		"ziel ohne hub":      func(o *FeedbackCreateOptions) { o.Ziel = "omni" },
 		"dringlichkeit":      func(o *FeedbackCreateOptions) { o.Dringlichkeit = "sofort" },
-		"betrifft":           func(o *FeedbackCreateOptions) { o.Betrifft = "omni" },
 		"von":                func(o *FeedbackCreateOptions) { o.Von = "" },
 		"title fehlt":        func(o *FeedbackCreateOptions) { o.Title = "  " },
 		"title mehrzeilig":   func(o *FeedbackCreateOptions) { o.Title = "a\nb" },
@@ -104,9 +129,9 @@ func TestFeedbackCreateWeistUngueltigesAb(t *testing.T) {
 		}
 	}
 	opts := validFeedbackOptions()
-	opts.Art, opts.Betrifft = "x", "y"
+	opts.Art, opts.Dringlichkeit = "x", "y"
 	_, err := CreateFeedback(ctx, "", opts)
-	if err == nil || !strings.Contains(err.Error(), "art") || !strings.Contains(err.Error(), "betrifft") {
+	if err == nil || !strings.Contains(err.Error(), "art") || !strings.Contains(err.Error(), "dringlichkeit") {
 		t.Errorf("Verstöße nicht gesammelt: %v", err)
 	}
 	if len(store.Docs) != 0 {
@@ -142,7 +167,9 @@ func TestFeedbackCreateLegtInEinemZugAn(t *testing.T) {
 	content, _ := store.Content("feedback/005-sync-haengt-replica-laeuft-nach-2.md")
 	want := "---\n" +
 		"title: \"Sync hängt: Replica läuft nach #2\"\n" +
-		"art: fehler\ndringlichkeit: hoch\nbetrifft: kephalaion\nstatus: offen\nvon: ki\n" +
+		"sorte: feedback\nid: " + testPostID + "\nziel: \"vm:k-playbook-dev\"\nabsender: \"vm:k-playbook-dev\"\n" +
+		"gesendet: \"" + testPostTime + "\"\nzugestellt: \"" + testPostTime + "\"\n" +
+		"art: fehler\ndringlichkeit: hoch\nstatus: offen\nvon: ki\n" +
 		"user: \"kamran\"\naccount: \"kamran-wsl\"\nclient: \"claude-code\"\nmodell: \"claude-opus-5-5\"\n" +
 		"sitzung: \"20261127-141205-619d6d\"\nversion: \"v0.16.60\"\n" +
 		"---\n\n# Meldung 005 — Sync hängt: Replica läuft nach #2\n\nWas passiert ist.\n\nWas erwartet war.\n"
@@ -236,11 +263,6 @@ func TestFeedbackListFiltert(t *testing.T) {
 	list = listing.Items
 	if len(list) != 1 || list[0].Number != 3 {
 		t.Errorf("status erledigt: %+v", list)
-	}
-	listing, _ = ListFeedback(ctx, "", FeedbackListOptions{Betrifft: "k-playbook"})
-	list = listing.Items
-	if len(list) != 1 || list[0].Number != 2 {
-		t.Errorf("betrifft: %+v", list)
 	}
 	_, err = ListFeedback(ctx, "", FeedbackListOptions{Status: "zu"})
 	wantCode(t, err, DocCodeInvalidInput)

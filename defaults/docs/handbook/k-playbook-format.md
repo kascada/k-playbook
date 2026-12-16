@@ -60,7 +60,9 @@ The configuration names no paths. All locations derive from the project root, th
 | completed tasks | `keph:/user/<user>/tasks/done/` — in the project collection |
 | findings | `keph:/queue/findings/` — in the project collection |
 | project todos | `todos/` in the project collection |
-| reports (bugs and wishes someone else is to handle) | `keph:/feedback/` — in the project collection, handled and rejected ones under `keph:/feedback/done/`; only through `k_playbook_feedback_*`, `k-playbook feedback` and `/k-feedback` |
+| reports (bugs and wishes someone else is to handle) | `keph:/feedback/` — in the collection of the project that is to handle them, also delivered from other collections; handled and rejected ones under `keph:/feedback/done/`; only through `k_playbook_feedback_*`, `k-playbook feedback` and `/k-feedback` |
+| post outbox | `keph:/queue/post/<id>.md` — in the sender's collection, one document per message or report to another collection, waiting for the deliverer on the hub; what can neither be delivered nor returned under `keph:/queue/post/unzustellbar/`; only through `k_playbook_post_*`, `k-playbook post`, `/k-post` and `/k-feedback` |
+| inbox of a person | `keph:/user/<user>/inbox/<nnn>-<slug>.md` — in the target collection, filed messages under `inbox/done/`; visible to everyone who may read the collection; only through `k_playbook_post_*`, `k-playbook post` and `/k-post`. The post needs `read`, `write` and `supersede` on the collection; whoever has `supersede` can change someone else's inbox as well, as with findings and tasks |
 | version sources | `keph:/k-playbook/inventory.md` — in the project collection, settings in the frontmatter |
 
 A key whose value is always the same would only be a source of errors.

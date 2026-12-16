@@ -13,20 +13,23 @@ import (
 )
 
 // Die Meldungen des Projekts (Task 198): Fehler und Wünsche, die jemand
-// anderes erledigen soll — an k-playbook, an Kephalaion oder am Projekt
-// selbst. Jede Meldung ist ein Dokument feedback/<NNN>-<slug>.md in der
-// Collection des Projekts, projektweit, nicht im Userbereich; erledigte und
-// abgelehnte liegen unter feedback/done/. Eine Meldung ist kein Befund: Sie
+// anderes erledigen soll — das Projekt der Collection, in der sie liegen.
+// Jede Meldung ist ein Dokument feedback/<NNN>-<slug>.md in der Collection,
+// projektweit, nicht im Userbereich; erledigte und abgelehnte liegen unter
+// feedback/done/. Seit Task 222 ist eine Meldung eine Sendung der Post
+// (post.go): Sie trägt den Umschlag mit sorte feedback und geht an eine
+// Ziel-Collection — die eigene direkt, eine andere über den Ausgang. Eine Meldung ist kein Befund: Sie
 // wartet nicht in der Queue auf die Einordnung, sondern bleibt liegen, bis
 // jemand sie erledigt.
 //
 // Das Format gehört Go wie bei den Todos: gelesen und geschrieben wird es
 // allein hier, über MCP (k_playbook_feedback_*), das Subkommando
 // `k-playbook feedback` und /k-feedback. Den Kopf baut das Programm: Die
-// Sitzung liefert Titel, Art, Dringlichkeit, Betreff und Text; user und
-// account kommen vom Node, version ist die eigene, status beginnt bei offen,
-// von, client, modell und sitzung sind ausdrückliche Parameter — nie freier
-// Text im Rumpf.
+// Sitzung liefert Ziel, Titel, Art, Dringlichkeit und Text; Umschlag, user
+// und account kommen vom Programm und vom Node, version ist die eigene,
+// status beginnt bei offen, von, client, modell und sitzung sind
+// ausdrückliche Parameter — nie freier Text im Rumpf. Das Feld betrifft
+// früherer Meldungen wird gelesen, aber nicht mehr geschrieben.
 
 // FeedbackKindName ist die Sorte der Meldungen in der Sorten-Tabelle DocKinds.
 const FeedbackKindName = "feedback"
@@ -35,7 +38,6 @@ const FeedbackKindName = "feedback"
 var (
 	FeedbackArten           = []string{"fehler", "wunsch"}
 	FeedbackDringlichkeiten = []string{"hoch", "mittel", "niedrig"}
-	FeedbackBetreffe        = []string{"k-playbook", "kephalaion", "projekt"}
 	FeedbackStatus          = []string{"offen", "angenommen", "erledigt", "abgelehnt"}
 	FeedbackVon             = []string{"ki", "mensch"}
 )
@@ -56,17 +58,6 @@ const (
 	feedbackMaxShortName   = 40
 )
 
-// feedbackFieldOrder sind die Felder des Kopfs in der Reihenfolge, in der sie
-// geschrieben werden.
-var feedbackFieldOrder = []string{"title", "art", "dringlichkeit", "betrifft", "status", "von", "user", "account",
-	"client", "modell", "sitzung", "version"}
-
-// feedbackQuoted sind die Felder mit freiem Text: Sie stehen immer in
-// doppelten Anführungszeichen (Regel aus tasks.md, „Kopf“). Die
-// Aufzählungsfelder bleiben ohne.
-var feedbackQuoted = map[string]bool{"title": true, "user": true, "account": true, "client": true, "modell": true,
-	"sitzung": true, "version": true}
-
 // Feedback ist eine Meldung, wie alle Zugriffswege sie ausgeben.
 type Feedback struct {
 	// Ref ist der keph:-Verweis, Name der Dateiname, Number die Nummer darin.
@@ -77,18 +68,21 @@ type Feedback struct {
 	Done     bool  `json:"done"`
 	Revision int64 `json:"revision,omitempty"`
 
-	Title         string `json:"title"`
+	Title string `json:"title"`
+	// PostEnvelope ist der Umschlag (Task 222); alte Meldungen haben keinen.
+	PostEnvelope
 	Art           string `json:"art"`
 	Dringlichkeit string `json:"dringlichkeit"`
-	Betrifft      string `json:"betrifft"`
-	Status        string `json:"status"`
-	Von           string `json:"von"`
-	User          string `json:"user,omitempty"`
-	Account       string `json:"account,omitempty"`
-	Client        string `json:"client,omitempty"`
-	Modell        string `json:"modell,omitempty"`
-	Sitzung       string `json:"sitzung,omitempty"`
-	Version       string `json:"version,omitempty"`
+	// Betrifft steht nur in Meldungen von vor Task 222.
+	Betrifft string `json:"betrifft,omitempty"`
+	Status   string `json:"status"`
+	Von      string `json:"von"`
+	User     string `json:"user,omitempty"`
+	Account  string `json:"account,omitempty"`
+	Client   string `json:"client,omitempty"`
+	Modell   string `json:"modell,omitempty"`
+	Sitzung  string `json:"sitzung,omitempty"`
+	Version  string `json:"version,omitempty"`
 
 	// Created und Updated sind die Stempel von Kephalaion (Datum und Zeit).
 	Created string `json:"created,omitempty"`
@@ -109,8 +103,9 @@ type feedbackDoc struct {
 	problem string
 }
 
-// feedbackHeading erkennt die Überschrift, die composeFeedbackDoc setzt.
-var feedbackHeading = regexp.MustCompile(`^# Meldung [0-9]+ — `)
+// feedbackHeading erkennt die Überschrift, die composePostDoc setzt: Meldung
+// oder Nachricht, mit Nummer oder im Ausgang ohne.
+var feedbackHeading = regexp.MustCompile(`^# (Meldung|Nachricht)( [0-9]+)? — `)
 
 // feedbackKeyLine erkennt eine Zeile, die ein Feld der obersten Ebene beginnt.
 var feedbackKeyLine = regexp.MustCompile(`^([A-Za-z0-9_][A-Za-z0-9_.-]*)\s*:`)
@@ -130,6 +125,7 @@ func checkFeedbackEnum(field, value string, allowed []string) error {
 
 // checkFeedbackFields prüft einen Kopf vor dem Schreiben: Titel, die
 // Aufzählungen und die Regel, dass client und modell nur bei von: ki stehen.
+// Den Umschlag prüft CheckPostEnvelope.
 // Mehrere Verstöße kommen gesammelt.
 func checkFeedbackFields(f Feedback) error {
 	var problems []string
@@ -145,7 +141,6 @@ func checkFeedbackFields(f Feedback) error {
 	}
 	add(checkFeedbackEnum("art", f.Art, FeedbackArten))
 	add(checkFeedbackEnum("dringlichkeit", f.Dringlichkeit, FeedbackDringlichkeiten))
-	add(checkFeedbackEnum("betrifft", f.Betrifft, FeedbackBetreffe))
 	add(checkFeedbackEnum("status", f.Status, FeedbackStatus))
 	add(checkFeedbackEnum("von", f.Von, FeedbackVon))
 	if f.Von == FeedbackVonMensch && (f.Client != "" || f.Modell != "") {
@@ -165,38 +160,23 @@ func checkFeedbackFields(f Feedback) error {
 
 // feedbackValues sind die Felder des Kopfs einer Meldung als Abbildung.
 func feedbackValues(f Feedback) map[string]string {
-	return map[string]string{
+	values := envelopeValues(f.PostEnvelope)
+	for key, value := range map[string]string{
 		"title": f.Title, "art": f.Art, "dringlichkeit": f.Dringlichkeit, "betrifft": f.Betrifft,
 		"status": f.Status, "von": f.Von, "user": f.User, "account": f.Account, "client": f.Client,
 		"modell": f.Modell, "sitzung": f.Sitzung, "version": f.Version,
+	} {
+		values[key] = value
 	}
+	return values
 }
 
 // composeFeedbackDoc baut den Inhalt einer Meldung: Kopf in fester
-// Reihenfolge, die Überschrift „# Meldung <NNN> — <Titel>“ und der Text.
-// Leere Felder fallen weg; extra hängt unverändert hinter den eigenen. Die
-// Datei endet mit genau einem Zeilenumbruch.
+// Reihenfolge, die Überschrift „# Meldung <NNN> — <Titel>“ und der Text
+// (composePostDoc). Leere Felder fallen weg; extra hängt unverändert hinter
+// den eigenen. Die Datei endet mit genau einem Zeilenumbruch.
 func composeFeedbackDoc(number string, fields map[string]string, extra []string, body string) string {
-	var b strings.Builder
-	b.WriteString("---\n")
-	for _, key := range feedbackFieldOrder {
-		value := strings.TrimSpace(fields[key])
-		if value == "" {
-			continue
-		}
-		if feedbackQuoted[key] {
-			value = quoteYAMLTitle(value)
-		}
-		b.WriteString(key + ": " + value + "\n")
-	}
-	for _, line := range extra {
-		b.WriteString(line + "\n")
-	}
-	b.WriteString("---\n\n# Meldung " + number + " — " + strings.TrimSpace(fields["title"]) + "\n")
-	if text := strings.TrimSpace(strings.ReplaceAll(body, "\r\n", "\n")); text != "" {
-		b.WriteString("\n" + text + "\n")
-	}
-	return b.String()
+	return composePostDoc(number, fields, extra, body)
 }
 
 // parseFeedbackDoc zerlegt den Inhalt einer Meldung. Ein Kopf, den yamllite
@@ -239,7 +219,7 @@ func parseFeedbackDoc(content string) feedbackDoc {
 		return doc
 	}
 	known := map[string]bool{}
-	for _, key := range feedbackFieldOrder {
+	for _, key := range postFieldOrder {
 		known[key] = true
 		doc.fields[key] = strings.TrimSpace(root.Get(key).Str())
 	}
@@ -272,8 +252,9 @@ func feedbackBody(text string) string {
 func feedbackFromDoc(doc feedbackDoc) Feedback {
 	f := doc.fields
 	return Feedback{
-		Title: f["title"], Art: f["art"], Dringlichkeit: f["dringlichkeit"], Betrifft: f["betrifft"],
-		Status: f["status"], Von: f["von"], User: f["user"], Account: f["account"], Client: f["client"],
+		Title: f["title"], PostEnvelope: envelopeFromFields(f), Art: f["art"], Dringlichkeit: f["dringlichkeit"],
+		Betrifft: f["betrifft"],
+		Status:   f["status"], Von: f["von"], User: f["user"], Account: f["account"], Client: f["client"],
 		Modell: f["modell"], Sitzung: f["sitzung"], Version: f["version"], Body: doc.body, Problem: doc.problem,
 	}
 }
@@ -298,17 +279,22 @@ func feedbackShortName(title string) string {
 
 // FeedbackIdentity sind die Angaben, die das Programm über den Meldenden
 // selbst kennt: User und Account vom Node, die Adresse der eigenen
-// Collection.
+// Collection und die Rechte darauf, wie whoami sie nennt — Rights samt
+// Scopes, Dirs die Verzeichnis-Scopes ohne „/“ am Ende. Meldungen und Post
+// teilen sie.
 type FeedbackIdentity struct {
 	User    string
 	Account string
 	Address string
+	Rights  []string
+	Dirs    []string
 }
 
-// FeedbackStore sind die Aufrufe an Kephalaion, die die Meldungen brauchen;
-// *kephalaion.Client erfüllt sie, Tests setzen kephtest.Store ein.
+// FeedbackStore sind die Aufrufe an Kephalaion, die Meldungen und Post
+// brauchen; *kephalaion.Client erfüllt sie, Tests setzen kephtest.Store ein.
 type FeedbackStore interface {
 	DocStore
+	Delete(ctx context.Context, name string, baseRevision int64) (kephalaion.Document, error)
 }
 
 // OpenFeedbackStore öffnet den Zugang zur Collection des Projekts;
@@ -321,7 +307,8 @@ var OpenFeedbackStore = func(projectDir string) (FeedbackStore, FeedbackIdentity
 	if err != nil {
 		return nil, FeedbackIdentity{}, err
 	}
-	return client, FeedbackIdentity{User: user, Account: status.Account, Address: status.Address}, nil
+	return client, FeedbackIdentity{User: user, Account: status.Account, Address: status.Address,
+		Rights: status.Rights, Dirs: status.Dirs}, nil
 }
 
 // feedbackAccess ist der geöffnete Zugang: Store, Sorte, Nummernvergabe der
@@ -373,17 +360,19 @@ var FeedbackVersion = func() string {
 	return "unbekannt"
 }
 
-// FeedbackCreateOptions sind die Eingaben von CreateFeedback. Title, Art,
-// Dringlichkeit, Betrifft und Body liefert die Sitzung; Von, Client, Modell
-// und Sitzung setzt der Zugriffsweg (MCP: von ki, client aus clientInfo,
-// sonst als Parameter). Bei von: ki sind Client, Modell und Sitzung Pflicht,
-// bei von: mensch stehen Client und Modell nicht da und Sitzung ist
-// wahlweise. User, Account, Version und Status setzt CreateFeedback selbst.
+// FeedbackCreateOptions sind die Eingaben von CreateFeedback. Ziel, Title,
+// Art, Dringlichkeit und Body liefert die Sitzung; Von, Client, Modell und
+// Sitzung setzt der Zugriffsweg (MCP: von ki, client aus clientInfo, sonst
+// als Parameter). Bei von: ki sind Client, Modell und Sitzung Pflicht, bei
+// von: mensch stehen Client und Modell nicht da und Sitzung ist wahlweise.
+// Umschlag, User, Account, Version und Status setzt das Programm. Ziel ist
+// Pflicht: die Collection-Adresse des Projekts, das die Meldung erledigen
+// soll — kein stiller Standard auf die eigene.
 type FeedbackCreateOptions struct {
+	Ziel          string
 	Title         string
 	Art           string
 	Dringlichkeit string
-	Betrifft      string
 	Body          string
 	Von           string
 	Client        string
@@ -391,67 +380,68 @@ type FeedbackCreateOptions struct {
 	Sitzung       string
 }
 
-// FeedbackCreated ist die Antwort von CreateFeedback.
+// FeedbackCreated ist die Antwort von CreateFeedback. Zugestellt ist wahr,
+// wenn die Meldung direkt in feedback/ der eigenen Collection liegt; sonst
+// wartet sie im Ausgang (Ref unter queue/post/, Number 0).
 type FeedbackCreated struct {
-	Ref      string   `json:"ref"`
-	Number   int      `json:"number"`
-	Name     string   `json:"name"`
-	Revision int64    `json:"revision"`
-	Feedback Feedback `json:"feedback"`
+	Ref        string   `json:"ref"`
+	ID         string   `json:"id"`
+	Zugestellt bool     `json:"zugestellt"`
+	Number     int      `json:"number,omitempty"`
+	Name       string   `json:"name"`
+	Revision   int64    `json:"revision"`
+	Feedback   Feedback `json:"feedback"`
 }
 
-// CreateFeedback legt eine Meldung mit der nächsten Nummer aus feedback/
-// samt done/ an, mit fertigem Inhalt in einem Zug — ein leeres
-// Zwischendokument gibt es nicht. Ist der Name belegt, versucht es die
-// nächste Nummer; ein offener Ausgang zieht nie die nächste Nummer.
+// CreateFeedback sendet eine Meldung über die Post (SendPost): an die eigene
+// Collection direkt nach feedback/ mit der nächsten Nummer aus feedback/
+// samt done/, an eine andere in den Ausgang queue/post/. Ein offener Ausgang
+// zieht nie die nächste Nummer.
 func CreateFeedback(ctx context.Context, projectDir string, opts FeedbackCreateOptions) (FeedbackCreated, error) {
-	f := Feedback{
-		Title: strings.TrimSpace(opts.Title), Art: strings.TrimSpace(opts.Art),
-		Dringlichkeit: strings.TrimSpace(opts.Dringlichkeit), Betrifft: strings.TrimSpace(opts.Betrifft),
-		Status: FeedbackStatusOffen, Von: strings.TrimSpace(opts.Von), Client: strings.TrimSpace(opts.Client),
-		Modell: strings.TrimSpace(opts.Modell), Sitzung: strings.TrimSpace(opts.Sitzung),
-		Body: strings.TrimSpace(strings.ReplaceAll(opts.Body, "\r\n", "\n")),
+	if strings.TrimSpace(opts.Ziel) == "" {
+		return FeedbackCreated{}, docRefErrorf(DocCodeInvalidInput,
+			"ziel fehlt: die Collection-Adresse <hub>:<collection> des Projekts, das die Meldung erledigen soll")
 	}
-	if err := checkFeedbackFields(f); err != nil {
-		return FeedbackCreated{}, err
-	}
-	if f.Body == "" {
-		return FeedbackCreated{}, docRefErrorf(DocCodeInvalidInput, "body fehlt: eine Meldung braucht einen Text")
-	}
-	if f.Von == FeedbackVonKI {
-		var missing []string
-		for _, field := range []struct{ name, value string }{{"client", f.Client}, {"modell", f.Modell}, {"sitzung", f.Sitzung}} {
-			if field.value == "" {
-				missing = append(missing, field.name)
-			}
-		}
-		if len(missing) > 0 {
-			return FeedbackCreated{}, docRefErrorf(DocCodeInvalidInput,
-				"bei von: ki fehlt %s — eine Sitzung nennt Client, Modell und die Sitzung aus der Zeile Sitzung: des Briefings",
-				strings.Join(missing, ", "))
-		}
-	}
-	access, err := openFeedback(projectDir)
+	sent, err := SendPost(ctx, projectDir, PostSendOptions{Sorte: PostSorteFeedback, Ziel: opts.Ziel,
+		Title: opts.Title, Body: opts.Body, Art: opts.Art, Dringlichkeit: opts.Dringlichkeit, Von: opts.Von,
+		Client: opts.Client, Modell: opts.Modell, Sitzung: opts.Sitzung})
 	if err != nil {
 		return FeedbackCreated{}, err
 	}
-	f.User, f.Account, f.Version = access.identity.User, access.identity.Account, FeedbackVersion()
-	if err := checkFeedbackFields(f); err != nil {
-		return FeedbackCreated{}, err
+	return FeedbackCreated{Ref: sent.Ref, ID: sent.ID, Zugestellt: sent.Zugestellt, Number: sent.Number,
+		Name: sent.Name, Revision: sent.Revision, Feedback: feedbackFromPost(sent.Post)}, nil
+}
+
+// feedbackFromPost ist eine gesendete Meldung in der Form der
+// Feedback-Werkzeuge.
+func feedbackFromPost(p Post) Feedback {
+	return Feedback{Ref: p.Ref, Name: p.Name, Number: p.Number, Done: p.Done, Revision: p.Revision, Title: p.Title,
+		PostEnvelope: p.PostEnvelope, Art: p.Art, Dringlichkeit: p.Dringlichkeit, Status: p.Status, Von: p.Von,
+		User: p.User, Account: p.Account, Client: p.Client, Modell: p.Modell, Sitzung: p.Sitzung,
+		Version: p.Version, Created: p.Created, Updated: p.Updated, Body: p.Body, Problem: p.Problem}
+}
+
+// stampDoc übernimmt die Stempel von Kephalaion in eine Sendung.
+func stampDoc(p *Post, created, updated *kephalaion.Stamp) {
+	if created != nil {
+		p.Created = created.At
 	}
-	fields := feedbackValues(f)
-	created, doc, err := access.docs.createNumberedWith(ctx, access.kind, access.kind.Dir, feedbackShortName(f.Title),
-		func(number int) string { return composeFeedbackDoc(fmt.Sprintf("%03d", number), fields, nil, f.Body) },
-		feedbackKephError)
-	if err != nil {
-		return FeedbackCreated{}, err
+	if updated != nil {
+		p.Updated = updated.At
 	}
-	f.Ref, f.Name, f.Number, f.Revision = created.Ref, created.Name, created.Number, doc.Revision
-	if doc.Created != nil {
-		f.Created = doc.Created.At
+}
+
+// postKephError übersetzt einen Fehler von Kephalaion wie kephError, mit dem
+// Ausweg der Post bei offenem Ausgang.
+func postKephError(err error) error {
+	var refErr *DocRefError
+	if errors.As(err, &refErr) {
+		return err
 	}
-	if doc.Updated != nil {
-		f.Updated = doc.Updated.At
+	if kephalaion.ErrorCode(err) == kephalaion.CodeOutcomeUnknown {
+		return &DocRefError{Code: DocCodeOutcomeUnknown, err: fmt.Errorf(
+			"%w Nachsehen mit k_playbook_post_list (includeDone, bzw. ausgang) oder k_playbook_feedback_list, ob die "+
+				"Sendung angekommen ist; nicht noch einmal senden", err)}
 	}
-	return FeedbackCreated{Ref: created.Ref, Number: created.Number, Name: created.Name, Revision: doc.Revision, Feedback: f}, nil
+	return kephError(err)
 }

@@ -94,6 +94,9 @@ type Status struct {
 	Rights []string `json:"rights,omitempty"`
 	// Scopes sind die Scopes darunter: vendor/<name> und dir <pfad>/.
 	Scopes []string `json:"scopes,omitempty"`
+	// Dirs sind die Verzeichnis-Scopes als Liste der Verzeichnisnamen ohne
+	// „/“ am Ende, wie whoami sie unter dirs nennt; nur bei ok.
+	Dirs []string `json:"dirs,omitempty"`
 	// User ist der User hinter dem Account; nur bei ok.
 	User string `json:"user,omitempty"`
 	// Node ist der Name dieses Nodes am Hub.
@@ -295,6 +298,9 @@ func evaluate(status *Status, binding Binding, reply *whoamiOutput) {
 		status.State, status.OK = StateOK, true
 		status.Rights = append([]string{}, c.Rights...)
 		status.Scopes = scopes(c.Rights)
+		if len(c.Dirs) > 0 {
+			status.Dirs = append([]string{}, c.Dirs...)
+		}
 		status.Message = fmt.Sprintf("Angemeldet als %s (User %s); %s ist lesbar.", entry.Account, entry.User, status.Address)
 		return
 	}

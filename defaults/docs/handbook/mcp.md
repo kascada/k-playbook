@@ -306,9 +306,14 @@ then nothing is written and the interface says so.
 | `k_playbook_todo_add` | add a todo with required title, optional summary/text and assign the next id |
 | `k_playbook_todo_update` | change title, summary or text, tick a todo off, reopen it, or set, change or remove its origin (`origin`; `""` removes it) |
 | `k_playbook_todo_delete` | remove a todo permanently |
-| `k_playbook_feedback_create` | create a report -- a bug or wish someone else is to handle, about k-playbook, Kephalaion or the project -- under `feedback/` of the project collection (task 198): from `title`, `art`, `dringlichkeit`, `betrifft`, `body`, `sitzung`, `modell` and optionally `client` it takes the next number and creates the document with the finished head in one write; `von` is always `ki`, `client` falls back to the `clientInfo` of the initialization, `user` and `account` come from the node, `version` is the program's own, `status` starts at `offen`; answer: `ref`, `number`, `name`, `revision`, `feedback` ([below](#feedback-contract)) |
-| `k_playbook_feedback_list` | list the reports of the own collection by number with head, text and `revision` (`items`); without `includeDone` only those under `feedback/`; `art`, `betrifft` and `status` filter; with `allCollections` also, per other collection of every hub the account of that hub may read (not the own one, not the public `<hub>:k-playbook`), the number of open reports split by `betrifft` (`collections`: `address`, `open`, `byBetrifft`, `error`) |
-| `k_playbook_feedback_update` | set the `status` of a report of the own collection, chosen by `ref` or `number`: `erledigt` and `abgelehnt` move it to `feedback/done/`, `offen` and `angenommen` bring it back; the same status writes nothing (`changed: false`); optional `since_revision`, a different revision is `foreign_change`; answer: `feedback` (new `ref` and `revision`), `from`, `changed` |
+| `k_playbook_feedback_create` | send a report -- a bug or wish someone else is to handle -- to the collection of the project that is to handle it (task 198, since task 222 through the post): from `ziel` (required, `<hub>:<collection>`, no default), `title`, `art`, `dringlichkeit`, `body`, `sitzung`, `modell` and optionally `client`; to the own collection it takes the next number under `feedback/` and creates the document with the finished head in one write (`zugestellt: true`), to another collection it waits as `queue/post/<id>.md` in the own outbox (`zugestellt: false`); `von` is always `ki`, `client` falls back to the `clientInfo` of the initialization, `user` and `account` come from the node, `version` is the program's own, `status` starts at `offen`; answer: `ref`, `id`, `zugestellt`, `number`, `name`, `revision`, `feedback` ([below](#feedback-contract)) |
+| `k_playbook_feedback_list` | list the reports of the own collection by number with head, text and `revision` (`items`); without `includeDone` only those under `feedback/`; `art` and `status` filter; with `allCollections` also, per other collection of every hub the account of that hub may read (not the own one, not the public `<hub>:k-playbook`), the number of open reports (`collections`: `address`, `open`, `error`) |
+| `k_playbook_feedback_update` | set the `status` of a report of the own collection, chosen by `ref` or `number`: `erledigt` and `abgelehnt` move it to `feedback/done/`, `offen` and `angenommen` bring it back; the same status writes nothing (`changed: false`); checks the rights first (`read`, `write`, `supersede`, [below](#post-contract)), a missing one is `forbidden`; optional `since_revision`, a different revision is `foreign_change`; answer: `feedback` (new `ref` and `revision`), `from`, `changed` |
+| `k_playbook_post_send` | send a message to a person (`sorte: nachricht`, `an` = user) or a report to a project (`sorte: feedback`, with `art` and `dringlichkeit`) (task 222): to the own collection (`ziel` empty or the own address) directly into `user/<an>/inbox/` or `feedback/` with the next number of the target (`zugestellt: true`), a message to another user after checking the rights; otherwise as `queue/post/<id>.md` into the own outbox until the deliverer collects it (`zugestellt: false`); the tool sets envelope and origin; answer: `ref`, `id`, `zugestellt`, `number`, `name`, `revision`, `post` ([below](#post-contract)) |
+| `k_playbook_post_list` | list the own inbox `user/<user>/inbox/` without text, new messages first, by number (`items`, `unread`); `includeDone` adds those filed under `inbox/done/`; with `ausgang` instead the sendings waiting in the own outbox `queue/post/` |
+| `k_playbook_post_read` | read one message with text (`post.body`): in the own inbox by `number` or `ref`, in the outbox by `ref`; a reference into someone else's inbox is `foreign_user` |
+| `k_playbook_post_done` | file a message of the own inbox under `inbox/done/` by `number` or `ref`; checks the rights first; optional `since_revision`; answer: `post`, `from`, `changed` |
+| `k_playbook_post_delete` | delete a message of the own inbox, or withdraw a waiting sending from the outbox by its `ref`; checks the rights first; optional `since_revision`; answer: `post`, `from`, `deleted` |
 | `k_playbook_doc_read` | read what lies behind a reference (`ref`) in the prefix scheme: `project:/…` a file of the project, `keph:/…` a document of the project's collection through the node (`~` for the own user), `k-playbook:/…` local and shipped already resolved against each other -- `/instructions/…`, `/reviews/…`, `/guidelines/…` (shipped only) and `/commands/…` (a separate command text, if the assistant's command file explicitly points to it; some command files contain the complete instructions); a reference ending in `/` assembles the directory into one text, today only `k-playbook:/instructions/always/`; include lines are inserted unless `includes: false`; `lines` (`from-to`) or `section` (a heading line) return only part of a single file; the answer carries `totalLines` and, for `keph:`, `revision` |
 | `k_playbook_doc_create` | create an empty numbered document of a kind (`tasks`, `workbench`, `findings`, `docs`, `einordnung`) in the project's Kephalaion collection; returns its `keph:` reference with the real user name |
 | `k_playbook_task_create` | create a task in one step (task 178): from `title`, `name` (short name) and `body` (Markdown without frontmatter and without the H1) it takes the next number like `doc_create`, builds the document (frontmatter with `title` in double quotes, `# Task <NNN> — <Title>`, body), checks the structure, and creates it with the finished content in one write -- no empty intermediate document; `dryRun` returns the rendered text with `<NNN>` instead of the number and creates nothing, `noIntent` lifts the duty to have an `## Intent`, `rigor: light` writes `rigor: light` as the second frontmatter line after `title` (the lean flow of `/k-task-create`, `/k-task-refine` and `/k-task-run` for this task, task 210); answer: `ref`, `number`, `name`, `revision`, `warnings` (`rendered` with `dryRun`) |
@@ -712,28 +717,37 @@ written; a `projectDir` that leads to no project is `project_not_found`.
 
 ### Feedback Contract
 
-A report (`feedback`, task 198) is a bug or a wish that someone else is to handle -- at
-k-playbook, at Kephalaion or at the project itself. It is not a finding: a finding is evidenced
-knowledge about the project and goes into the knowledge base, a report waits until someone
-handles it and stays visible until then. The three tools are thin wrappers like the todo tools;
-the load-bearing layer is the subcommand `k-playbook feedback create|list|update`, with the same
-functions in `internal/project` and JSON on stdout. `/k-feedback` uses them, MCP first.
+A report (`feedback`, task 198) is a bug or a wish that someone else is to handle -- the
+project of the collection it lies in. It is not a finding: a finding is evidenced knowledge
+about the project and goes into the knowledge base, a report waits until someone handles it
+and stays visible until then. Since task 222 a report is a sending of the post ("Post
+Contract"): it carries the envelope with `sorte: feedback` and goes to a target collection --
+the own one directly, another one through the outbox. The three tools are thin wrappers like
+the todo tools; the load-bearing layer is the subcommand `k-playbook feedback
+create|list|update`, with the same functions in `internal/project` and JSON on stdout.
+`/k-feedback` uses them, MCP first.
 
-The store is the project's collection: one document per report, `feedback/<nnn>-<short-name>.md`,
-handled and rejected ones under `feedback/done/` -- project-wide, not under `user/<name>/`,
-because the reader is not the reporter. Not under `queue/`, because `/k-befunde-einordnen`
-empties the queue and a task that fixes a report may reference it. The kind `feedback` is an
-entry of `DocKinds` with `OwnTools`, like `todos`: the `doc` tools reject it. Numbers come from
-`feedback/` and `feedback/done/` together, starting at 1; the short name is made from the first
-words of the title. The format belongs to Go: reports are read and written only through these
-tools.
+The store is the collection of the project that is to handle the report: one document per
+report, `feedback/<nnn>-<short-name>.md`, handled and rejected ones under `feedback/done/` --
+project-wide, not under `user/<name>/`, because the reader is not the reporter. Not under
+`queue/`, because `/k-befunde-einordnen` empties the queue and a task that fixes a report may
+reference it. Reports from other collections arrive there through the deliverer on the hub.
+The kind `feedback` is an entry of `DocKinds` with `OwnTools`, like `todos`: the `doc` tools
+reject it. Numbers come from `feedback/` and `feedback/done/` together, starting at 1; the
+short name is made from the first words of the title. The format belongs to Go: reports are
+read and written only through these tools.
 
 ```markdown
 ---
 title: "Sync hangs after rename"
+sorte: feedback
+id: 01KCM5XV000000000000000000
+ziel: "vm:k-playbook-dev"
+absender: "vm:k-playbook-dev"
+gesendet: "2026-12-16T20:00:00+01:00"
+zugestellt: "2026-12-16T20:00:00+01:00"
 art: fehler
 dringlichkeit: hoch
-betrifft: kephalaion
 status: offen
 von: ki
 user: "kamran"
@@ -749,16 +763,21 @@ version: "v0.16.60"
 What happened, what was expected, how to reproduce it.
 ```
 
-- **Who sets which field.** The session supplies `title`, `art` (`fehler`, `wunsch`),
-  `dringlichkeit` (`hoch`, `mittel`, `niedrig`; `hoch` for a bug means it blocks the work),
-  `betrifft` (`k-playbook`, `kephalaion`, `projekt`) and the text. `user` and `account` come
-  from the Kephalaion node, `version` is the program's own, `status` starts at `offen`. `von`
-  follows the path: over MCP always `ki`; the CLI requires `--von ki|mensch`, because a model
-  can call it through the shell as well. With `von: ki`, `client`, `modell` and `sitzung` are
-  required -- over MCP `client` falls back to the `clientInfo` name of the initialization;
-  with `von: mensch`, `client` and `modell` are not allowed and `sitzung` is optional. Free-text
-  values stand in double quotes, the enumerations without. Invalid values come collected as
-  `invalid_input`, nothing is written.
+- **Who sets which field.** The session supplies `ziel` (required, no silent default to the own
+  collection), `title`, `art` (`fehler`, `wunsch`), `dringlichkeit` (`hoch`, `mittel`,
+  `niedrig`; `hoch` for a bug means it blocks the work) and the text. The program sets the
+  envelope (`sorte`, `id`, `absender`, `gesendet`, and `zugestellt` on direct delivery), `user`
+  and `account` from the Kephalaion node, `version` as its own, `status` starting at `offen`.
+  `von` follows the path: over MCP always `ki`; the CLI requires `--von ki|mensch`, because a
+  model can call it through the shell as well. With `von: ki`, `client`, `modell` and
+  `sitzung` are required -- over MCP `client` falls back to the `clientInfo` name of the
+  initialization; with `von: mensch`, `client` and `modell` are not allowed and `sitzung` is
+  optional. Free-text values stand in double quotes, the enumerations without. Invalid values
+  come collected as `invalid_input`, nothing is written.
+- **`betrifft` is gone.** Reports created before task 222 carry `betrifft` (`k-playbook`,
+  `kephalaion`, `projekt`) instead of an envelope. They are still read and listed, and a
+  status change writes `betrifft` back unchanged; new reports never get it. Old open reports
+  with `betrifft` are moved to their target project by hand.
 - **Status.** `offen`, `angenommen`, `erledigt`, `abgelehnt`. `erledigt` and `abgelehnt` write the
   status first and then rename into `done/`; `offen` and `angenommen` rename back first and
   then write. Only the `status:` line changes, everything else in the document stays as it was.
@@ -766,21 +785,112 @@ What happened, what was expected, how to reproduce it.
   it up. `since_revision` (`--since`) is the revision last seen; a different one is
   `foreign_change` with `revision` and `updatedAt`, nothing written. The status is changed by
   whoever works in the report's collection: the reporter or a recipient with a session in that
-  project.
+  project. Before any of that the rights are checked like the findings preflight: reports
+  usually belong to someone else -- the reporter, or `admin` when delivered from another
+  collection --, and Kephalaion changes someone else's document only with `supersede`. A
+  missing right is `forbidden` with the remedy, nothing written ("Post Contract", "Rights").
 - **Counting across collections.** `allCollections` (`--all-collections`) asks every hub of the
   node's client information with that hub's account (`kephalaion.ProbeHubs`), as one `whoami`
   with one hub's account does not name the other hubs. Every collection with the right `read`
   counts, except the own one and the public `<hub>:k-playbook`; there is no check of who the
   caller is -- visibility follows the read rights in Kephalaion alone. Per collection it lists
-  `feedback/` without `done/` with frontmatter and counts `status: offen`, split by `betrifft`
-  (missing: `unbekannt`). A collection without `feedback/` counts 0; one whose reading fails
-  carries `error` instead of numbers, a hub that is not logged in appears as `<hub>:` with its
+  `feedback/` without `done/` with frontmatter and counts `status: offen`; old reports with
+  `betrifft` count as well. A collection without `feedback/` counts 0; one whose reading fails
+  carries `error` instead of a number, a hub that is not logged in appears as `<hub>:` with its
   error, and neither stops the rest. Directory scopes (`dirs` in `whoami`) only widen writing
-  in Kephalaion and restrict no reading, so `read` on the collection decides. Reports of other
-  collections are only counted, never listed or changed; that is a later step.
+  in Kephalaion and restrict no reading, so `read` on the collection decides. The counting
+  only reads collections the caller may read anyway; the principle that nobody reads foreign
+  collections applies to the delivery of the post. Reports of other collections are only
+  counted, never listed or changed.
 - **Without a usable Kephalaion there are no reports:** `kephalaion_unavailable`, no fallback to
   the disk. `outcome_unknown` means the operation may have arrived: do not repeat, look with
-  `k_playbook_feedback_list` (`includeDone`).
+  `k_playbook_feedback_list` (`includeDone`) or, for a report to another collection,
+  `k_playbook_post_list` (`ausgang`).
+
+### Post Contract
+
+The post (task 222) carries messages to a person and reports to a project, also across
+collections. The sender only ever writes into the own collection. Is the target the own
+collection, the sending arrives at once: a message in `user/<an>/inbox/`, a report in
+`feedback/`, each with the next number of the target and `zugestellt` equal to `gesendet`.
+Is it another collection, it waits as `queue/post/<id>.md` in the own outbox until the
+deliverer on the hub (task 223) collects it, puts it into the target and adds `zugestellt`, or
+sends it back into the sender's inbox with `unzustellbar` and a reason. What can neither be
+delivered nor returned lands in `queue/post/unzustellbar/<id>.md`. Five tools --
+`k_playbook_post_send`, `_list`, `_read`, `_done`, `_delete` -- are thin wrappers over the
+subcommand `k-playbook post send|list|read|done|delete`; `/k-post` uses them, MCP first.
+`k_playbook_feedback_create` takes the same way with `sorte: feedback`.
+
+| Place | Kind in `DocKinds` | Name | Numbering | `done/` |
+|---|---|---|---|---|
+| outbox `queue/post/` | `post` (project-wide, `OwnTools`, `Unnumbered`, `Subdir: unzustellbar`) | `<id>.md`, `<id>` a ULID | none | no |
+| inbox `user/<name>/inbox/` | `inbox` (user area, `OwnTools`) | `<nnn>-<short-name>.md` | per user over `inbox/` and `inbox/done/` | yes, filed messages |
+| reports `feedback/` | `feedback` | `<nnn>-<short-name>.md` | over `feedback/` and `feedback/done/` | yes |
+
+```markdown
+---
+title: "Question about the sync"
+sorte: nachricht
+id: 01KCM5XV000000000000000000
+an: anna
+ziel: "vm:omni"
+absender: "vm:k-playbook-dev"
+gesendet: "2026-12-16T20:00:00+01:00"
+von: ki
+user: "kamran"
+account: "kamran-wsl"
+client: "claude-code"
+modell: "claude-opus-5-5"
+sitzung: "20261216-201339-cbbbd6"
+version: "v0.16.70"
+---
+
+# Nachricht — Question about the sync
+
+The text.
+```
+
+- **Envelope.** `sorte` (`nachricht` or `feedback`), `id` (a ULID made by the program: 48 bits
+  of time and 80 random bits in Crockford base32, no library), `an` (the user, only for a
+  message), `ziel` and `absender` (collection addresses `<hub>:<collection>`, both parts checked
+  against Kephalaion's name rule), `gesendet` (RFC 3339); `zugestellt` on delivery and
+  `unzustellbar` with the reason on a return are set by the deliverer, or `zugestellt` by the
+  sender on direct delivery. Then the origin as for reports: `von`, `user`, `account`, `client`,
+  `modell`, `sitzung`, `version`; a report adds `art`, `dringlichkeit` and `status`. Free-text
+  values -- including addresses and timestamps -- stand in double quotes. The heading is
+  `# Nachricht <nnn> — <title>` or `# Meldung <nnn> — <title>`, in the outbox without number.
+  There is no due date: a message is due on arrival. `project.ParsePost`,
+  `project.ComposePost` and `project.CheckPostEnvelope` are the format for the deliverer as
+  well.
+- **Address.** A collection plus a user, no home collection, no address book. `ziel` empty means
+  the own collection (`k_playbook_post_send`); `k_playbook_feedback_create` requires it.
+- **Rights.** In Kephalaion `write` changes or deletes only one's own documents; someone else's
+  need `supersede`. The inbox holds someone else's documents -- a message delivered directly
+  belongs to its sender, one delivered by the deliverer to `admin` --, and `feedback/` alike.
+  Therefore `supersede` on the collection is a prerequisite of the post, like for the findings
+  (`FindingsRequiredRights` = `read`, `write`, `supersede`). Sending a message into the inbox
+  of another user of the own collection, `k_playbook_post_done`, `k_playbook_post_delete` and
+  changing the status of a report check the rights first from `whoami`; a directory scope
+  (`dirs`, or a right `dir <path>/`) covering the target directory replaces `write` and
+  `supersede`, as it does in Kephalaion, never `read`. A missing right is `forbidden` with the
+  right, the collection and the remedy (ask the hub admin for it), before anything is written.
+  Whoever has `supersede` can change someone else's inbox with it as well, as today with
+  findings and tasks. Sending does not check whether the recipient of a direct message has
+  `supersede` -- `whoami` shows only one's own rights --; the message is delivered, and the
+  recipient learns of the missing right at `k_playbook_post_done`.
+- **Visibility.** Whoever may read a collection reads every inbox in it as well.
+- **Inbox tools.** `k_playbook_post_list` lists the own inbox without text, new ones (not under
+  `done/`) first, by number, with `unread`; `includeDone` adds the filed ones; `ausgang` lists
+  the waiting sendings of `queue/post/` instead (all users, not `unzustellbar/`).
+  `k_playbook_post_read` returns one message with `body`. `k_playbook_post_done` renames into
+  `inbox/done/` (a filed one again writes nothing), `k_playbook_post_delete` deletes with the
+  revision read as `base_revision`. Both take `since_revision` like the report tools. A
+  reference into someone else's inbox is `foreign_user`, one elsewhere `wrong_dir`. Returns
+  (`unzustellbar`) are messages in the own inbox like any other.
+- **Briefing.** The briefing only says how many new messages there are (`work.post.unread`,
+  "Briefing Contract"); it shows none and never files any.
+- **Without a usable Kephalaion there is no post:** `kephalaion_unavailable`. `outcome_unknown`:
+  do not repeat, look with `k_playbook_post_list` (`includeDone` or `ausgang`).
 
 ### Doc Read Contract
 
@@ -908,11 +1018,14 @@ from it.
 | `einordnung` | `queue/einordnung/` | no | the directory | no | 001 |
 | `todos` | `todos/` | no | the directory including `done/` | yes | 001 |
 | `feedback` | `feedback/` | no | the directory including `done/` | yes | 001 |
+| `post` | `queue/post/` | no | none -- names are `<id>.md` with a ULID; `unzustellbar/` below belongs to the deliverer | no | -- |
+| `inbox` | `user/<name>/inbox/` | yes | the user's own directory including `done/` | yes | 001 |
 
 `todos` has tools of its own (`OwnTools`, task 097) and is not reachable through the `doc`
 tools: it is not in their `kind` list, and a `todos` kind or a `keph:/todos/…` reference is
 `invalid_input` there. Contract: "Todo Contract". `feedback` has tools of its own in the same way
-(task 198); contract: "Feedback Contract".
+(task 198); contract: "Feedback Contract". So have `post` and `inbox` (task 222); contract:
+"Post Contract".
 
 `docs` are the documentation orders (task 124). After a code change a session writes one per
 session and producer; for `code` it extends its open order with further paths instead of
@@ -996,7 +1109,7 @@ Error codes in `error.code`:
 
 | Code | When |
 |---|---|
-| `invalid_input` | `projectDir` missing; unknown `kind` or the kinds `todos` and `feedback`; a reference into `todos/` or `feedback/`; a short name that is empty after adjusting it; a `user` that is not a valid name; `ref` not a reference in the scheme, not `keph:`, or a directory |
+| `invalid_input` | `projectDir` missing; unknown `kind` or the kinds `todos`, `feedback`, `post` and `inbox`; a reference into `todos/`, `feedback/`, `queue/post/` or an inbox; a short name that is empty after adjusting it; a `user` that is not a valid name; `ref` not a reference in the scheme, not `keph:`, or a directory |
 | `project_not_found` | `projectDir` leads to no project |
 | `kephalaion_unavailable` | nothing reached the hub: the binding is not ready, the node cannot be reached or is older than v0.3.1, the session could not be opened, or the node reports `unreachable`, `unsupported` or `internal` (nothing stored, nothing sent); never after a `create` or `rename` may have reached the hub |
 | `outcome_unknown` | `create` or `rename` may have reached the hub and the retry with the same key did not settle it; do not call again, look with `k_playbook_doc_list` |
@@ -1576,6 +1689,7 @@ to report:
 | `work.tasks`, `work.workbench` | the own open tasks (`user/~/tasks/`), ordered by number, and active workbench topics (`user/~/workbench/`), ordered by last change with the newest first -- **at most 10 each** (`BriefingWorkLimit`), each `ref` (with the real user name), `title` (frontmatter `title`, else the file name), `updated` and `problem` (unreadable frontmatter or a title that looks cut off at ` #`, as in `k_playbook_doc_list`; absent otherwise -- the plain text appends it to the line after ` — `); "open" and "active" mean not in `done/`, a `status` frontmatter plays no role |
 | `work.total` | `tasks` and `workbench`: the number of all own open tasks and active workbench topics, also those the cap keeps out of the lists; `k_playbook_doc_list` (kind `tasks` resp. `workbench`) returns all of them |
 | `work.openFindings` | the number of documents in `queue/findings/` |
+| `work.post.unread` | the number of messages in the own inbox `user/<user>/inbox/` not under `done/` -- no titles, no content; the plain text shows the line `Post: Du hast <n> neue Nachrichten (/k-post zeigt sie)` only when it is above zero |
 | `projectDocs` | the entry of the project documentation: the directory reference `keph:/docs/` in the project's collection (task 101). It is read with Kephalaion `list` on `docs/` (`recursive`, `frontmatter`), not with `k_playbook_doc_read`; `docs/index.md` first once Kephalaion generates it. Without a ready binding the entry is out of reach, and there is no fallback to the disk |
 | `health` | the environment check: `ok` (`false` as soon as one entry has level `error`; warnings leave it `true`) and `problems` (always present, `[]` without a problem), each `level` (`error`, `warning`), `area` (`kephalaion`, `baseTools`, `versionSources`, `github`, `models`, `share`, `anchor`), `message` (one sentence; service and key names may appear, never a token or a value from a file), `hint` (the remedy), sorted by area, then level (`error` first), then message -- exactly the report of `k_playbook_health`, see "Health Contract" |
 | `github.projectServices` | the services of the personal GitHub access file whose `repo` is the repository of the working directory, in file order; `[]` without a file, a remote or a matching service -- the value for `k-playbook github run <service>`. The plain text shows the line `GitHub:` with what `run` selects; the full object is `environment.github` in the partial call |

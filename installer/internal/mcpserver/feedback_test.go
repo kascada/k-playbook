@@ -23,7 +23,8 @@ func newFeedbackProject(t *testing.T) (string, *kephtest.Store) {
 	store := kephtest.New()
 	original, version := project.OpenFeedbackStore, project.FeedbackVersion
 	project.OpenFeedbackStore = func(string) (project.FeedbackStore, project.FeedbackIdentity, error) {
-		return store, project.FeedbackIdentity{User: "kamran", Account: "kamran-wsl", Address: "vm:test"}, nil
+		return store, project.FeedbackIdentity{User: "kamran", Account: "kamran-wsl", Address: "vm:test",
+			Rights: []string{"read", "write", "supersede"}}, nil
 	}
 	project.FeedbackVersion = func() string { return "v9.9.9" }
 	t.Cleanup(func() { project.OpenFeedbackStore, project.FeedbackVersion = original, version })
@@ -64,8 +65,8 @@ func decodeFeedbackReply(t *testing.T, result *mcp.CallToolResult) (feedbackRepl
 func TestFeedbackWerkzeugeAnlegenListenAendern(t *testing.T) {
 	root, store := newFeedbackProject(t)
 	ctx := context.Background()
-	input := feedbackCreateInput{ProjectDir: root, Title: "Node hängt", Art: "fehler", Dringlichkeit: "hoch",
-		Betrifft: "kephalaion", Body: "Text.", Sitzung: "s-1", Modell: "claude-opus-5-5"}
+	input := feedbackCreateInput{ProjectDir: root, Ziel: "vm:test", Title: "Node hängt", Art: "fehler", Dringlichkeit: "hoch",
+		Body: "Text.", Sitzung: "s-1", Modell: "claude-opus-5-5"}
 
 	result, _, _ := feedbackCreateTool(ctx, nil, input)
 	if reply, text := decodeFeedbackReply(t, result); reply.OK || reply.Error.Code != "invalid_input" || !strings.Contains(text, "client") {

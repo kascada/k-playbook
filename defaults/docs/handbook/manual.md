@@ -34,7 +34,7 @@ project/
 | Part | Owner | What happens on update |
 |---|---|---|
 | `.k-playbook/K-PLAYBOOK.yaml`, `.k-playbook/commands/`, `.k-playbook/skills/` | the project | remains untouched |
-| the project collection in Kephalaion: `keph:/k-playbook/`, `keph:/docs/`, `keph:/user/<user>/tasks/`, `todos/`, `keph:/feedback/` | the project | remains untouched |
+| the project collection in Kephalaion: `keph:/k-playbook/`, `keph:/docs/`, `keph:/user/<user>/tasks/`, `keph:/user/<user>/inbox/`, `todos/`, `keph:/feedback/`, `keph:/queue/post/` | the project | remains untouched |
 | the binary `~/.local/bin/k-playbook` and what it unpacks into `~/.local/share/k-playbook/` (commands, skills, scripts) | k-playbook | replaced by `k-playbook upgrade` or the update button |
 | `~/.local/bin/git-surgeon` and its skill `~/.claude/skills/git-surgeon/` | k-playbook, unless git-surgeon was installed some other way | `k-playbook upgrade` replaces an older version and writes the skill again; a newer or foreign one stays |
 | the shipped texts in `<hub>:k-playbook/defaults/` | k-playbook | the hub fetches the new release |
@@ -179,7 +179,7 @@ The complete index is in [`commands.md`](./commands.md). The groups are:
 | Project | `/k-gui`, `/k-instructions` | Start the interface, check and set up project state; keep your own instructions for this project |
 | Docs | `/k-docs`, `/k-docs-code`, `/k-docs-tools`, `/k-doc-inventory` | Check and document project knowledge by origin in `keph:/docs/` |
 | Code review | `/k-review`, `/k-audit`, `/k-remediation` | Run reviews, turn findings into approved tasks, and tick off the stored result (`/k-audit` is temporarily unavailable) |
-| Task flow | `/k-task-create`, `/k-task-refine`, `/k-task-run`, `/k-todo`, `/k-feedback` | Create, harden, and execute planned work; report bugs and wishes someone else is to handle |
+| Task flow | `/k-task-create`, `/k-task-refine`, `/k-task-run`, `/k-todo`, `/k-feedback`, `/k-post` | Create, harden, and execute planned work; report bugs and wishes to the collection of the project that is to handle them; read the own post and send messages to a person |
 | Utilities | `/k-enforcement`, `/k-test-check`, `/k-verlauf`, `/k-vscode-project-color` | Check docs follow-up (`/k-enforcement` temporarily unavailable), diagnose tests, read histories, mark VS Code |
 
 New or changed commands become visible only after restarting the assistant.

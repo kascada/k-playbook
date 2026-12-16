@@ -243,7 +243,8 @@ func TestBriefingKephalaionNichtNutzbar(t *testing.T) {
 	if work.Available || !strings.Contains(work.Message, "nicht bereit") || work.User != "" {
 		t.Errorf("work: %+v", work)
 	}
-	if work.Tasks == nil || len(work.Tasks) != 0 || work.Workbench == nil || len(work.Workbench) != 0 || work.OpenFindings != 0 {
+	if work.Tasks == nil || len(work.Tasks) != 0 || work.Workbench == nil || len(work.Workbench) != 0 || work.OpenFindings != 0 ||
+		work.Post.Unread != 0 {
 		t.Errorf("Listen bei nicht nutzbarem Kephalaion: %+v", work)
 	}
 
@@ -297,6 +298,10 @@ func TestBriefingEigeneArbeit(t *testing.T) {
 		"queue/findings/001-a.md",
 		"queue/findings/002-b.md",
 		"queue/findings/003-c.md",
+		"user/kamran/inbox/001-frage.md",
+		"user/kamran/inbox/004-rueckfrage.md",
+		"user/kamran/inbox/done/002-gelesen.md",
+		"user/hp/inbox/003-fremd.md",
 	)
 	store.docs["user/kamran/tasks/100-briefing.md"].title = "Briefing bauen"
 	// Ein Frontmatter, das der Node nicht lesen konnte (Task 136), kommt mit
@@ -333,6 +338,10 @@ func TestBriefingEigeneArbeit(t *testing.T) {
 	}
 	if work.OpenFindings != 3 {
 		t.Errorf("openFindings %d, erwartet 3", work.OpenFindings)
+	}
+	// Die neue Post: eigener Eingang ohne done/, fremde Eingänge nicht.
+	if work.Post.Unread != 2 {
+		t.Errorf("post.unread %d, erwartet 2", work.Post.Unread)
 	}
 	// Unter dem Deckel nennt total dieselbe Zahl wie die Liste.
 	if work.Total != (BriefingWorkTotal{Tasks: 3, Workbench: 2}) {
