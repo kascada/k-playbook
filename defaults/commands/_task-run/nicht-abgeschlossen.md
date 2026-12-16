@@ -22,21 +22,22 @@ Wie weiter?
   (b) anhalten     - der Lauf endet hier, keine weiteren Tasks
 ```
 
-- (a): Zuerst den letzten gültigen offenen Befundbestand dieses Ausführungsabschnitts
-  mit dem Befund-Leser (`abschluss.md`, Abschnitt „Befund-Leser“) und `ZEILE` holen.
-  Sammle offene kritische und wichtige Befunde wie nach „(b) trotzdem weiter“, Hinweise
-  nur zur Anzeige. Bestätigt behobene Befunde kommen nicht erneut in die Todo-Abfrage.
-  Fehlt ein lesbarer Bestand, melde das nach `abschluss.md`. Dann mit
-  `k_playbook_doc_append` und `since_revision: REVISION` anhängen:
-
-  ```text
-  **Status nach Review:** abgeschlossen vom Nutzer (<now.date>)
-  ```
-
-  Dann weiter wie 5f, Schritt 6 (nach `done/` verschieben, Snapshots und Fix-Refs freigeben; nicht erneut sammeln); die
-  Ausführungswurzel dafür ist `Target repo` aus `## Ausführungskontext` (`section`, erster
-  Treffer), sonst die Projektwurzel. 5f.1 läuft nicht; steht dort `PR required: true`, nennt
-  der Command den PR als offenen Schritt. Weiter mit dem nächsten Task.
+- (a): Suche mit `k_playbook_doc_grep` und Zeilennummern nach
+  `^<!-- k-task-run: abschlussrahmen <TASK_FILE> (.+) -->$` (Punkte im Dateinamen maskieren,
+  Revisionsabgleich). Nur der Eintrag unmittelbar nach `ZEILE` zählt. Prüfe, dass alle
+  Felder gemäß 5f, Schritt 2, vorhanden und gültig sind. Fehlt der Rahmen (auch bei
+  Alt-Läufen) oder ist er uneindeutig: nach `abschluss.md`, Abschnitt „Abschluss blockiert“,
+  anhalten. Nicht den gerade ausgecheckten Branch oder eine ältere Kennzeile übernehmen.
+- Löse bei (a) `EXEC_ROOT` lesend nach `ausfuehrungskontext.md` aus `Target repo` in
+  `## Ausführungskontext` auf (`section`, erster Treffer, Revisionsabgleich), sonst gilt
+  die Projektwurzel. Führe dabei keinen Branch-Preflight mit Wechsel oder Anlage aus.
+  Übernimm `SNAPSHOT` und `REVIEW_SCOPE` ausschließlich aus dem gespeicherten Rahmen.
+  Weiter mit `abschluss.md` wie in 5f, Schritt 6: Rahmen prüfen, ggf. Pflichtdiff schreiben,
+  letzten gültigen offenen Befundbestand mit dem Befund-Leser und `ZEILE` lesen und den
+  Abschluss vollziehen. Bestätigt behobene Befunde kommen nicht erneut in die Todo-Abfrage.
+  Die Abschlussmeldung schreibt allein `abschluss.md` nach seinen Prüfungen. 5f.1 läuft
+  nicht; steht dort `PR required: true`, nennt der Command den PR als offenen Schritt.
+  Erst nach erfolgreichem Abschluss weiter mit dem nächsten Task.
 - (b): Der Lauf endet, keine weiteren Tasks.
 
 Kein automatisches Beheben, kein erneutes Review, keine erneute Ausführung.

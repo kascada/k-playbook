@@ -28,7 +28,7 @@ bleiben unverändert. Dieses Modul startet kein Erstreview.
    )
    ```
 
-   Halte den Tree mit `git update-ref --no-deref "refs/k-task-run-fixes/<TASK_STEM>/<RUN>/<RUNDE>/vor" <FIX_VOR> ''`
+   Halte den Tree mit `git -C "<EXEC_ROOT>" update-ref --no-deref "refs/k-task-run-fixes/<TASK_STEM>/<RUN>/<RUNDE>/vor" <FIX_VOR> ''`
    erreichbar. `<RUN>` ist die Revision des Ausführungskopfs, `<RUNDE>` eine je Behebungsversuch
    neue laufende Nummer (auch bei erneutem Start des Behebenden). Die leere alte Kennung
    verlangt eine neue Ref. Weder der echte Index noch der Arbeitsbaum noch
@@ -40,7 +40,8 @@ bleiben unverändert. Dieses Modul startet kein Erstreview.
    der Sub-Agent schreibt nicht in den Task. Merke `Validierung:` und die ausdrücklich
    nicht behobenen Befunde. Setze `REVISION` nach der Revisionskette.
 3. **Nach der Behebung.** Prüfe die Sperre erneut. Sichere den Nachstand `FIX_NACH` mit
-   demselben temporären Indexverfahren in der Ref derselben Runde mit Endung `/nach`.
+   demselben temporären Indexverfahren. Halte den Tree mit demselben `git -C "<EXEC_ROOT>" update-ref --no-deref`
+   in der Ref derselben Runde mit Endung `/nach` fest, ebenfalls mit leerer alter Kennung.
    Gib den Review-Typ `Nachreview`, beide Tree-Kennungen, `FIX_BEFUNDE`, die Validierung und
    den Rahmen an `k-playbook:/commands/_task-run/review-starten.md`. Der Reviewer erhält
    damit eine in `EXEC_ROOT` direkt per Git lesbare Basis; keine OpenCode-CLI, kein

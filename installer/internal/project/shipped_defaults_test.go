@@ -1763,8 +1763,8 @@ func TestKTaskRunReviewBefundeWichtigAlsTodo(t *testing.T) {
 	if !ok {
 		t.Fatal("diff-review.md ohne Abschnitte „Rückgabe“ und „Abbruch“")
 	}
-	for _, want := range []string{"\nKritisch:\n  - <datei:zeile oder Prüfbefehl> — <ein Satz>\nWichtig:\n  - <datei:zeile oder Prüfbefehl> — <ein Satz>\nHinweise:\n  - <datei:zeile oder Prüfbefehl> — <ein Satz>\nRevision: <n>\n",
-		"`Wichtig: keine`", "`Hinweise: keine`"} {
+	for _, want := range []string{"\nKritisch:\n  - <datei:zeile oder Prüfbefehl> — <ein Satz>\nWichtig:\n  - <datei:zeile oder Prüfbefehl> — <ein Satz>\nHinweise:\n  - <datei:zeile oder Prüfbefehl> — <ein Satz>\n<nur Nachreview: Block Behoben:>\nRevision: <n>\n",
+		"`Wichtig: keine`", "`Hinweise: keine`", "Beim Erstreview entfällt der Block"} {
 		if !strings.Contains(rueckgabe, want) {
 			t.Errorf("Rückgabe in diff-review.md ohne %q", want)
 		}
@@ -1788,8 +1788,11 @@ func TestKTaskRunReviewBefundeWichtigAlsTodo(t *testing.T) {
 
 	// Seit Task 176 liegen die Stellen aus 5a, 5f und Schritt 7 in Modulen.
 	nichtAbgeschlossen := readRepoDefault(t, "commands/_task-run/nicht-abgeschlossen.md")
-	if !strings.Contains(nichtAbgeschlossen, "- (a): Zuerst die Befunde des letzten Laufs holen") {
-		t.Errorf("nicht-abgeschlossen.md ohne Option (a) mit dem Befund-Leser")
+	for _, want := range []string{"letzten gültigen offenen Befundbestand mit dem Befund-Leser und `ZEILE`",
+		"Bestätigt behobene Befunde kommen nicht erneut in die Todo-Abfrage"} {
+		if !strings.Contains(nichtAbgeschlossen, want) {
+			t.Errorf("nicht-abgeschlossen.md ohne %q", want)
+		}
 	}
 	leser := readRepoDefault(t, "commands/_task-run/befund-leser.md")
 	for _, want := range []string{"# Befund-Leser",
@@ -1880,11 +1883,47 @@ func TestKTaskRunSperreUndRefine(t *testing.T) {
 	}
 	// check vor jeder Stelle, die den Arbeitsbaum ändert.
 	for _, want := range []string{"(vor einem Wechsel `check` der Sperre)", "Vor dem Anlegen `check` der Sperre.",
-		"Vorher `check` der Sperre, dann die Fortschrittszeilen zählen", "Nach `check` der Sperre startet",
+		"Vorher `check` der Sperre, dann die Fortschrittszeilen zählen",
+		"**Vor der Behebung.** Prüfe die Sperre.", "**Nach der Behebung.** Prüfe die Sperre erneut.",
 		"`check` der Sperre, dann pushen."} {
 		if !strings.Contains(bundle, want) {
 			t.Errorf("k-task-run.md ohne Prüfstelle %q", want)
 		}
+	}
+}
+
+// Der spätere Abschluss darf weder einen fremden Branch noch einen fehlgeschlagenen
+// Pflichtdiff als Erfolg verbuchen. Die Tests prüfen den Vertrag der Command-Texte.
+func TestKTaskRunAbschlussrahmenUndPflichtdiff(t *testing.T) {
+	run := readRepoDefault(t, "commands/k-task-run.md")
+	spaeter := readRepoDefault(t, "commands/_task-run/nicht-abgeschlossen.md")
+	abschluss := readRepoDefault(t, "commands/_task-run/abschluss.md")
+	diff := readRepoDefault(t, "commands/_task-run/diff-review.md")
+	const status = "**Status nach Review:** abgeschlossen vom Nutzer"
+
+	for _, tc := range []struct{ text, want string }{
+		{run, "<!-- k-task-run: ausgeführt <TASK_FILE> -->\n<!-- k-task-run: abschlussrahmen <TASK_FILE> <RAHMEN_JSON> -->"},
+		{spaeter, "Nur der Eintrag unmittelbar nach `ZEILE` zählt"},
+		{spaeter, "Nicht den gerade ausgecheckten Branch oder eine ältere Kennzeile übernehmen"},
+		{abschluss, "Zwei Branches mit demselben Commit oder Tree gelten nicht als gleich"},
+		{abschluss, "Nur wenn im\nRahmen `snapshot: null` gespeichert ist, entfällt der Abschlussdiff"},
+		{abschluss, "Keine Abschlussmeldung anhängen,\nnicht nach `done/` verschieben, keine Refs freigeben, kein PR"},
+		{diff, "unmittelbar vor und nach dieser Aufnahme den übergebenen\nAbschlussrahmen"},
+		{diff, "`Diff: fehlgeschlagen — <Grund>` zurückgeben; kein Branchwechsel"},
+	} {
+		if !strings.Contains(tc.text, tc.want) {
+			t.Errorf("Abschlussvertrag ohne %q", tc.want)
+		}
+	}
+	if strings.Contains(spaeter, status) {
+		t.Error("Späterer Abschluss meldet den Erfolg vor den Abschlussprüfungen")
+	}
+	rahmen := strings.Index(abschluss, "## Abschlussrahmen prüfen")
+	pflichtdiff := strings.Index(abschluss, "Nur `Diff: geschrieben` und genau eine neue Überschrift bestätigen den Pflichtdiff")
+	meldung := strings.Index(abschluss, status)
+	done := strings.Index(abschluss, "1. `k_playbook_doc_done`")
+	if rahmen < 0 || pflichtdiff <= rahmen || meldung <= pflichtdiff || done <= meldung {
+		t.Errorf("Reihenfolge Rahmen (%d), Pflichtdiff (%d), Meldung (%d), done (%d) verletzt", rahmen, pflichtdiff, meldung, done)
 	}
 }
 

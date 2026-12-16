@@ -43,9 +43,9 @@ nenn den Grund; (r) bleibt dafür gesperrt.
   dieselben Trees, Umfang, Rezept und Validierung wie beim ersten Versuch. Kein Behebender,
   kein 4a und kein Wechsel des Review-Typs. Ist die Eingabe nicht mehr eindeutig, bleibt
   der Stopp bestehen. Nach der Wiederholung die Stoppgründe neu auswerten.
-- **(b):** Weiter mit 5f, Schritt 6. Fehlt der Gesamtdiff, bei verfügbarem Task-Snapshot einen
-  Sub-Agenten nur mit Teil 1 von `DIFF_REVIEW_MODULE` gegen den Task-Snapshot starten.
-  Ein dokumentierter Fix-Diff ersetzt den Gesamtdiff nicht. Kein weiteres Vollreview.
+- **(b):** Weiter mit 5f, Schritt 6. `abschluss.md` lässt dort den Gesamtdiff gegen den
+  Task-Snapshot bis zum aktuellen Arbeitsbaum schreiben, auch nach manueller Behebung und
+  auch wenn schon ein Gesamtdiff vorliegt. Kein weiteres Vollreview.
 - **(c):** Mit `k_playbook_doc_append` und `since_revision: REVISION` anhängen, mit allen
   zutreffenden Gründen (vorher zählen nach Revisionskette):
 

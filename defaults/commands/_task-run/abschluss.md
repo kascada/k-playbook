@@ -1,13 +1,64 @@
 ---
 title: Abschluss eines Tasks
-description: Modul für /k-task-run, vom Hauptkontext gelesen in 5f, Schritt 6 — die Befunde des Tasks für Schritt 7 sammeln (samt Start des Befund-Lesers), den Task mit k_playbook_doc_done nach done/ verschieben (neue Revision, outcome_unknown), die geänderten Pfade gegen den Snapshot für den Doku-Nachzug merken und die Snapshot-Ref freigeben.
+description: Modul für /k-task-run, vom Hauptkontext gelesen in 5f, Schritt 6 — den Gesamtdiff zum tatsächlichen Endstand schreiben lassen, die Befunde des Tasks für Schritt 7 sammeln (samt Start des Befund-Lesers), den Task mit k_playbook_doc_done nach done/ verschieben (neue Revision, outcome_unknown), die geänderten Pfade gegen den Snapshot für den Doku-Nachzug merken und die Snapshot-Ref freigeben.
 ---
 
 # Abschluss eines Tasks
 
-Dieses Modul liest der Hauptkontext von `/k-task-run` in 5f, Schritt 6, für jeden Task, der nach
-`done/` geht. Er hat `TASK_REF`, `TASK_STEM`, `EXEC_ROOT`, `SNAPSHOT` (oder keinen) und die
-Liste `CHANGED_PATHS` des Laufs.
+Dieses Modul liest der Hauptkontext von `/k-task-run` vor der Delegation in 5c zum Erfassen
+und in 5f, Schritt 6, zum Abschließen. Beim Abschluss hat er `TASK_REF`, `TASK_STEM`,
+`EXEC_ROOT`, den gespeicherten Rahmen und die Liste `CHANGED_PATHS` des Laufs.
+
+## Abschlussrahmen erfassen
+
+In 5c vor der ersten Delegation: Ermittle den kanonischen absoluten Pfad von `EXEC_ROOT`
+(`cd` und `pwd -P`) und die volle Branch-Ref (`git symbolic-ref --quiet HEAD` in
+`EXEC_ROOT`, nur `refs/heads/…`); bei detached HEAD stattdessen die volle Commit-Kennung
+(`git rev-parse --verify HEAD^{commit}`). Unterscheide detached HEAD von einem Git-Fehler;
+bei nicht prüfbarem Rahmen nicht delegieren. Bei erneutem 5c denselben Rahmen prüfen, nicht
+still ersetzen. Ein vorgegebener `Work branch` muss der ermittelten Branch-Ref entsprechen.
+
+Merke für 5f, Schritt 2, `RAHMEN_JSON` als einzeiliges JSON-Objekt mit `root`, `headKind`
+(`branch` oder `detached`), `head` (volle Ref bzw. Commit-Kennung), `snapshot` (Tree-Kennung
+oder `null` bei ausdrücklich ohne Snapshot bzw. `DIFF_ENABLED=false`) und `scope`
+(`REVIEW_SCOPE` oder `null` ohne Snapshot). Keine Werte aus der Rückgabe des Sub-Agenten
+übernehmen.
+
+## Abschlussrahmen prüfen
+
+Prüfe die Sperre und den gespeicherten Abschlussrahmen aus 5f, Schritt 2. Der kanonische
+Pfad von `EXEC_ROOT` und Art und Wert von HEAD (volle Branch-Ref oder detached Commit,
+ermittelt wie in 5c) müssen exakt mit `root`, `headKind` und `head` übereinstimmen.
+Zwei Branches mit demselben Commit oder Tree gelten nicht als gleich. Bei Abweichung oder
+nicht prüfbarem Rahmen: „Abschluss blockiert“. Weder Branch wechseln noch einen anderen
+Rahmen übernehmen, auch nicht nach „(b) trotzdem weiter“. Prüfe den Rahmen erneut unmittelbar
+vor der Abschlussmeldung und dem Verschieben.
+
+## Gesamtdiff zum Abschluss
+
+Nach allen automatischen oder manuellen Änderungen: Ist im Rahmen ein `SNAPSHOT` gespeichert,
+ist der Gesamtdiff vom Task-Snapshot bis zum aktuellen Arbeitsbaum Pflicht. Auch ein gültiger
+Fix-Diff oder ein früherer Gesamtdiff ersetzt ihn nicht. `REVIEW_SCOPE` bleibt unverändert.
+Ist ein gespeicherter Snapshot nicht als Tree in `EXEC_ROOT` verfügbar oder ist Git jetzt
+nicht verfügbar, ist der Abschluss blockiert; keinen Ersatz-Snapshot bilden. Nur wenn im
+Rahmen `snapshot: null` gespeichert ist, entfällt der Abschlussdiff (im Ergebnis nennen).
+
+Delegiere nur Teil 1 von `DIFF_REVIEW_MODULE` (Verweis aus Schritt 4, bei Bedarf direkt
+`k-playbook:/commands/_task-run/diff-review.md`), mit `TASK_REF`, `REVISION`, `projectDir`,
+`EXEC_ROOT`, geprüftem Rahmen, Typ `Abschlussdiff`, Basis `SNAPSHOT` und `REVIEW_SCOPE`.
+Kein Rezept, kein weiteres Review und keine Änderung am offenen Befundbestand. Vor und nach
+der Delegation `^### Diff: Geänderte Dateien$` zählen und `REVISION` nach der Revisionskette
+übernehmen. Nur `Diff: geschrieben` und genau eine neue Überschrift bestätigen den Pflichtdiff.
+Bei `foreign_change` gilt die bestehende Rückfrage; beim Fortsetzen erst den Rahmen erneut
+prüfen. Bei anderem Fehlschlag gilt „Abschluss blockiert“.
+
+## Abschluss blockiert
+
+Konkreten Grund melden (bei falschem Branch den erwarteten und den gefundenen Rahmen),
+Task als angehalten behandeln und nach 5g weiter. Keine Abschlussmeldung anhängen,
+nicht nach `done/` verschieben, keine Refs freigeben, kein PR und kein weiterer Task.
+„Trotzdem weiter“ akzeptiert offene Review-Punkte, nicht einen fehlenden Pflichtdiff oder
+einen fremden Branch. Der Task bleibt für einen späteren Abschluss offen.
 
 ## Befunde sammeln
 
@@ -34,6 +85,16 @@ Alt-Läufen ggf. den letzten Review-Abschnitt. Prüfe sein Rückgabeformat; fehl
 werden nicht als Todo gesammelt. Er schreibt nichts, `REVISION` bleibt unverändert.
 
 ## Verschieben, Pfade, Snapshot
+
+Prüfe Sperre und Rahmen erneut. Erst nach bestätigtem Pflichtdiff (oder wenn der gespeicherte
+Rahmen ausdrücklich keinen Snapshot vorsieht) hänge beim späteren Abschluss nach 5a, Option (a),
+mit `k_playbook_doc_append` und `since_revision: REVISION` an (vorher zählen nach Revisionskette):
+
+```text
+**Status nach Review:** abgeschlossen vom Nutzer (<now.date>)
+```
+
+Ohne bestätigtes Anhängen nicht verschieben. Danach:
 
 1. `k_playbook_doc_done` mit `TASK_REF`. Die Antwort nennt den neuen Verweis unter `done/`
    (`TASK_REF_DONE`) und `revision` — das Verschieben erzeugt eine neue Revision, und sie ist
@@ -77,5 +138,6 @@ werden nicht als Todo gesammelt. Er schreibt nichts, `REVISION` bleibt unveränd
 
    Lösche außerdem die Hilfs-Refs dieses Tasks unter
    `refs/k-task-run-fixes/<TASK_STEM>/` (einschließlich `erst-nach`) nach erfolgreichem
-   Verschieben: mit `git for-each-ref --format='%(refname)'` unter genau diesem Präfix
-   ermitteln, je Ref `git update-ref -d` in `EXEC_ROOT`. Bei Anhalten bleiben sie erhalten.
+   Verschieben: mit `git -C "<EXEC_ROOT>" for-each-ref --format='%(refname)' "refs/k-task-run-fixes/<TASK_STEM>/"`
+   ermitteln und jede gelieferte Ref mit `git -C "<EXEC_ROOT>" update-ref -d "<ref>"`
+   löschen. Bei Anhalten bleiben sie erhalten.

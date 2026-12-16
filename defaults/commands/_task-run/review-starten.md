@@ -29,8 +29,9 @@ nicht.
 **4. Review-Sub-Agent.** Setze `REVIEW_TYP = Erstreview` für den ganzen Task bzw. für
 `nur seit Fortsetzung`; verwende als Basis `SNAPSHOT`. Beim ersten Start sichere den Nachstand
 als Tree mit temporärem Index wie in `snapshot.md`, aber **ohne** die Task-Ref zu ändern.
-Halte ihn bis zum Abschluss mit einer separaten Ref
-`refs/k-task-run-fixes/<TASK_STEM>/<RUN>/erst-nach` fest (`RUN` = Revision des Ausführungskopfs).
+Halte ihn bis zum Abschluss mit `git -C "<EXEC_ROOT>" update-ref --no-deref`
+unter `refs/k-task-run-fixes/<TASK_STEM>/<RUN>/erst-nach` fest (`RUN` = Revision des
+Ausführungskopfs); die leere alte Kennung verlangt eine neue Ref.
 Für einen Auftrag aus `fix-runde.md` dagegen ist `REVIEW_TYP = Nachreview`; Basis und
 Nachstand sind `FIX_VOR` und `FIX_NACH`. Wiederholungen verwenden den gemerkten Auftrag;
 bei wirksamem Rezept und abweichendem oder nicht prüfbarem Nachstand kein Review starten.

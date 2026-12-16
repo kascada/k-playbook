@@ -7,7 +7,8 @@ description: Ablauf des Review-Sub-Agenten von /k-task-run — den Diff eines Ta
 
 Dieses Modul ist kein Review-Katalog-Rezept. Es beschreibt den Ablauf des
 Review-Sub-Agenten von `/k-task-run`: beim Erstreview den Gesamtdiff gegen den Task-Snapshot,
-beim Nachreview nur den Fix-Diff bilden, anhängen und prüfen. Eingebunden
+beim Nachreview nur den Fix-Diff bilden, anhängen und prüfen. Beim Abschlussdiff bildet
+und dokumentiert der Sub-Agent nur den Gesamtdiff zum tatsächlichen Endstand. Eingebunden
 wird es nur von `/k-task-run`, in 5f; es liegt deshalb im Modulverzeichnis
 `commands/_task-run/` dieses Commands. Der Hauptkontext von `/k-task-run` liest das Modul
 nicht; er gibt dem Sub-Agenten nur den Verweis `k-playbook:/commands/_task-run/diff-review.md`,
@@ -30,12 +31,13 @@ Der Hauptkontext übergibt:
 - `projectDir` für die k-playbook-Werkzeuge: `project.dir` des Hauptkontexts,
 - die Ausführungswurzel — sie gilt nur für `git`. Liegt sie woanders als `projectDir`
   (`Target repo` im `## Ausführungskontext`), bleibt `projectDir` trotzdem das Projekt.
-- den Review-Typ `Erstreview` oder `Nachreview`, Basis und Nachstand als Tree-Kennungen in
-  der Ausführungswurzel; beim Erstreview ist die Basis der Task-Snapshot,
-- beim Erstreview den Umfang `ab Task-Beginn` oder `nur seit Fortsetzung`, beim Nachreview
-  `nur Fix und unmittelbare Folgen` und `FIX_BEFUNDE`,
-- die Anweisung „nur Teil 1“ kann beim Erzeugen eines noch fehlenden Gesamtdiffs statt eines
-  festen Nachstands verlangen, den Stand nach dem Task selbst zu ermitteln,
+- den Auftragstyp `Erstreview`, `Nachreview` oder `Abschlussdiff` sowie Basis und Nachstand
+  als Tree-Kennungen in der Ausführungswurzel; bei Erstreview und Abschlussdiff ist die
+  Basis der Task-Snapshot,
+- bei Erstreview und Abschlussdiff den Umfang `ab Task-Beginn` oder `nur seit Fortsetzung`,
+  beim Nachreview `nur Fix und unmittelbare Folgen` und `FIX_BEFUNDE`,
+- beim `Abschlussdiff` den geprüften Abschlussrahmen, keinen festen Nachstand, kein Rezept
+  und ausschließlich Teil 1,
 - die Zeilen „Validierung“ aus der letzten Rückgabe von Ausführung oder Behebung, oder den
   Vermerk, dass es keine gibt,
 - entweder den Verweis des wirksamen Rezepts (etwa `k-playbook:/reviews/review-code.md`) —
@@ -96,14 +98,16 @@ Sie unterscheiden sich bewusst von den Überschriften des `## Review-Log` aus
 
 ### Stand nach dem Task festhalten
 
-Verwende die beiden übergebenen Tree-Kennungen. Prüfe mit `git cat-file -t`, dass beide in
-der Ausführungswurzel Trees sind. Beim Nachreview niemals einen Stand selbst ermitteln;
-ist die Basis nicht lesbar oder uneindeutig, melde den Abbruch mit konkretem Grund.
-
-Nur für „nur Teil 1“ mit dem Auftrag, den aktuellen Gesamtdiff zu bilden: Sichere den
-Nachstand in der Ausführungswurzel mit temporärem Index (echten Index kopieren, falls er
-existiert, `git add -A` und `git write-tree` mit `GIT_INDEX_FILE`, temporären Index
-entfernen). Die Basis bleibt der Task-Snapshot. Scheitert ein Aufruf, schlägt Teil 1 fehl.
+Bei Erst- und Nachreview verwende die beiden übergebenen Tree-Kennungen; ermittle keinen
+Stand selbst. Nur beim `Abschlussdiff` sichere den aktuellen Nachstand in der
+Ausführungswurzel mit temporärem Index (echten Index kopieren, falls er existiert,
+`git add -A` und `git write-tree` mit `GIT_INDEX_FILE`, temporären Index entfernen).
+Prüfe beim `Abschlussdiff` unmittelbar vor und nach dieser Aufnahme den übergebenen
+Abschlussrahmen wie in `abschluss.md`. Bei Abweichung oder Git-Fehler keinen Diff anhängen,
+sondern `Diff: fehlgeschlagen — <Grund>` zurückgeben; kein Branchwechsel. Die Basis bleibt
+der Task-Snapshot. Prüfe für beide Kennungen mit `git -C "<Ausführungswurzel>" cat-file -t`,
+dass sie Trees sind. Scheitert ein Aufruf oder ist die Basis uneindeutig, schlägt Teil 1
+mit konkretem Grund fehl.
 
 ### Diff bilden
 
@@ -127,9 +131,9 @@ Beim Nachreview die beiden Fix-Überschriften aus der Tabelle verwenden.
 ```text
 ### Diff: Geänderte Dateien
 
-**Typ:** <Erstreview | Nachreview>  
-**Umfang:** <ab Task-Beginn | nur seit Fortsetzung | nur Fix und unmittelbare Folgen>  
-**Basis:** `<Tree>`  
+**Typ:** <Erstreview | Nachreview | Abschlussdiff>\
+**Umfang:** <ab Task-Beginn | nur seit Fortsetzung | nur Fix und unmittelbare Folgen>\
+**Basis:** `<Tree>`\
 **Nachstand:** `<Tree>`
 
 <Ausgabe von git diff --stat in einem Codeblock, oder „Keine Änderungen seit dem Snapshot.“>

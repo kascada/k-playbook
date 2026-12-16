@@ -277,6 +277,9 @@ Vorher `check` der Sperre, dann die Fortschrittszeilen zählen (`k_playbook_doc_
 `^<!-- k-task-run: etappe [0-9]+ erledigt `, `count_only`) und Anzahl und Revision merken;
 die Revision muss `REVISION` sein (Revisionskette, Schritt 1).
 
+Erfasse den Git-Rahmen nach `k-playbook:/commands/_task-run/abschluss.md`, Abschnitt
+„Abschlussrahmen erfassen“.
+
 Starte einen General-Purpose-Sub-Agenten (OpenCode: `general`, Claude Code:
 `general-purpose`) für die Ausführung. Er liest seinen Auftrag selbst:
 `k-playbook:/commands/_task-run/ausfuehrung.md`, Abschnitt „Ausführung“. Du übergibst ihm den
@@ -318,7 +321,7 @@ Etappe findet — immer vor dem Kopf aus 5f. Der Hauptkontext liest
 `k-playbook:/commands/_task-run/abbruch.md` und hängt den Abbruchvermerk an. Der Task bleibt
 liegen, die Fortschrittszeilen bleiben; keine weiteren Tasks. Nach dem Kopf aus 5f kommt 5e
 nicht mehr vor: Ein Task verlässt den Lauf dann nur nach `done/` oder mit der Zeile
-„angehalten“ (5f, Schritt 5).
+„angehalten“ (5f, Schritt 5 oder 6).
 
 ### 5f — Bei Erfolg
 
@@ -337,10 +340,13 @@ anhängen:
 ## Ausführung
 
 <!-- k-task-run: ausgeführt <TASK_FILE> -->
+<!-- k-task-run: abschlussrahmen <TASK_FILE> <RAHMEN_JSON> -->
 **Status:** Erfolgreich ausgeführt  
 **Datum:** <now.date>  
 **Zusammenfassung:** <Zusammenfassung aus der Rückgabe>
 ```
+
+`RAHMEN_JSON` stammt aus „Abschlussrahmen erfassen“ (5c).
 
 Ab hier liest der Hauptkontext keinen Abschnitt des Tasks mehr. Mit `DIFF_ENABLED=false`
 oder ohne Snapshot (5b.1) folgt direkt 5f, Schritt 6 — kein Diff, kein Review.
@@ -382,10 +388,8 @@ Fertig-Meldung (`Rückfrage: <Grund>`, der Body nennt die Zahlen), dann liest de
 `k-playbook:/commands/_task-run/stopp-abfrage.md` und folgt ihm (Behebung und reine Review-Wiederholung getrennt, trotzdem weiter, anhalten).
 
 **6. Abschluss.** Der Hauptkontext liest `k-playbook:/commands/_task-run/abschluss.md` und folgt
-ihm: Es sammelt die Befunde des Tasks für Schritt 7 (nach der Spalte „Für Schritt 7 gesammelt“),
-verschiebt den Task mit `k_playbook_doc_done` nach `done/` (`TASK_REF_DONE`, neue Revision =
-`REVISION`), ergänzt `CHANGED_PATHS` um die geänderten Pfade gegen den Snapshot (ohne Snapshot:
-„Pfade unbekannt“) und gibt die Snapshot-Ref frei.
+ihm: Rahmen und Pflichtdiff prüfen, Befunde für Schritt 7 sammeln, nach `done/` verschieben,
+`CHANGED_PATHS` ergänzen und Snapshot-Refs freigeben. Kein weiteres Review.
 
 ### 5f.1 — PR-Handoff bei `PR required: true`
 
@@ -398,7 +402,7 @@ existiert: Der Hauptkontext liest `k-playbook:/commands/_task-run/pr.md` und fol
 ### 5g — Weiter
 
 Weiter mit dem nächsten Task der Liste. Ist ein Task fehlgeschlagen (5e), angehalten (5f,
-Schritt 5, oder 5a, Option (b)) oder nach `foreign_change` liegen geblieben: keine weiteren
+Schritt 5 oder 6, oder 5a, Option (b)) oder nach `foreign_change` liegen geblieben: keine weiteren
 Tasks, aber Schritt 6, soweit er greift, und Schritt 7 mit der Abfrage der Befunde der bis
 dahin abgeschlossenen Tasks. Kein weiterer Task — nach dem letzten oder nach einem Anhalten —:
 Sperre freigeben (`release` mit `LOCK_TOKEN`), erst dann Schritt 6.

@@ -261,16 +261,26 @@ out of the open findings. The explicit (a) choice runs one fix without restartin
 Both routes use `fix-runde.md`. The main context checks the lock and records a separate
 before-fix tree immediately before delegating the fix; it also records the after-fix tree.
 A temporary index includes uncommitted changes and non-ignored untracked files without
-changing the real index or work tree. Separate refs keep these trees available without
-changing the task snapshot. The reviewer can read the trees in the execution root without
-access to the previous assistant session.
+changing the real index or work tree. Separate refs in the execution repository keep these
+trees available without changing the task snapshot. The run lists and deletes the refs in
+that same repository after completion, even when `Target repo` points outside the project.
+The reviewer can read the trees without access to the previous assistant session.
 
 The follow-up checks the full **fix diff**, the findings assigned to that fix, and direct
 consequences in relevant tests, callers and contracts, including unchanged files. Only
 failures attributable to the fix are new regressions; pre-existing or unattributed failures
 and missing evidence are reported separately. The report names type, basis and scope. No
-extra full review follows. The task snapshot still anchors the overall diff and changed-path
-list.
+extra full review follows. Before moving a task to `done/`, a diff-only subagent compares the
+saved task snapshot with the actual final worktree. This also covers manual fixes, explicit
+continuation, and later completion of a stopped task. The execution header records the
+canonical execution root, full branch ref (or detached commit), snapshot and scope. The
+completion path checks that context before the diff and again before completion; it never
+switches branches. A missing or mismatched context, including a legacy execution that never
+recorded it, blocks completion. If a snapshot was recorded, a missing snapshot or a failed
+final diff also blocks completion and leaves the refs in place. The earlier overall diff records the
+initial review's state, not the final one; fix diffs remain separate. If the original snapshot
+was unavailable and the task resumed with a new baseline, the available diff cannot cover the
+full task.
 
 ### Findings as todos
 
@@ -309,8 +319,9 @@ session ended between the note and the move to `done/`. A later `/k-task-run` re
 marker before reading the task, neither reads nor executes it again, and asks:
 
 - **(a) complete** -- open points are done or accepted; the task gets
-  `**Status nach Review:** abgeschlossen vom Nutzer (<date>)` and moves to `done/`. Before
-  that line is appended, the finding reader reads the last valid open finding state after the
+  `**Status nach Review:** abgeschlossen vom Nutzer (<date>)` only after the recorded Git
+  context has been verified and any required final diff has been confirmed. It then moves
+  to `done/`. The finding reader reads the last valid open finding state after the
   matching execution marker, not the last raw review report. It returns the still-open
   critical and important findings for the summary and todo question; confirmed fixes do not
   reappear. For older runs without this state, it can read the last legacy review report.
