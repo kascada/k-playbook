@@ -1,0 +1,1 @@
+../../.k-playbook/share/commands/k-test-modelle.md
