@@ -251,6 +251,9 @@ type upgradeProjectReport struct {
 	// ausgenommen wurde, was unberührt bleibt, und jeder Widerspruch des
 	// Projekts mit Vorschlag.
 	GitHubPermissions []string `json:"githubPermissions,omitempty"`
+	// GitHubPermissionsError meldet nur Fehler beim Ausführen der
+	// Berechtigungsreparatur, unabhängig von Error und Changed.
+	GitHubPermissionsError string `json:"githubPermissionsError,omitempty"`
 	// Pending nennt bei --check, was ein Lauf an AGENTS.md, CLAUDE.md, am
 	// Block maintenance, an Verlinkung, MCP-Einträgen und den Berechtigungen
 	// der Clients für GitHub täte.
@@ -772,6 +775,7 @@ func upgradeProject(projectDir string) upgradeProjectReport {
 
 	permissions := project.ApplyGitHubPermissions(projectDir)
 	report.GitHubPermissions = permissions.Lines()
+	report.GitHubPermissionsError = permissions.Error
 	if len(permissions.Written)+len(permissions.Removed)+len(permissions.Excluded) > 0 {
 		report.Changed = true
 	}

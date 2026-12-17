@@ -785,6 +785,10 @@ func jsonPointerEscape(key string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(key, "~", "~0"), "/", "~1")
 }
 
+// In Tests austauschbar, damit ein Schreibfehler nach erfolgreichem Lesen
+// auch mit erweiterten Dateirechten zuverlässig ausgelöst werden kann.
+var writePermissionFile = os.WriteFile
+
 // patchPermissionFile wendet die Patch-Folge auf den Rohtext an und schreibt
 // die Datei, das Verzeichnis bei Bedarf mit.
 func patchPermissionFile(path string, display string, raw []byte, ops []jsonPatchOp) error {
@@ -810,7 +814,7 @@ func patchPermissionFile(path string, display string, raw []byte, ops []jsonPatc
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return fmt.Errorf("%s anlegen: %w", filepath.Dir(display), err)
 	}
-	if err := os.WriteFile(path, packed, 0o644); err != nil {
+	if err := writePermissionFile(path, packed, 0o644); err != nil {
 		return fmt.Errorf("%s schreiben: %w", display, err)
 	}
 	return nil

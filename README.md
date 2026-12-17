@@ -263,6 +263,20 @@ only reports what a run would do. Kephalaion comes first because k-playbook depe
 the later steps need its node. After a Kephalaion upgrade or node restart, as after a program
 change, the session has to be restarted.
 
+In the schema 4 `k-playbook upgrade --json` report (including `--project-only`), the optional
+string `project.githubPermissionsError` reports failures while writing or removing GitHub client
+permissions or adding a Git exclusion. Preview, intentionally skipped files, and conflict
+notices do not set it. It is separate from `project.error`; both errors can be present at once.
+The existing `project.githubPermissions` messages, `project.changed`, and the exit code retain
+their meaning: some changes can succeed and the command can exit 0 even when the field is set.
+
+If the field is absent, no GitHub permissions error was reported; that is neither proof of
+success nor proof that the report producer supports the field. Schema 4 and the version that
+started the run are not enough to determine support. After a binary replacement, the old
+process forwards the new process's `project` object; the version that actually ran the project
+step and produced the report matters. If support for that producer cannot be established,
+it remains unknown. The field is supported starting with k-playbook v0.16.71.
+
 The linking for the assistants catches up by itself afterwards — on the next
 `k-playbook briefing`, the call at the start of every session, or on the next look at the
 assistant block of the interface. It follows the project's catalog, not the path by which

@@ -392,6 +392,58 @@ func TestApplyGitHubPermissionsEntferntBeimWegfall(t *testing.T) {
 	}
 }
 
+func TestApplyGitHubPermissionsMeldetSchreibfehlerBeiTeilerfolg(t *testing.T) {
+	for _, remove := range []bool{false, true} {
+		name := "Eintragen"
+		if remove {
+			name = "Entfernen"
+		}
+		t.Run(name, func(t *testing.T) {
+			root := permissionsRepo(t)
+			services := []string{"test"}
+			stubGitHubPermissionServices(t, services, nil)
+			writeFile(t, claudeLocal(root), "{}\n")
+			wantState := GitHubPermissionsMissing
+			if remove {
+				if initial := ApplyGitHubPermissions(root); initial.Error != "" || len(initial.Written) != 2 {
+					t.Fatalf("Testvorbereitung: %+v", initial)
+				}
+				services = nil
+				stubGitHubPermissionServices(t, services, nil)
+				wantState = GitHubPermissionsStale
+			}
+			before := CheckGitHubPermissions(root)
+			if got := statusOf(t, before, GitHubPermissionsClaude).State; got != wantState || before.Error != "" {
+				t.Fatalf("Vorprüfung: Claude %s, Fehler %q; erwartet %s ohne Fehler", got, before.Error, wantState)
+			}
+			original := writePermissionFile
+			t.Cleanup(func() { writePermissionFile = original })
+			injected := errors.New("erzwungener Schreibfehler")
+			writePermissionFile = func(path string, data []byte, mode os.FileMode) error {
+				if path == claudeLocal(root) {
+					return injected
+				}
+				return original(path, data, mode)
+			}
+
+			report := ApplyGitHubPermissions(root)
+			if want := ".claude/settings.local.json schreiben: " + injected.Error(); report.Error != want {
+				t.Errorf("Error = %q, erwartet %q", report.Error, want)
+			}
+			changed := report.Written
+			if remove {
+				changed = report.Removed
+			}
+			if !slices.Equal(changed, []string{".opencode/opencode.jsonc"}) {
+				t.Errorf("Änderungen = %v, erwartet nur die OpenCode-Datei", changed)
+			}
+			if got := statusOf(t, report, GitHubPermissionsClaude).State; got != wantState {
+				t.Errorf("Claude danach: %s, erwartet weiterhin %s", got, wantState)
+			}
+		})
+	}
+}
+
 // Ein einzelnes gh * des Nutzers ohne Einträge über run gilt nicht als von
 // k-playbook geschrieben und bleibt ohne Dienst stehen.
 func TestApplyGitHubPermissionsLaesstEigenesDenyDesNutzers(t *testing.T) {
