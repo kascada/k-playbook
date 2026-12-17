@@ -235,10 +235,22 @@ func (d *postDeliverer) handle(ctx context.Context, collection, name string) err
 	if err != nil {
 		return err
 	}
-	if reason == "" {
-		return d.deliver(ctx, collection, name, p, target)
+	// Absender ist die Collection, in der die Sendung liegt, nicht das Feld im
+	// Umschlag: Der Zusteller setzt absender auf sie, ein abweichender Wert
+	// wird überschrieben und im Journal genannt. So kann niemand als eine
+	// andere Collection schreiben, und eine Sendung, deren Node den Hub unter
+	// einem anderen Alias führt, kommt trotzdem an.
+	note := ""
+	if sender := d.alias + ":" + collection; p.Absender != sender {
+		if p.Absender != "" {
+			note = fmt.Sprintf("; absender %q durch %q ersetzt", p.Absender, sender)
+		}
+		p.Absender = sender
 	}
-	return d.returnToSender(ctx, collection, name, content, p, reason)
+	if reason == "" {
+		return d.deliver(ctx, collection, name, p, target, note)
+	}
+	return d.returnToSender(ctx, collection, name, content, p, reason, note)
 }
 
 // check prüft eine Sendung. Zurück kommt das Ziel oder der Grund, warum sie
@@ -389,8 +401,9 @@ func (d *postDeliverer) removeOutbox(ctx context.Context, collection, name strin
 	return nil
 }
 
-// deliver legt die Sendung im Ziel ab und löscht den Ausgang.
-func (d *postDeliverer) deliver(ctx context.Context, collection, name string, p Post, target postTarget) error {
+// deliver legt die Sendung im Ziel ab und löscht den Ausgang; note hängt an
+// der Zeile im Journal.
+func (d *postDeliverer) deliver(ctx context.Context, collection, name string, p Post, target postTarget, note string) error {
 	p.Zugestellt = d.opts.Now().UTC().Format(time.RFC3339)
 	placed, existed, err := d.place(ctx, target.collection, target.dir, p)
 	if err != nil {
@@ -406,14 +419,14 @@ func (d *postDeliverer) deliver(ctx context.Context, collection, name string, p 
 		return nil
 	}
 	d.report.Delivered++
-	d.logf("zugestellt: %s:%s → %s:%s (%s, id %s)", collection, name, target.collection, placed, p.Sorte, p.ID)
+	d.logf("zugestellt: %s:%s → %s:%s (%s, id %s)%s", collection, name, target.collection, placed, p.Sorte, p.ID, note)
 	return nil
 }
 
 // returnToSender schickt die Sendung mit Grund an den Eingang des Absenders
 // in der Collection, in der sie liegt; geht das nicht, legt es sie unter
-// queue/post/unzustellbar/ ab.
-func (d *postDeliverer) returnToSender(ctx context.Context, collection, name, content string, p Post, reason string) error {
+// queue/post/unzustellbar/ ab. note hängt an der Zeile im Journal.
+func (d *postDeliverer) returnToSender(ctx context.Context, collection, name, content string, p Post, reason, note string) error {
 	user := strings.TrimSpace(p.User)
 	why := ""
 	switch {
@@ -443,13 +456,16 @@ func (d *postDeliverer) returnToSender(ctx context.Context, collection, name, co
 		return nil
 	}
 	d.report.Returned++
-	d.logf("zurückgesendet: %s:%s → %s:%s (id %s): %s", collection, name, collection, placed, p.ID, p.Unzustellbar)
+	d.logf("zurückgesendet: %s:%s → %s:%s (id %s): %s%s", collection, name, collection, placed, p.ID, p.Unzustellbar,
+		note)
 	return nil
 }
 
 // park verschiebt die Sendung unverändert nach queue/post/unzustellbar/<id>.md
 // derselben Collection — bei unlesbarer id unter dem Namen aus dem Ausgang.
-// Liegt dort schon derselbe Inhalt (Abbruch nach dem Anlegen), wird nur der
+// Die Zeile „abgelegt:“ kommt gleich nach dem Anlegen, vor dem Löschen im
+// Ausgang: Scheitert das Löschen, steht die Ablage trotzdem im Journal. Liegt
+// dort schon derselbe Inhalt (Abbruch nach dem Anlegen), wird darum nur der
 // Ausgang gelöscht und nichts neu gemeldet; ein anderer Inhalt bekommt den
 // nächsten freien Namen <id>-<n>.md.
 func (d *postDeliverer) park(ctx context.Context, collection, name, content string, p Post, reason string) error {
@@ -487,12 +503,9 @@ func (d *postDeliverer) park(ctx context.Context, collection, name, content stri
 		if err != nil {
 			return fmt.Errorf("ablegen %s:%s: %w", collection, parked, err)
 		}
-		if err := d.removeOutbox(ctx, collection, name); err != nil {
-			return err
-		}
 		d.report.Parked++
 		d.logf("abgelegt: %s:%s → %s:%s: %s", collection, name, collection, parked, oneLine(reason))
-		return nil
+		return d.removeOutbox(ctx, collection, name)
 	}
 	return fmt.Errorf("%d Namen in %s:%s/ für %s belegt", docCreateAttempts, collection, dir, base)
 }

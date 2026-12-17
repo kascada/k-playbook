@@ -24,7 +24,7 @@ behoben wird:
 |---|---|
 | Der Fehler gehört zu deinem Auftrag. | Du behebst ihn in dieser Sitzung. |
 | Er gehört nicht dazu, das Projekt muss ihn beheben. | Ein Task mit `/k-task-create`, wenn er mehr als ein Einzelschritt ist, sonst ein Todo mit `k_playbook_todo_add`. |
-| Jemand anderes muss ihn beheben, etwa k-playbook, Kephalaion oder ein anderes Projekt. | Eine Meldung mit `/k-feedback`. |
+| Jemand anderes muss ihn beheben, etwa k-playbook, Kephalaion oder ein anderes Projekt. | Eine Meldung mit `/k-feedback`; Ziel-Collection ist die des Projekts, das den Fehler beheben soll. |
 
 - **Das gilt auch während eines Tasks.** Findest du beim Ausführen eines Tasks einen Fehler
   außerhalb seines Auftrags, behebst du ihn nicht nebenbei und schreibst ihn nicht als Befund,

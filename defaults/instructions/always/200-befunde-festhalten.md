@@ -19,7 +19,8 @@ und Fortschritt, ist kein Befund; er gehört in die Workbench (Abschnitt „Die 
 abgearbeitet; ein Fehler darin bleibt liegen. Für jeden Fehler stellst du sicher, dass er
 behoben wird: Gehört er zu deinem Auftrag, behebst du ihn. Sonst legst du ihn dort an, wo er
 abgearbeitet wird — als Task (`/k-task-create`) oder Todo (`k_playbook_todo_add`), und muss
-ihn jemand anderes beheben, etwa in k-playbook oder Kephalaion, als Meldung (`/k-feedback`).
+ihn ein anderes Projekt beheben, etwa k-playbook oder Kephalaion, als Meldung (`/k-feedback`)
+an dessen Collection.
 Das gilt auch, wenn du einen Task ausführst und der Fehler außerhalb seines Auftrags liegt,
 und ebenso für Verbesserungswünsche. Nenne dem Nutzer jeden Fehler und wo er jetzt steht. Was
 du dabei über den Mechanismus lernst, darf zusätzlich ein Befund sein; er ersetzt die

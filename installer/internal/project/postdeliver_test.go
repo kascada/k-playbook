@@ -408,6 +408,97 @@ func TestPostDeliverAblageDoppelt(t *testing.T) {
 	}
 }
 
+// Absender ist die Collection, in der die Sendung liegt: Ein abweichendes
+// Feld absender wird bei Zustellung und Rücksendung überschrieben und im
+// Journal genannt — niemand schreibt als eine andere Collection.
+func TestPostDeliverAbsenderAusCollection(t *testing.T) {
+	h := deliverHub()
+	forge := func(content string) string {
+		return strings.Replace(content, "absender: \"vm:alpha\"", "absender: \"vm:beta\"", 1)
+	}
+	h.docs["alpha"]["queue/post/"+deliverID1+".md"] = forge(outboxPost(deliverID1, PostSorteNachricht, "bob", "vm:beta"))
+	h.docs["alpha"]["queue/post/"+deliverID2+".md"] = forge(outboxPost(deliverID2, PostSorteNachricht, "bob", "vm:gibtsnicht"))
+	if p := ParsePost(h.docs["alpha"]["queue/post/"+deliverID1+".md"]); p.Absender != "vm:beta" {
+		t.Fatalf("Fälschung nicht gesetzt: %q", p.Absender)
+	}
+	report, log, errs := runDeliver(t, h, false)
+	if report.Delivered != 1 || report.Returned != 1 || errs != "" {
+		t.Fatalf("Bericht %+v, Fehler %q", report, errs)
+	}
+	if p := ParsePost(h.docs["beta"]["user/bob/inbox/001-frage-zum-sync.md"]); p.Problem != "" || p.Absender != "vm:alpha" {
+		t.Errorf("zugestellt mit absender %q (%s)", p.Absender, p.Problem)
+	}
+	if p := ParsePost(h.docs["alpha"]["user/kamran/inbox/001-frage-zum-sync.md"]); p.Problem != "" || p.Absender != "vm:alpha" {
+		t.Errorf("zurückgesendet mit absender %q (%s)", p.Absender, p.Problem)
+	}
+	if strings.Count(log, "absender \"vm:beta\" durch \"vm:alpha\" ersetzt") != 2 {
+		t.Errorf("Journal:\n%s", log)
+	}
+}
+
+// Scheitert das Löschen im Ausgang nach der Ablage, steht die Ablage schon
+// im Journal; der nächste Lauf löscht nur den Ausgang und meldet sie nicht
+// wieder: genau eine Zeile „abgelegt“ über beide Läufe.
+func TestPostDeliverAblageLoeschenScheitert(t *testing.T) {
+	h := deliverHub()
+	broken := "kein Kopf\n"
+	h.docs["alpha"]["queue/post/kaputt.md"] = broken
+	failing := &failingRemoveHub{fakePostHub: h, failOn: "alpha:queue/post/kaputt.md"}
+	var log, errs bytes.Buffer
+	report, err := DeliverPost(context.Background(), failing, PostDeliverOptions{Log: &log, Errors: &errs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Parked != 1 || report.Failed != 1 || !strings.Contains(errs.String(), "FEHLER alpha:queue/post/kaputt.md") {
+		t.Fatalf("Bericht %+v, Fehler %q", report, errs.String())
+	}
+	if h.docs["alpha"]["queue/post/unzustellbar/kaputt.md"] != broken || h.docs["alpha"]["queue/post/kaputt.md"] != broken {
+		t.Fatalf("nach dem ersten Lauf: %v", h.docs["alpha"])
+	}
+	first := log.String()
+
+	report, second, errs2 := runDeliver(t, h, false)
+	if report.Parked != 0 || report.Duplicates != 1 || errs2 != "" {
+		t.Fatalf("zweiter Lauf: %+v, Fehler %q", report, errs2)
+	}
+	if _, ok := h.docs["alpha"]["queue/post/kaputt.md"]; ok {
+		t.Error("Ausgang nicht gelöscht")
+	}
+	if n := strings.Count(first+second, "abgelegt: "); n != 1 {
+		t.Errorf("%d Zeilen „abgelegt“:\n%s%s", n, first, second)
+	}
+}
+
+// Liegt unter unzustellbar/<id>.md schon ein anderer Inhalt, kommt die
+// Ablage unter den nächsten freien Namen <id>-<n>.md.
+func TestPostDeliverAblageAndererInhalt(t *testing.T) {
+	h := deliverHub()
+	broken := "kein Kopf\n"
+	h.docs["alpha"]["queue/post/kaputt.md"] = broken
+	h.docs["alpha"]["queue/post/unzustellbar/kaputt.md"] = "etwas anderes\n"
+	report, log, _ := runDeliver(t, h, false)
+	if report.Parked != 1 || h.docs["alpha"]["queue/post/unzustellbar/kaputt-2.md"] != broken ||
+		h.docs["alpha"]["queue/post/unzustellbar/kaputt.md"] != "etwas anderes\n" {
+		t.Fatalf("Bericht %+v, alpha %v", report, h.docs["alpha"])
+	}
+	if strings.Count(log, "abgelegt: ") != 1 {
+		t.Errorf("Journal:\n%s", log)
+	}
+}
+
+// failingRemoveHub lässt Remove auf einen Namen scheitern.
+type failingRemoveHub struct {
+	*fakePostHub
+	failOn string
+}
+
+func (h *failingRemoveHub) Remove(ctx context.Context, collection, name string) error {
+	if collection+":"+name == h.failOn {
+		return fmt.Errorf("Hub nicht erreichbar")
+	}
+	return h.fakePostHub.Remove(ctx, collection, name)
+}
+
 // Der Probelauf liest nur.
 func TestPostDeliverProbelauf(t *testing.T) {
 	h := deliverHub()

@@ -152,7 +152,10 @@ The post carries messages to a person and reports to a project. `/k-post <user>
 the project that is to handle it; the target collection is always given or asked for, there
 is no silent default. Is the target the own collection, the message lands at once in
 `keph:/user/<user>/inbox/` or the report in `keph:/feedback/`; for another collection it waits
-in the own outbox `keph:/queue/post/` until a deliverer on the hub collects it. The briefing
+in the own outbox `keph:/queue/post/` until the deliverer on the hub collects it:
+`k-playbook post deliver`, run about every minute by a systemd timer as Kephalaion's system
+user, puts it into the target through Kephalaion's hub CLI or returns it with a reason into
+the sender's inbox (see [`mcp.md`](./defaults/docs/handbook/mcp.md#deliverer)). The briefing
 only names the number of new messages; `/k-post` shows them on request and asks per message
 whether to file or delete it. The post needs the rights `read`, `write` and `supersede` on the
 collection, because an inbox holds documents of others; whoever has `supersede` can change

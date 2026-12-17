@@ -892,6 +892,57 @@ The text.
 - **Without a usable Kephalaion there is no post:** `kephalaion_unavailable`. `outcome_unknown`:
   do not repeat, look with `k_playbook_post_list` (`includeDone` or `ausgang`).
 
+#### Deliverer
+
+`k-playbook post deliver [--config <hub-config>] [--dry-run]` (task 223,
+`project/postdeliver.go`) runs on the hub and makes one pass over all collections. It has no
+MCP tool, no account, node or grant of its own: every call is the hub CLI of Kephalaion as
+admin (`kephalaion hub collection list --json`, `hub account list --user <an> --json`,
+`hub doc list --json --recursive --frontmatter`, `hub doc get`, `hub doc put --create`,
+`hub doc rm`, and `kephalaion config export` for the alias), behind the interface `PostHub`
+(`project/postdeliver_hub.go`). The author in Kephalaion's protocol is therefore `admin`; the
+sender stays in the envelope. Nobody else reads foreign collections.
+
+- **Pass.** For every collection without a source, every document directly in `queue/post/`
+  -- never below it. The sender collection is the one the sending lies in, not a field of the
+  envelope: the deliverer sets `absender` to `<alias>:<collection>` of that collection on
+  delivery and return, overwrites a differing value and names it in the journal line. Nobody
+  can write as another collection, and a node that enters the hub under another alias still
+  gets its post through.
+- **Checks.** The envelope is valid (`ParsePost`, `CheckPostEnvelope`, a title); the hub part
+  of `ziel` equals the hub's setting `alias`; the target collection exists and has no source;
+  for `sorte: nachricht` the target is not public (everyone who may read it would read the
+  inboxes) and the user `an` has an unlocked account with the post's rights on the target --
+  `read`, `write` and `supersede`, or `read` and a directory scope covering
+  `user/<an>/inbox/` (`postMissingRights`, the same check as `checkPostRights`). Without
+  `supersede` the recipient could neither file nor delete a message that belongs to `admin`.
+- **Delivery.** It looks for the `id` in the target (`user/<an>/inbox/` or `feedback/`, both
+  with `done/`); found, it only deletes the outbox -- the previous pass ended between writing
+  and deleting. Otherwise it takes the next number of the target, sets `zugestellt` and writes
+  with `put --create`; is the name taken meanwhile (a node user took the same number), it takes
+  the next number. Then it deletes the outbox.
+- **Return.** Anything undeliverable goes with `unzustellbar` and the reason (for instance
+  "Empfänger hat kein supersede auf dem Ziel") into `user/<user>/inbox/` of the sender
+  collection, `<user>` from the origin in the envelope, checked for duplicates the same way.
+  Without a readable `user` or `id` the sending is moved unchanged to
+  `queue/post/unzustellbar/<id>.md` of the same collection (the outbox name when the `id` is
+  unreadable) and named once in the journal -- right after the move, before the outbox is
+  deleted, so a failed delete does not lose the line; the next pass then only deletes the
+  outbox and reports nothing new. Another content under that name goes to `<id>-<n>.md`. The
+  deliverer never reads there again.
+- **Journal.** One line per delivery, return, move and duplicate on stdout, one per error on
+  stderr; the closing line `Fertig: …` only when something happened. An error leaves the
+  sending in the outbox for the next pass and ends the run with exit 1. Without the hub's
+  `alias` the run stops before touching anything. `--dry-run` reads only and prefixes every
+  line with `probe:`.
+- **Setup on the hub.** Set the alias once with `kephalaion config set hub alias <alias>` --
+  the alias under which the nodes enter the hub, for instance `vm` in `vm:k-playbook-dev`. Run
+  the deliverer as the system user of Kephalaion with the hub's config, from a systemd service
+  of type `oneshot` and a timer about every minute: one run at a time, and sender sync, timer
+  and recipient sync add up to a few minutes. `post deliver` unpacks no shipped files. The
+  hub of this project is set up by the Ansible role `k_playbook_post` in the repository of the
+  hub VM.
+
 ### Doc Read Contract
 
 `k_playbook_doc_read` is a thin wrapper over `project.ResolveDocRef` (`project/docref.go`); the

@@ -36,6 +36,13 @@ func ensureShare(args []string) {
 			if len(args) > 1 && args[1] == "run" {
 				return
 			}
+		case "post":
+			// Der Zusteller läuft am Hub als Systembenutzer kephalaion, jede
+			// Minute; er braucht die mitgelieferten Dateien nicht und soll
+			// nichts in dessen Heimatverzeichnis legen.
+			if len(args) > 1 && args[1] == "deliver" {
+				return
+			}
 		}
 	}
 	if _, err := sharedir.Ensure(guiproc.OwnVersion()); err != nil {

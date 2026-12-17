@@ -20,6 +20,8 @@ Die Felder jeder Sitzung:
   `disabled` werden übersprungen; die Überlagerung ist schon gerechnet.
 - `work` ist die eigene offene Arbeit: je Liste höchstens 10 Einträge, `work.total` nennt die
   Zahl aller; den Rest liefert `k_playbook_doc_list` (kind `tasks` bzw. `workbench`).
+- „Post: Du hast n neue Nachrichten“ nennst du in der ersten Antwort knapp; den Inhalt nur auf
+  Anfrage über `/k-post`, ablegen oder löschen je Nachricht nur auf Wort des Nutzers.
 
 Im Klartext stehen `now`, `project`, `kephalaion` und — nur wenn die Assistenten-Verlinkung
 etwas meldet — `links` unter diesen Namen gleich nach der Zeile `Sitzung:`.
