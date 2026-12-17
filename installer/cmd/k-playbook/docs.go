@@ -124,6 +124,8 @@ func runDocs(args []string) error {
 		}
 	} else if err == nil {
 		printDocsPublish(os.Stdout, result)
+	} else if line := result.Rebuild.Summary(); line != "" && !asJSON {
+		fmt.Println(line)
 	}
 	if err != nil {
 		return docError(err)
@@ -344,7 +346,7 @@ func runDocsReadme(args []string) error {
 			return docError(err)
 		}
 	} else {
-		result = project.DocsReadmeResult{Check: check, Readmes: []project.DocsReadmeItem{readmes.One(ctx, dir, options)}}
+		result = readmes.PublishOne(ctx, dir, options)
 	}
 	if asJSON {
 		if err := printDocsJSON(result); err != nil {
@@ -368,6 +370,9 @@ func printDocsReadme(out io.Writer, result project.DocsReadmeResult) {
 			text += fmt.Sprintf("\t%s: %s", item.Code, item.Message)
 		}
 		fmt.Fprintln(out, text)
+	}
+	if line := result.Rebuild.Summary(); line != "" {
+		fmt.Fprintln(out, line)
 	}
 	if result.Hint != "" {
 		fmt.Fprintf(out, "Nichts zu tun: %s.\n", result.Hint)
@@ -445,6 +450,9 @@ func printDocsPublish(out io.Writer, result project.DocsPublishResult) {
 		line(item)
 	}
 	line(result.Readme)
+	if line := result.Rebuild.Summary(); line != "" {
+		fmt.Fprintln(out, line)
+	}
 	if result.Check {
 		for _, problem := range result.Problems {
 			fmt.Fprintf(out, "Abgelehnt: %s\n", strings.ReplaceAll(problem, "\n", " "))

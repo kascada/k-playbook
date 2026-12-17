@@ -104,13 +104,17 @@ func NewKephDefaultsSource(open func() (DefaultsStore, string, error)) DocSource
 	return &kephCollectionSource{open: open, ctx: context.Background(), root: defaultsDirName}
 }
 
-// newProjectDefaultsSourceContext ist NewProjectDefaultsSource, dessen
-// Aufrufe am Node ctx begrenzt — für einen Schritt mit Zeitlimit wie das
-// Schreiben der READMEs beim Einrichten. DocSource selbst kennt keinen
-// Kontext.
-func newProjectDefaultsSourceContext(ctx context.Context, projectDir string) DocSource {
-	return &kephCollectionSource{open: func() (DefaultsStore, string, error) { return OpenDefaultsStore(projectDir) },
-		ctx: ctx, root: defaultsDirName}
+// newSetupDefaultsSource nutzt den bereits geprüften Projektzugang auch
+// für die Vorlagen auf demselben Hub. So öffnet das erste Listing nicht
+// erneut die Anbindung außerhalb der README-Frist.
+func newSetupDefaultsSource(ctx context.Context, client *kephalaion.Client) DocSource {
+	return &kephCollectionSource{open: func() (DefaultsStore, string, error) {
+		defaults, err := client.ForCollection(DefaultsCollectionName)
+		if err != nil {
+			return nil, "", err
+		}
+		return defaults.ReaderPool(defaultsReaders), defaults.Address(), nil
+	}, ctx: ctx, root: defaultsDirName}
 }
 
 // kephCollectionSource ist eine DocSource über ein Verzeichnis root einer

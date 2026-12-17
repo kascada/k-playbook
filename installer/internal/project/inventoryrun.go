@@ -31,11 +31,12 @@ var InventoryReadmeDir = strings.TrimPrefix(path.Dir(inventory.DocName), docDocs
 // README wird nicht versucht (readme nil). Scheitert nur die README — etwa
 // weil die Vorlage auf dem Hub fehlt (template_missing) —, steht
 // das in readme, das Inventar ist trotzdem geschrieben.
-func RunInventory(ctx context.Context, projectDir string, store inventory.Store, options inventory.Options) (inventory.Result, inventory.Outcome, *DocsReadmeItem, error) {
+func RunInventory(ctx context.Context, projectDir string, store inventory.Store, options inventory.Options) (inventory.Result, inventory.Outcome, *DocsReadmeItem, *DocsRebuildResult, error) {
 	result, outcome, err := inventory.Run(ctx, store, options)
 	if err != nil {
-		return result, outcome, nil, err
+		return result, outcome, nil, nil, err
 	}
-	readme := NewDocsReadmes(store, inventoryTemplates(projectDir)).One(ctx, InventoryReadmeDir, DocsReadmeOptions{})
-	return result, outcome, &readme, nil
+	readme := NewDocsReadmes(store, inventoryTemplates(projectDir)).writeOne(ctx, InventoryReadmeDir, DocsReadmeOptions{})
+	rebuild := rebuildChangedDocs(ctx, store, outcome.Written || docsChanged(readme.Status))
+	return result, outcome, &readme, rebuild, nil
 }

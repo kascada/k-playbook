@@ -147,6 +147,10 @@ token and the node's address come from Kephalaion itself (`kephalaion node clien
 Project-owned commands and skills live in `.k-playbook/commands/` and
 `.k-playbook/skills/`.
 
+After a k-playbook operation makes a confirmed change under `keph:/docs/`, it asks
+Kephalaion to rebuild the navigation index once. A rebuild failure is a warning and does
+not change the write result. Full-text search is maintained separately by Kephalaion.
+
 The post carries messages to a person and reports to a project. `/k-post <user>
 [<hub>:<collection>] <text>` sends a message, `/k-feedback` a report to the collection of
 the project that is to handle it; the target collection is always given or asked for, there

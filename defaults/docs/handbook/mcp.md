@@ -1427,6 +1427,15 @@ directory relative to `docs/`, such as `generated/code`, or a reference `keph:/d
 after the output. Without a ready Kephalaion binding: `kephalaion_unavailable`, nothing
 written, no fallback to disk.
 
+**Navigation index.** After a confirmed create, update or delete, `docs publish`,
+`docs readme`, inventory, setup's README step, and `doc append` or `doc replace` on manual
+pages each request one Kephalaion `rebuild_docs`, including after partial success. Checks
+and unchanged runs skip it. The optional JSON `rebuild` field reports `status` and counters
+`created`, `updated`, `deleted`, or a `warning` and `code` when available. `current` means
+no index change was needed; `no_docs` and `forbidden` (a collection with a source) report no
+rebuild. A warning does not affect the write result or CLI exit code. For a manual retry,
+use MCP `rebuild_docs` or, as admin, `kephalaion hub collection rebuild-docs <name>`.
+
 **Permanent exclusions.** `k_playbook_docs_exclude_add` (task 116) writes what a project
 excludes from the code scan once and for all, so a docs command no longer has to be told in
 every preflight -- and never reads or edits `K-PLAYBOOK.yaml` itself. The logic is

@@ -44,7 +44,7 @@ func TestRunInventorySchreibtReadmeNachDemInventar(t *testing.T) {
 	root := t.TempDir()
 	store := kephtest.New()
 	options := inventory.Options{ProjectDir: root}
-	_, outcome, readme, err := RunInventory(context.Background(), root, store, options)
+	_, outcome, readme, _, err := RunInventory(context.Background(), root, store, options)
 	if err != nil || !outcome.Written {
 		t.Fatalf("Inventar: %+v, %v", outcome, err)
 	}
@@ -57,7 +57,7 @@ func TestRunInventorySchreibtReadmeNachDemInventar(t *testing.T) {
 
 	store.Put(versionsources.DocName, "---\nschema_version: 99\n---\n")
 	calls := len(store.Calls)
-	_, _, readme, err = RunInventory(context.Background(), root, store, options)
+	_, _, readme, _, err = RunInventory(context.Background(), root, store, options)
 	if err == nil || readme != nil {
 		t.Fatalf("abgebrochenes Inventar: %+v, %v", readme, err)
 	}

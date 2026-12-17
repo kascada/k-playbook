@@ -171,9 +171,10 @@ func (i DocsReadmeItem) Failed() bool { return i.Status == DocsFailed }
 // DocsReadmeResult ist das Ergebnis über alle oder eine Vorlage. Hint nennt,
 // warum nichts zu tun war — etwa keine Vorlagen auf dem Hub.
 type DocsReadmeResult struct {
-	Check   bool             `json:"check,omitempty"`
-	Readmes []DocsReadmeItem `json:"readmes"`
-	Hint    string           `json:"hint,omitempty"`
+	Check   bool               `json:"check,omitempty"`
+	Readmes []DocsReadmeItem   `json:"readmes"`
+	Hint    string             `json:"hint,omitempty"`
+	Rebuild *DocsRebuildResult `json:"rebuild,omitempty"`
 }
 
 // Failed zählt die READMEs mit failed.
@@ -226,6 +227,12 @@ var OpenDocsReadmes = func(projectDir string) (*DocsReadmes, error) {
 // Vorlagen nicht auflisten, ist das der Fehler; scheitert eine einzelne
 // README, steht das in ihrem Eintrag, die übrigen laufen weiter.
 func (r *DocsReadmes) All(ctx context.Context, opts DocsReadmeOptions) (DocsReadmeResult, error) {
+	result, err := r.writeAll(ctx, opts)
+	result.Rebuild = rebuildChangedDocs(ctx, r.store, !opts.Check && readmesChanged(result.Readmes))
+	return result, err
+}
+
+func (r *DocsReadmes) writeAll(ctx context.Context, opts DocsReadmeOptions) (DocsReadmeResult, error) {
 	result := DocsReadmeResult{Check: opts.Check, Readmes: []DocsReadmeItem{}}
 	dirs, err := ListDocsTemplates(r.templates)
 	if err != nil {
@@ -237,17 +244,24 @@ func (r *DocsReadmes) All(ctx context.Context, opts DocsReadmeOptions) (DocsRead
 		return result, nil
 	}
 	for _, dir := range dirs {
-		result.Readmes = append(result.Readmes, r.One(ctx, dir, opts))
+		result.Readmes = append(result.Readmes, r.writeOne(ctx, dir, opts))
 	}
 	return result, nil
 }
 
-// One schreibt die README eines Verzeichnisses (dir relativ zu docs/, schon
+// PublishOne ist der eigenständige README-Lauf für ein Verzeichnis.
+func (r *DocsReadmes) PublishOne(ctx context.Context, dir string, opts DocsReadmeOptions) DocsReadmeResult {
+	item := r.writeOne(ctx, dir, opts)
+	return DocsReadmeResult{Check: opts.Check, Readmes: []DocsReadmeItem{item},
+		Rebuild: rebuildChangedDocs(ctx, r.store, !opts.Check && docsChanged(item.Status))}
+}
+
+// writeOne schreibt die README eines Verzeichnisses (dir relativ zu docs/, schon
 // geprüft mit CleanDocsDir), wenn sie fehlt oder inhaltlich abweicht:
 // create, sonst write mit der gelesenen Revision, sonst nichts. Fehlt die
 // Vorlage oder ist sie unbrauchbar, wird nichts geschrieben, auch keine
 // leere README.
-func (r *DocsReadmes) One(ctx context.Context, dir string, opts DocsReadmeOptions) DocsReadmeItem {
+func (r *DocsReadmes) writeOne(ctx context.Context, dir string, opts DocsReadmeOptions) DocsReadmeItem {
 	name := docsReadmeDocName(dir)
 	item := DocsReadmeItem{Dir: dir, Ref: DocSchemeKeph + ":/" + name, Template: DocsTemplateRef(dir)}
 	fail := func(code string, err error) DocsReadmeItem {
@@ -359,11 +373,12 @@ func docsReadmeError(err error) error {
 var docsReadmeSetupTimeout = 10 * time.Second
 
 // SetupReadmes ist das README-Ergebnis des Einrichtens: je Vorlage der
-// Eintrag aus DocsReadmes.All, oder ein Hinweis, warum nichts versucht oder
+// Eintrag aus writeAll, oder ein Hinweis, warum nichts versucht oder
 // nicht fertig wurde. Es ist kein Fehler des Einrichtens.
 type SetupReadmes struct {
-	Readmes []DocsReadmeItem `json:"readmes,omitempty"`
-	Hint    string           `json:"hint,omitempty"`
+	Readmes []DocsReadmeItem   `json:"readmes,omitempty"`
+	Hint    string             `json:"hint,omitempty"`
+	Rebuild *DocsRebuildResult `json:"rebuild,omitempty"`
 }
 
 // setupDocsReadmes schreibt die README beim Einrichten; austauschbar, damit
@@ -371,48 +386,58 @@ type SetupReadmes struct {
 var setupDocsReadmes = writeSetupReadmes
 
 // openSetupDocsReadmes ist OpenDocsReadmes für das Einrichten: Die
-// mitgelieferte Ebene liest mit der Frist des Schritts. Austauschbar, damit
-// Tests den Node nicht fragen.
+// mitgelieferte Ebene nutzt denselben Zugang und liest mit der Frist des
+// Schritts. Austauschbar, damit Tests den Node nicht fragen.
 var openSetupDocsReadmes = func(ctx context.Context, projectDir string) (*DocsReadmes, error) {
 	client, _, err := openKephClient(projectDir)
 	if err != nil {
 		return nil, err
 	}
-	return NewDocsReadmes(client, newProjectDefaultsSourceContext(ctx, projectDir)), nil
+	return NewDocsReadmes(client, newSetupDefaultsSource(ctx, client)), nil
 }
 
 // writeSetupReadmes schreibt beim Einrichten alle README aus den Vorlagen
 // (Task 137, Etappe 5) — so stehen auch die von manual/ und sources/ da, die
 // kein Erzeuger mitschreibt, bevor dort das erste Dokument entsteht. Ist
 // Kephalaion nicht bereit, wird nichts versucht (OpenDocsReadmes prüft die
-// Anbindung zuerst). Der ganze Schritt endet spätestens nach
+// Anbindung zuerst). Der Schreibteil hat die Frist
 // docsReadmeSetupTimeout: Ein langsamer oder unerreichbarer Hub hält das
 // Einrichten nur so lange auf. Die Aufrufe am Node tragen dieselbe Frist und
 // brechen danach ab; die Prüfung der Anbindung hat ihre eigene, kürzere.
 func writeSetupReadmes(projectDir string) SetupReadmes {
 	ctx, cancel := context.WithTimeout(context.Background(), docsReadmeSetupTimeout)
 	defer cancel()
-	done := make(chan SetupReadmes, 1)
+	type readmeAccess struct {
+		readmes *DocsReadmes
+		err     error
+	}
+	done := make(chan readmeAccess, 1)
 	go func() {
 		readmes, err := openSetupDocsReadmes(ctx, projectDir)
-		if err != nil {
-			done <- SetupReadmes{Hint: "nicht versucht, " + strings.TrimRight(err.Error(), ".")}
-			return
-		}
-		result, err := readmes.All(ctx, DocsReadmeOptions{})
-		if err != nil {
-			done <- SetupReadmes{Hint: "nicht geschrieben, die Vorlagen sind nicht lesbar: " + strings.TrimRight(err.Error(), ".")}
-			return
-		}
-		done <- SetupReadmes{Readmes: result.Readmes, Hint: result.Hint}
+		done <- readmeAccess{readmes, err}
 	}()
+	var access readmeAccess
 	select {
-	case result := <-done:
-		return result
+	case access = <-done:
 	case <-ctx.Done():
-		return SetupReadmes{Hint: fmt.Sprintf("nach %s abgebrochen, Kephalaion antwortet nicht rechtzeitig — "+
-			"nachholen mit k-playbook docs readme", docsReadmeSetupTimeout)}
 	}
+	timeoutHint := fmt.Sprintf("nach %s abgebrochen, Kephalaion antwortet nicht rechtzeitig — nachholen mit k-playbook docs readme", docsReadmeSetupTimeout)
+	if ctx.Err() != nil {
+		return SetupReadmes{Hint: timeoutHint}
+	}
+	if access.err != nil {
+		return SetupReadmes{Hint: "nicht versucht, " + strings.TrimRight(access.err.Error(), ".")}
+	}
+	result, err := access.readmes.writeAll(ctx, DocsReadmeOptions{})
+	if ctx.Err() != nil {
+		result.Hint = timeoutHint
+	} else if err != nil {
+		result.Hint = "nicht geschrieben, die Vorlagen sind nicht lesbar: " + strings.TrimRight(err.Error(), ".")
+	}
+	// Der Neubau behält eine eigene Frist, auch wenn der README-Schritt
+	// nach einigen bestätigten Änderungen seine Schreibfrist ausgeschöpft hat.
+	return SetupReadmes{Readmes: result.Readmes, Hint: result.Hint,
+		Rebuild: rebuildChangedDocs(context.Background(), access.readmes.store, readmesChanged(result.Readmes))}
 }
 
 // DescribeSetupReadmes fasst das README-Ergebnis des Einrichtens in einen
@@ -450,13 +475,24 @@ func DescribeSetupReadmes(setup SetupReadmes) string {
 		}
 		text += "nicht geschrieben: " + strings.Join(failed, ", ")
 	}
-	return text + "."
+	text += "."
+	if setup.Hint != "" {
+		text += " " + setup.Hint + "."
+	}
+	if line := setup.Rebuild.Summary(); line != "" {
+		text += " " + line
+	}
+	return text
 }
 
 // Changed meldet, ob der Schritt eine README angelegt oder geschrieben hat.
 func (s SetupReadmes) Changed() bool {
-	for _, item := range s.Readmes {
-		if item.Status == DocsCreated || item.Status == DocsWritten {
+	return readmesChanged(s.Readmes)
+}
+
+func readmesChanged(items []DocsReadmeItem) bool {
+	for _, item := range items {
+		if docsChanged(item.Status) {
 			return true
 		}
 	}

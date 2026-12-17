@@ -732,17 +732,18 @@ type DocsPublishItem struct {
 // falsch. Stand vergleicht den Quellcode mit dem beim letzten checkout —
 // gemeldet, nicht verhindert: publish schreibt trotz Abweichung.
 type DocsPublishResult struct {
-	Producer     string            `json:"producer"`
-	Ref          string            `json:"ref"`
-	Dir          string            `json:"dir"`
-	Check        bool              `json:"check,omitempty"`
-	Docs         []DocsPublishItem `json:"docs"`
-	Readme       DocsPublishItem   `json:"readme"`
-	Problems     []string          `json:"problems,omitempty"`
-	HintsChanged []string          `json:"hintsChanged,omitempty"`
-	Open         []string          `json:"open,omitempty"`
-	Cleaned      bool              `json:"cleaned"`
-	Stand        *DocsStandCheck   `json:"stand,omitempty"`
+	Producer     string             `json:"producer"`
+	Ref          string             `json:"ref"`
+	Dir          string             `json:"dir"`
+	Check        bool               `json:"check,omitempty"`
+	Docs         []DocsPublishItem  `json:"docs"`
+	Readme       DocsPublishItem    `json:"readme"`
+	Problems     []string           `json:"problems,omitempty"`
+	HintsChanged []string           `json:"hintsChanged,omitempty"`
+	Open         []string           `json:"open,omitempty"`
+	Cleaned      bool               `json:"cleaned"`
+	Stand        *DocsStandCheck    `json:"stand,omitempty"`
+	Rebuild      *DocsRebuildResult `json:"rebuild,omitempty"`
 }
 
 // docsPlanned ist ein Vorgang, den publish ausführen wird.
@@ -820,6 +821,11 @@ func (w *DocsWork) Publish(ctx context.Context, name string, opts DocsPublishOpt
 		result.Docs = append(result.Docs, item)
 	}
 	result.Readme = w.publishReadme(ctx, producer)
+	changed := docsChanged(result.Readme.Status)
+	for _, item := range result.Docs {
+		changed = changed || docsChanged(item.Status)
+	}
+	result.Rebuild = rebuildChangedDocs(ctx, w.store, changed)
 
 	// Fehlt nur die Vorlage der README (template_missing — der Lieferumfang
 	// auf dem Hub ist älter als das Programm), scheitert allein der
@@ -1020,7 +1026,7 @@ func (w *DocsWork) checkPublish(ctx context.Context, producer DocsProducer, dir 
 		}
 		result.Docs = append(result.Docs, item)
 	}
-	readme := NewDocsReadmes(w.store, w.templates).One(ctx, producer.templateDir(), DocsReadmeOptions{Check: true})
+	readme := NewDocsReadmes(w.store, w.templates).writeOne(ctx, producer.templateDir(), DocsReadmeOptions{Check: true})
 	result.Readme = DocsPublishItem{Path: docsReadmeName, Ref: readme.Ref, Status: readme.Status, Revision: readme.Revision,
 		Base: readme.Base, Code: readme.Code, Message: readme.Message}
 	return result, nil
@@ -1072,7 +1078,7 @@ func (w *DocsWork) publishStep(ctx context.Context, producer DocsProducer, step 
 // Stelle dafür. Fehlt die Vorlage, ist der Eintrag failed mit
 // template_missing, und nichts wird geschrieben.
 func (w *DocsWork) publishReadme(ctx context.Context, producer DocsProducer) DocsPublishItem {
-	readme := NewDocsReadmes(w.store, w.templates).One(ctx, producer.templateDir(), DocsReadmeOptions{})
+	readme := NewDocsReadmes(w.store, w.templates).writeOne(ctx, producer.templateDir(), DocsReadmeOptions{})
 	return DocsPublishItem{Path: docsReadmeName, Ref: readme.Ref, Status: readme.Status, Revision: readme.Revision,
 		Base: readme.Base, Code: readme.Code, Message: readme.Message}
 }

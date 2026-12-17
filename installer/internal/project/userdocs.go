@@ -413,6 +413,10 @@ type inventoryStore struct {
 	client *kephalaion.Client
 }
 
+func (s inventoryStore) RebuildDocs(ctx context.Context) (kephalaion.DocsRebuild, error) {
+	return s.client.RebuildDocs(ctx)
+}
+
 func (s inventoryStore) Read(ctx context.Context, name string) (kephalaion.ReadResult, error) {
 	read, err := s.client.Read(ctx, name)
 	if err != nil {

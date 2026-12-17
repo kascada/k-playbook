@@ -182,7 +182,8 @@ type DocEdited struct {
 	Size int64 `json:"size"`
 	// Changed sagt, ob geschrieben wurde. Ein unveränderter Inhalt schreibt
 	// nichts und erzeugt keine Revision.
-	Changed bool `json:"changed"`
+	Changed bool               `json:"changed"`
+	Rebuild *DocsRebuildResult `json:"rebuild,omitempty"`
 }
 
 // DocForeignChange beschreibt ein foreign_change: wie das Dokument jetzt
@@ -466,7 +467,8 @@ func (u *UserDocs) edit(ctx context.Context, raw string, op docEditOp, opts DocE
 			if doc.Size != nil {
 				size = *doc.Size
 			}
-			return DocEdited{Ref: ref, Revision: doc.Revision, Size: size, Changed: true}, nil
+			return DocEdited{Ref: ref, Revision: doc.Revision, Size: size, Changed: true,
+				Rebuild: rebuildChangedDocs(ctx, u.store, strings.HasPrefix(name, docDocsRoot+"/"))}, nil
 		}
 		switch kephalaion.ErrorCode(err) {
 		case kephalaion.CodeStaleRevision:

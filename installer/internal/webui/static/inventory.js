@@ -258,6 +258,11 @@ function renderRun(data) {
     elements.runMessage.textContent += `\nREADME aus der Vorlage geschrieben: ${readme.ref}.`;
   }
 
+  if (data.rebuildSummary) {
+    if (data.rebuild?.warning) elements.runPill.className = "pill warn";
+    elements.runMessage.textContent += `\n${data.rebuildSummary}`;
+  }
+
   addFact(elements.runFacts, "Ausgewertete Quellen", String(summary.sources || 0));
   addFact(elements.runFacts, "Konfigurierte Zusatzquellen", String(summary.configuredSources || 0));
   addFact(elements.runFacts, "Einträge", String(summary.entries || 0));

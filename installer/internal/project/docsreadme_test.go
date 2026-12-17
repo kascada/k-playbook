@@ -2,12 +2,16 @@ package project
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -333,7 +337,7 @@ func TestDocsReadmesEineUndFehlendeVorlage(t *testing.T) {
 	readmes := NewDocsReadmes(store, layers.Dist)
 	ctx := context.Background()
 
-	item := readmes.One(ctx, "manual", DocsReadmeOptions{})
+	item := readmes.PublishOne(ctx, "manual", DocsReadmeOptions{}).Readmes[0]
 	if item.Status != DocsCreated || item.Revision == 0 {
 		t.Errorf("manual: %+v", item)
 	}
@@ -344,7 +348,7 @@ func TestDocsReadmesEineUndFehlendeVorlage(t *testing.T) {
 		"leer":           DocCodeInvalidInput,
 	} {
 		calls := len(store.Calls)
-		item := readmes.One(ctx, dir, DocsReadmeOptions{})
+		item := readmes.PublishOne(ctx, dir, DocsReadmeOptions{}).Readmes[0]
 		if item.Status != DocsFailed || item.Code != code || item.Message == "" {
 			t.Errorf("%s: %+v, erwartet failed mit %s", dir, item, code)
 		}
@@ -405,7 +409,7 @@ func TestOpenDocsReadmesOhneAnbindung(t *testing.T) {
 
 // stubSetupDocsReadmes setzt hinter dem README-Schritt des Einrichtens eine
 // Collection im Speicher mit den gegebenen Vorlagen ein.
-func stubSetupDocsReadmes(t *testing.T, store *kephtest.Store, templates DocSource) {
+func stubSetupDocsReadmes(t *testing.T, store DocsReadmeStore, templates DocSource) {
 	t.Helper()
 	original := openSetupDocsReadmes
 	openSetupDocsReadmes = func(context.Context, string) (*DocsReadmes, error) { return NewDocsReadmes(store, templates), nil }
@@ -526,5 +530,68 @@ func TestApplyAssistantSetupReadmesZeitlimit(t *testing.T) {
 	case <-released:
 	case <-time.After(5 * time.Second):
 		t.Error("der Schritt bekam den abgelaufenen Kontext nicht")
+	}
+}
+
+// Der Vorlagenzugang darf keine zweite, potenziell langsame Anbindungsprüfung
+// starten. Die Vorlagen werden trotzdem aus der mitgelieferten Collection gelesen.
+func TestSetupReadmesOhneZweiteAnbindungspruefung(t *testing.T) {
+	stubDefaultsStore(t, realOpenDefaultsStore)
+	originalTimeout := docsReadmeSetupTimeout
+	docsReadmeSetupTimeout = time.Second
+	t.Cleanup(func() { docsReadmeSetupTimeout = originalTimeout })
+	var probes atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var msg struct {
+			ID     int
+			Method string
+			Params struct {
+				Name      string
+				Arguments map[string]any
+			}
+		}
+		if err := json.NewDecoder(r.Body).Decode(&msg); err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		switch msg.Method {
+		case "initialize":
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%d,"result":{"protocolVersion":"2025-06-18","capabilities":{}}}`, msg.ID)
+		case "notifications/initialized":
+			w.WriteHeader(http.StatusAccepted)
+		case "tools/call":
+			switch msg.Params.Name {
+			case "whoami":
+				if probes.Add(1) > 1 {
+					select {
+					case <-r.Context().Done():
+					case <-time.After(2 * time.Second):
+					}
+				}
+				writeKephResult(w, msg.ID, false, `{"version":"v0.8.0","hubs":[{"hub":"vm","login":"ok","account":"test","user":"test","sync":{"revision":1},"collections":[{"address":"vm:projekt","collection":"projekt","rights":["read","write"]}]}],"unknown_hubs":[]}`)
+			case "list":
+				if args := msg.Params.Arguments; args["collection"] != "vm:k-playbook" || args["path"] != "defaults" {
+					t.Errorf("falscher Vorlagenzugang: %v", args)
+				}
+				writeKephResult(w, msg.ID, false, `{"entries":[{"kind":"document","name":"defaults/VERSION"}],"more":false}`)
+			default:
+				t.Errorf("unerwartetes Werkzeug: %s", msg.Params.Name)
+				w.WriteHeader(http.StatusBadRequest)
+			}
+		default:
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	t.Cleanup(server.Close)
+	tokens := kephtest.Token(t, filepath.Join(t.TempDir(), "tokens"), "vm", "test", "keph_USERDOCSLEAKCANARYabcdefghijklmnopqrstu1234")
+	kephtest.NewFakeClient(t).SetInfo(t, kephtest.Info(server.URL+"/mcp", tokens, kephtest.Hub(tokens, "vm", "test")))
+	root := newContextProject(t)
+	withKephalaionBlock(t, root, "kephalaion:\n  hub: vm\n  collection: projekt\n")
+
+	result := writeSetupReadmes(root)
+	if got := probes.Load(); got != 1 || !strings.Contains(result.Hint, "keine Vorlagen") {
+		t.Fatalf("erwartet eine Anbindungsprüfung und ein Vorlagen-Listing innerhalb der Frist; Prüfungen: %d, Ergebnis: %+v", got, result)
 	}
 }

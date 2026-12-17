@@ -285,7 +285,7 @@ func docsReadmeTool(ctx context.Context, _ *mcp.CallToolRequest, input docsReadm
 			return fail(projectDir, docErrorCode(err), err), nil, nil
 		}
 	} else {
-		result = project.DocsReadmeResult{Check: input.Check, Readmes: []project.DocsReadmeItem{readmes.One(ctx, dir, options)}}
+		result = readmes.PublishOne(ctx, dir, options)
 	}
 	// Eine README mit failed ist kein Fehler des Werkzeugs: Die Antwort trägt
 	// je README den Zustand.
@@ -333,7 +333,11 @@ func docsPublishTool(ctx context.Context, _ *mcp.CallToolRequest, input docsPubl
 	}
 	result, err := work.Publish(ctx, input.Producer, project.DocsPublishOptions{AllowHints: input.AllowHints, Check: input.Check})
 	if err != nil {
-		return fail(projectDir, docErrorCode(err), err), nil, nil
+		if result.Rebuild == nil {
+			return fail(projectDir, docErrorCode(err), err), nil, nil
+		}
+		return jsonToolResult(docsPublishEnvelope{OK: false, Tool: docsToolPublish, ProjectDir: projectDir,
+			DocsPublishResult: &result, Error: &errorEnvelope{Code: docErrorCode(err), Message: err.Error()}}, true), nil, nil
 	}
 	// Ein publish mit offenen Dateien ist kein Fehler des Werkzeugs: Die
 	// Antwort trägt je Dokument den Zustand, open und cleaned.

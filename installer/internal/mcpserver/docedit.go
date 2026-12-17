@@ -87,18 +87,19 @@ type docGrepInput struct {
 // foreign_change trägt sie zum Fehler, wie das Dokument jetzt steht:
 // revision, updatedBy, updatedAt und tail.
 type docEditEnvelope struct {
-	OK            bool           `json:"ok"`
-	Tool          string         `json:"tool"`
-	ProjectDir    string         `json:"projectDir"`
-	Ref           string         `json:"ref,omitempty"`
-	Revision      *int64         `json:"revision,omitempty"`
-	Size          *int64         `json:"size,omitempty"`
-	Changed       *bool          `json:"changed,omitempty"`
-	SinceRevision int64          `json:"sinceRevision,omitempty"`
-	UpdatedBy     string         `json:"updatedBy,omitempty"`
-	UpdatedAt     string         `json:"updatedAt,omitempty"`
-	Tail          *string        `json:"tail,omitempty"`
-	Error         *errorEnvelope `json:"error,omitempty"`
+	OK            bool                       `json:"ok"`
+	Tool          string                     `json:"tool"`
+	ProjectDir    string                     `json:"projectDir"`
+	Ref           string                     `json:"ref,omitempty"`
+	Revision      *int64                     `json:"revision,omitempty"`
+	Size          *int64                     `json:"size,omitempty"`
+	Changed       *bool                      `json:"changed,omitempty"`
+	Rebuild       *project.DocsRebuildResult `json:"rebuild,omitempty"`
+	SinceRevision int64                      `json:"sinceRevision,omitempty"`
+	UpdatedBy     string                     `json:"updatedBy,omitempty"`
+	UpdatedAt     string                     `json:"updatedAt,omitempty"`
+	Tail          *string                    `json:"tail,omitempty"`
+	Error         *errorEnvelope             `json:"error,omitempty"`
 }
 
 type docGrepEnvelope struct {
@@ -228,7 +229,7 @@ func docEdit(tool, dir string, edit func(*project.UserDocs) (project.DocEdited, 
 		return docEditFailure(tool, projectDir, ref, docErrorCode(err), err)
 	}
 	return jsonToolResult(docEditEnvelope{OK: true, Tool: tool, ProjectDir: projectDir, Ref: edited.Ref,
-		Revision: &edited.Revision, Size: &edited.Size, Changed: &edited.Changed}, false)
+		Revision: &edited.Revision, Size: &edited.Size, Changed: &edited.Changed, Rebuild: edited.Rebuild}, false)
 }
 
 func docGrepTool(ctx context.Context, _ *mcp.CallToolRequest, input docGrepInput) (*mcp.CallToolResult, any, error) {

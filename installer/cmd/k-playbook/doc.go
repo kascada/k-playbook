@@ -93,7 +93,12 @@ func runDoc(args []string) error {
 		if err != nil {
 			return docEditError(err, opts.json)
 		}
-		result, line = edited, func() { fmt.Println(docEditedLine(edited)) }
+		result, line = edited, func() {
+			fmt.Println(docEditedLine(edited))
+			if line := edited.Rebuild.Summary(); line != "" {
+				fmt.Println(line)
+			}
+		}
 		return nil
 	}
 	editOpts := project.DocEditOptions{SinceRevision: opts.since}

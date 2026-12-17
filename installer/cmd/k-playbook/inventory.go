@@ -52,13 +52,16 @@ func runInventory(args []string) error {
 	}
 	options := inventory.Options{ProjectDir: environment.ProjectDir}
 
-	result, outcome, readme, err := project.RunInventory(context.Background(), environment.ProjectDir, store, options)
+	result, outcome, readme, rebuild, err := project.RunInventory(context.Background(), environment.ProjectDir, store, options)
 	if err != nil {
 		return docError(err)
 	}
 
 	printInventory(os.Stdout, options, result, outcome)
 	printInventoryReadme(os.Stdout, readme)
+	if line := rebuild.Summary(); line != "" {
+		fmt.Println(line)
+	}
 	if readme != nil && readme.Failed() {
 		return fmt.Errorf("Inventar geschrieben, aber %s nicht: %s (%s)", readme.Ref, readme.Message, readme.Code)
 	}

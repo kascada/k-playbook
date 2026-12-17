@@ -232,6 +232,8 @@ Kompakte Zusammenfassung:
   heißt: Der Lieferumfang auf dem Hub ist älter als das Programm und trägt die Vorlage noch
   nicht. Im Abschluss nennen; die README nicht von Hand schreiben — `k-playbook docs readme`
   holt sie nach, sobald die Vorlage da ist.
+- Das Kommando meldet den Status des Navigationsindex oder eine Warnung zum Neubau. Die
+  Warnung mit der Abhilfe weitergeben; sie ändert das Schreibergebnis nicht.
 - Das Kommando meldet abgelehnte Quellen → das ist kein Fehlschlag: der Lauf geht weiter,
   die Ablehnungen stehen im Inventar und im Abschluss. Sie zu übergehen ist der Fehler.
 - Das Inventar ist da, sein Frontmatter defekt → das Kommando meldet es als Befund und

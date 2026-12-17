@@ -121,7 +121,9 @@ type inventoryRunResponse struct {
 	// Readme ist die README von docs/generated/versions/, geschrieben aus
 	// ihrer Vorlage nach dem Inventar (project.RunInventory); fehlt, wenn der
 	// Lauf vorher abbrach. Scheitert nur sie, ist der Lauf trotzdem ok.
-	Readme *project.DocsReadmeItem `json:"readme,omitempty"`
+	Readme         *project.DocsReadmeItem    `json:"readme,omitempty"`
+	Rebuild        *project.DocsRebuildResult `json:"rebuild,omitempty"`
+	RebuildSummary string                     `json:"rebuildSummary,omitempty"`
 }
 
 // inventoryFileResponse ist das Inventar, fertig gerendert.
@@ -228,8 +230,10 @@ func runInventoryHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, outcome, readme, err := project.RunInventory(r.Context(), environment.ProjectDir, store, options)
+	result, outcome, readme, rebuild, err := project.RunInventory(r.Context(), environment.ProjectDir, store, options)
 	response.Readme = readme
+	response.Rebuild = rebuild
+	response.RebuildSummary = rebuild.Summary()
 	if err != nil {
 		// Abgebrochen: Quellenkonfiguration nicht lesbar oder von fremder
 		// Fassung, oder das Schreiben ist fehlgeschlagen. Was davon, sagt err;

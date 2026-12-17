@@ -246,6 +246,17 @@ func NewClient(binding Binding, access Access) (*Client, error) {
 		address: binding.Address()}, nil
 }
 
+// ForCollection verwendet denselben Node-Zugang für eine andere Collection
+// auf demselben Hub. Der Node prüft ihre Zugriffsrechte beim Werkzeugaufruf.
+func (c *Client) ForCollection(collection string) (*Client, error) {
+	if err := CheckName("Collection", collection); err != nil {
+		return nil, err
+	}
+	other := *c
+	other.address = Binding{Hub: c.hub, Collection: collection}.Address()
+	return &other, nil
+}
+
 // Address ist die Adresse der Collection, <hub>:<collection>.
 func (c *Client) Address() string { return c.address }
 

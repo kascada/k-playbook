@@ -31,7 +31,9 @@ Dokument entfallende `hints` bestätigt hat.
 
 Melde die Antwort je Dokument: `created`, `written`, `deleted`, `unchanged`, `conflict`
 oder `failed`, mit Revision; dazu `hintsChanged`, `readme`, `stand` wie oben und ob
-aufgeräumt wurde (`cleaned`). `open` nennt die Dokumente, die noch offen sind.
+aufgeräumt wurde (`cleaned`). `open` nennt die Dokumente, die noch offen sind. Melde
+auch `rebuild`, wenn vorhanden: den Status des Navigationsindex oder die Warnung mit
+Abhilfe. Die Warnung ändert das Schreibergebnis nicht.
 
 - `invalid_input` — eine Ablehnung im Arbeitsverzeichnis (fehlendes Frontmatter, falscher
   Name, `README.md`, andere Datei als `.md`). Nichts wurde geschrieben. Die Stellen
