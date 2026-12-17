@@ -47,8 +47,9 @@ Fehlersuche dann nicht mehr.
 | 2 | Ein Problem wurde erkannt **und gelöst**. | Zusätzlich: Frage, Hintergrund, ausgeschlossene Wege. |
 | 3 | Die Sitzung ist zu Ende. | `/k-danke`: vorlegen, nachtragen, `ziel` erfragen. |
 
-Stufe 1 und 2 laufen ohne Rückfrage. Gemeldet wird in einer Zeile, welcher Befund angelegt
-wurde, nicht sein Inhalt.
+Schreib den Befund, sobald die jeweilige Stufe erreicht ist. Stufe 1 und 2 laufen ohne Rückfrage.
+Jeder Befund nennt Befund, Beleg und Sicherheit; „Kopf“ und „Rumpf“ zeigen die Form. Gemeldet
+wird in einer Zeile, welcher Befund angelegt wurde, nicht sein Inhalt.
 
 ### Wohin
 

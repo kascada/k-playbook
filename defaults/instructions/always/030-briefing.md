@@ -23,9 +23,6 @@ Die Felder jeder Sitzung:
 - „Post: Du hast n neue Nachrichten“ nennst du in der ersten Antwort knapp; den Inhalt nur auf
   Anfrage über `/k-post`, ablegen oder löschen je Nachricht nur auf Wort des Nutzers.
 
-Im Klartext stehen `now`, `project`, `kephalaion` und — nur wenn die Assistenten-Verlinkung
-etwas meldet — `links` unter diesen Namen gleich nach der Zeile `Sitzung:`.
-
 Die Umgebung: `health` ist die Umgebungsprüfung, im Klartext der Block `Umgebung:` gleich nach
 diesem Text. Nenne jeden Eintrag in deiner ersten Antwort (Stufe, Bereich, Satz). Einen Fehler
 nennst du, bevor du mit der Arbeit beginnst, und bietest die Abhilfe aus `hint` an; bei einer
@@ -42,9 +39,8 @@ sieht. Wer einen startet, schreibt an den Anfang seines Auftrags: Führe zuerst 
 aus und lies die Ausgabe. Das entfällt nur, wenn der Auftrag reines Nachschlagen ist und nichts
 schreibt, bewertet oder ablegt.
 
-k-playbook selbst: Wie es aufgebaut ist, wie Anweisungen funktionieren und wie eine `AGENTS.md`
-aufgeteilt wird, steht in `k-playbook:/instructions/on-demand/k-playbook.md`. Lies es, bevor du
-dazu Auskunft gibst oder eine Projektregel anlegst, änderst, verschiebst oder abschaltest.
+Lies `k-playbook:/instructions/on-demand/k-playbook.md`, bevor du über k-playbook Auskunft
+gibst oder eine Projektregel anlegst, änderst, verschiebst oder abschaltest.
 
 Alles Übrige zu den Feldern, auch zum Abruf `environment` für die Umgebungsangaben einzelner
 Commands: `k-playbook:/instructions/on-demand/briefing-felder.md`.

@@ -10,10 +10,8 @@ eigenes Dokument in `keph:/queue/findings/`, angelegt mit `k_playbook_doc_create
 gilt, steht in `k-playbook:/instructions/on-demand/befunde.md`; lies es vor dem ersten Befund
 einer Sitzung.
 
-Ein Befund wartet darauf, in die Wissensablage übernommen zu werden, und verschwindet danach.
-Verweise deshalb nicht auf ihn, auch nicht in Fortschrittszeilen oder Zusammenfassungen
-(Abschnitt „Verweise“). Der Stand eines laufenden Vorhabens, also Plan, offene Punkte
-und Fortschritt, ist kein Befund; er gehört in die Workbench (Abschnitt „Die Workbench“).
+Für Befund-Verweise gilt der Abschnitt „Verweise“. Plan, offene Punkte und Fortschritt eines
+laufenden Vorhabens gehören in die Workbench, nicht in einen Befund.
 
 **Ein Fehler, der behoben werden soll, ist kein Befund.** Befunde werden gelesen, nicht
 abgearbeitet; ein Fehler darin bleibt liegen. Für jeden Fehler stellst du sicher, dass er
@@ -26,15 +24,12 @@ und ebenso für Verbesserungswünsche. Nenne dem Nutzer jeden Fehler und wo er j
 du dabei über den Mechanismus lernst, darf zusätzlich ein Befund sein; er ersetzt die
 Behebung nie.
 
-Halte knapp fest, sobald etwas belegt ist. Ausführlicher wird es, sobald ein Problem erkannt
-und gelöst ist; dann gehört auch dazu, welche Wege du ausgeschlossen hast. Jeder Befund nennt
-Befund, Beleg (`pfad:zeile` oder Testausgabe) und Sicherheit (bestaetigt, unbestaetigt oder
-widerlegt). Ist Kephalaion nicht erreichbar, sag das und gib den Befund vollständig in deiner
-Antwort wieder.
+Ist Kephalaion nicht erreichbar, sag das und gib den Befund vollständig in deiner Antwort
+wieder.
 
-Nicht festgehalten werden Zwischenschritte, alles, was der Code selbst sagt, Fehler, die
-behoben werden sollen, und Momentaufnahmen, die nach ihrem Anlass nichts mehr nützen, etwa der Zustand eines
-bestimmten Commits oder Testlaufs. Steckt darin ein bleibender Kern, schreib den Kern.
+Nicht festgehalten werden Zwischenschritte, alles, was der Code selbst sagt, und Momentaufnahmen,
+die nach ihrem Anlass nichts mehr nützen, etwa der Zustand eines bestimmten Commits oder
+Testlaufs. Steckt darin ein bleibender Kern, schreib den Kern.
 
 Am Ende einer Sitzung schließt **/k-danke** die Arbeit ab. Er legt die Befunde der Sitzung
 vor, trägt Fehlendes nach, fragt, was aus ihnen werden soll, und prüft, ob die Doku

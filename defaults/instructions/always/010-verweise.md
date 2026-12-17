@@ -1,13 +1,11 @@
 ## Verweise
 
-Hier und in allem, was k-playbook liefert, ist ein Verweis ein einziger Pfad mit Präfix. Das
-Präfix sagt, wo der Inhalt liegt und wie du ihn liest.
+Ein Verweis ist ein Pfad mit Präfix. Das Präfix bestimmt Ort und Leseweg.
 
 | Präfix | Wo der Inhalt liegt | So liest du ihn |
 |---|---|---|
 | `project:/<pfad>` | Datei im Projekt, Pfad ab Projektwurzel | direkt von der Platte |
 | `k-playbook:/<pfad>` | von k-playbook geliefert | MCP `k_playbook_doc_read` mit dem Verweis als `ref`; ersatzweise `k-playbook read <verweis>` |
-| `k-playbook:/instructions/always/` | das einzige Verzeichnis, das k-playbook zu einem Text zusammenbaut | wie `k-playbook:/<pfad>` |
 | `keph:/<pfad>` | Collection des Projekts in Kephalaion | Kephalaion `read` mit `collection` = `kephalaion.address` und `name` = Pfad ohne führenden `/` |
 | `keph:/<pfad>/` | ein Verzeichnis in der Collection des Projekts | Kephalaion `list` mit `collection` = `kephalaion.address`, `path` = Pfad ohne führenden `/`, `recursive` und `frontmatter`; dann `read` je Dokument |
 
@@ -48,13 +46,10 @@ Regeln:
   User ist die Person.
   Nur ein ganzer Pfadteil `~` ist der Platzhalter. Verweise, die k-playbook selbst ausgibt,
   enthalten schon den echten Namen.
-- **Auf nichts unter `keph:/queue/` wird verwiesen, vor allem nicht auf Befunde.** Die Queue
-  wird regelmäßig geleert: Befunde (`keph:/queue/findings/`) gehen in die Wissensablage über,
-  Doku-Aufträge (`keph:/queue/docs/`) werden abgearbeitet. Ein Verweis auf einen Eintrag
-  läuft danach ins Leere. Das gilt für jeden Text, der bleibt: Task, Workbench-Thema, Doku,
-  Kommentar am Code, Commit- und PR-Text, auch Fortschrittszeilen und Zusammenfassungen eines
-  Laufs. Was der Text aus einem Befund oder Auftrag braucht, schreibst du in eigenen Worten
-  hinein. Dass ein Befund geschrieben oder ein Auftrag eingereiht wurde, darf dort stehen, ohne
-  Verweis; den Verweis nennst du nur in deiner Antwort an den Nutzer. Kein Verweis ist die
-  Ortsangabe, wohin ein neuer Eintrag geschrieben wird, etwa „Befunde in
-  `keph:/queue/findings/`“.
+- **Keine Verweise auf Einträge unter `keph:/queue/`.** Die Queue wird geleert: Befunde gehen
+  in die Wissensablage über, Doku-Aufträge werden abgearbeitet. Verweise laufen dann ins Leere.
+  Das Verbot gilt für jeden bleibenden Text: Tasks, Workbench-Themen, Doku, Codekommentare,
+  Commit- und PR-Texte, auch Fortschrittszeilen und Laufzusammenfassungen. Gib Benötigtes in
+  eigenen Worten wieder. Dass ein Befund geschrieben oder ein Auftrag eingereiht wurde, darf
+  ohne Verweis stehen. Den Verweis nennst du nur in der Antwort an den Nutzer. Die Ortsangabe
+  für neue Einträge (etwa „Befunde in `keph:/queue/findings/`“) ist kein solcher Verweis.

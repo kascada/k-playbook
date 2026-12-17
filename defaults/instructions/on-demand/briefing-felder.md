@@ -7,8 +7,9 @@ description: Jedes Feld des Briefings und wozu es dient — die Abschnitte jeder
 
 Das Briefing ist die Antwort von `k_playbook_briefing`, ersatzweise in der Shell der Klartext
 von `k-playbook briefing`: Er zeigt jedes Feld, das ein Text aus dem Briefing liest, die
-Abschnitte `now`, `project`, `kephalaion` und `links` gleich nach der Zeile `Sitzung:` unter
-ihren Namen. Was jede Sitzung daraus **tun** muss, steht in den immer geltenden Anweisungen; hier
+Abschnitte `now`, `project`, `kephalaion` und — nur wenn die Assistenten-Verlinkung etwas
+meldet — `links` gleich nach der Zeile `Sitzung:` unter ihren Namen. Was jede Sitzung daraus
+**tun** muss, steht in den immer geltenden Anweisungen; hier
 steht, was jedes Feld bedeutet. Der Vertrag für Entwickler ist `k-playbook:/docs/handbook/mcp.md`, „Briefing
 Contract“ — dieses Blatt hält mit ihm Schritt, ein Test prüft die Vollständigkeit.
 
