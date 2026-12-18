@@ -85,7 +85,9 @@ type Briefing struct {
 	Session string `json:"session"`
 	// Now ist der Zeitpunkt des Briefings: das Datum, das eine Sitzung in
 	// Protokolle und Namen schreibt, statt es zu raten.
-	Now ContextNow `json:"now"`
+	Now           ContextNow        `json:"now"`
+	Checks        []BriefingCheck   `json:"checks,omitempty"`
+	CheckProblems []CheckRunProblem `json:"checkProblems,omitempty"`
 	// Project ist das Projekt: seine Wurzel, die Wurzel des Repos, das
 	// Versionssystem und die Sprachen.
 	Project BriefingProject `json:"project"`
@@ -415,6 +417,9 @@ func BuildBriefingFrom(ctx context.Context, projectDir string, startDir string) 
 	// eingerichtet. Ein Werkzeug, das die Fassung nicht versteht, soll die
 	// Registrierung nicht nach seinen Regeln umschreiben.
 	if briefing.Project.Available {
+		if now, err := time.Parse(time.RFC3339, briefing.Now.Timestamp); err == nil {
+			briefing.Checks, briefing.CheckProblems = briefingChecks(projectDir, now)
+		}
 		briefing.Links = contextLinks(HealLinks(projectDir))
 	}
 	return briefing, nil

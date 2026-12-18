@@ -59,6 +59,7 @@ func Run(ctx context.Context) error {
 	addFindingsTool(server)
 	addLockTool(server)
 	addMaintainTool(server)
+	addChecksTools(server)
 
 	// Die Kennung des Binaries wird vor dem ersten Aufruf festgehalten. Danach
 	// meldet dieselbe Funktion, was unter dem Pfad **jetzt** liegt: os.Executable()

@@ -10,6 +10,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/kascada/k-playbook/installer/internal/githubaccess"
 	"github.com/kascada/k-playbook/installer/internal/procgroup"
@@ -191,10 +192,49 @@ func writeBriefingText(out io.Writer, briefing project.Briefing) error {
 	if line := briefingGitHubLine(briefing.GitHub.Access); line != "" {
 		b.WriteString(line + "\n")
 	}
+	if line := briefingChecksLine(briefing.Checks, briefing.Now.Timestamp); line != "" {
+		b.WriteString(line + "\n")
+	}
+	if n := len(briefing.CheckProblems); n > 0 {
+		fmt.Fprintf(&b, "Check-Laufdaten: %d nicht verwendbare Laufartefakte ignoriert — Details: k-playbook checks show\n", n)
+	}
 	b.WriteString(briefingEnvironmentHint)
 
 	_, err := io.WriteString(out, b.String())
 	return err
+}
+
+func briefingChecksLine(reports []project.BriefingCheck, timestamp string) string {
+	if len(reports) == 0 {
+		return ""
+	}
+	now, _ := time.Parse(time.RFC3339, timestamp)
+	var parts []string
+	for _, item := range reports {
+		label := item.Grade + ": "
+		if item.Due {
+			label += "überfällig, "
+		}
+		if item.Last == nil {
+			parts = append(parts, label+"noch nie gelaufen")
+			continue
+		}
+		var counts []string
+		for _, status := range []string{project.CheckError, project.CheckWarn, project.CheckUnknown} {
+			if n := item.Last.Counts[status]; n > 0 {
+				counts = append(counts, fmt.Sprintf("%d %s", n, status))
+			}
+		}
+		if len(counts) == 0 {
+			counts = append(counts, item.Last.Status)
+		}
+		when := item.Last.Completed.Format("2006-01-02")
+		if item.DueSince != nil && !now.Before(*item.DueSince) {
+			when += ", fällig seit " + item.DueSince.Format("2006-01-02")
+		}
+		parts = append(parts, label+strings.Join(counts, ", ")+" ("+when+")")
+	}
+	return "Checks: " + strings.Join(parts, " · ")
 }
 
 // briefingPostLine ist die Zeile zur neuen Post, nur bei mehr als null: die

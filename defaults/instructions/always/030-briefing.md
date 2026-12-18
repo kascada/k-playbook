@@ -23,11 +23,10 @@ Die Felder jeder Sitzung:
 - „Post: Du hast n neue Nachrichten“ nennst du in der ersten Antwort knapp; den Inhalt nur auf
   Anfrage über `/k-post`, ablegen oder löschen je Nachricht nur auf Wort des Nutzers.
 
-Die Umgebung: `health` ist die Umgebungsprüfung, im Klartext der Block `Umgebung:` gleich nach
-diesem Text. Nenne jeden Eintrag in deiner ersten Antwort (Stufe, Bereich, Satz). Einen Fehler
-nennst du, bevor du mit der Arbeit beginnst, und bietest die Abhilfe aus `hint` an; bei einer
-Warnung arbeitest du weiter. Nichts davon behebst du still — das tut der Nutzer oder beauftragt
-es ausdrücklich. Bei `Umgebung: keine Probleme` schweigst du; `k_playbook_health` prüft neu.
+`health` prüft die Umgebung (Klartext: `Umgebung:` gleich nach diesen Anweisungen).
+Nenne jeden Eintrag in der ersten Antwort (Stufe, Bereich, Satz); Fehler vor Arbeitsbeginn
+mit Abhilfe aus `hint`, bei Warnungen arbeite weiter. Behebe nichts ohne ausdrücklichen
+Auftrag. Bei `Umgebung: keine Probleme` schweigst du; `k_playbook_health` prüft neu.
 
 Nicht selbst lesen: `K-PLAYBOOK.yaml`. Was gilt, kommt mit dem Briefing.
 

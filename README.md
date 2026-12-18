@@ -307,6 +307,18 @@ k-playbook maintain --dry-run
 k-playbook maintain --only docs-backup --commit
 ```
 
+## Project checks
+
+Keep project-specific tests and operational checks in `.k-playbook/checks/<grade>/`.
+`k-playbook checks run schnell` runs the fast Shell checks after you review and approve
+that worktree locally; the higher grades `release` and `aufwendig` include the lower ones.
+`/k-checks` does not delegate AI checks without enforced read-only access and check-bound
+reporting; pending AI results are closed as `unbekannt` (unknown). Shell execution currently
+requires Linux with `/proc`. Scripts should locate helpers from the project root, not from `$0`.
+`k-playbook checks show` reports the latest verified completion and diagnoses ignored run artifacts.
+The briefing reports configured status without starting checks. See the
+[check configuration and local approval](./defaults/docs/handbook/k-playbook-format.md#checks).
+
 ## Building it yourself
 
 For normal operation the release assets that `bin/install` downloads are enough. Anyone

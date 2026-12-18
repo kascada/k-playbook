@@ -14,6 +14,7 @@ configuration and what it owns itself:
 <project>/                 arbitrary name
 └── .k-playbook/
     ├── K-PLAYBOOK.yaml    the anchor
+    ├── checks/            project-owned checks, committed (only when used)
     ├── commands/          project-owned commands, committed (only when used)
     └── skills/            project-owned skills, committed (only when used)
 ```
@@ -45,7 +46,8 @@ The configuration names no paths. All locations derive from the project root, th
 | project-owned commands | `.k-playbook/commands/` — setup does not create it; it appears when the project puts a command there |
 | project-owned skills | `.k-playbook/skills/` — setup does not create it; it appears when the project puts a skill there |
 | project-owned review recipes | `keph:/k-playbook/reviews/` — in the project collection |
-| checks | none, neither shipped nor project-owned |
+| project-owned checks | `.k-playbook/checks/<grad>/` — versioned |
+| check results | `.k-playbook/work/checks/` — machine-local, written only by k-playbook |
 | review results | `/k-review`: `keph:/results/review/<YYYY-MM-DD>-<recipe>.md` in the project collection, one document per report run, never overwritten. Audit results: `<ergebnisort>` stands for their location; it is not decided yet, and audit runs are paused until then. |
 | results kept to present | `keph:/results/` — in the project collection, project-wide, `.md` only, names start with the date (`<YYYY-MM-DD>-<name>.md`); written only when the user asks or a command provides for it, never as a duty, and cleaned up by the user. The rules are `k-playbook:/instructions/on-demand/ergebnisse.md`. `/k-review` stores its report results here under `results/review/`; not the same as `<ergebnisort>`, where `/k-audit` writes |
 | project documentation | `keph:/docs/` — in the project collection; the briefing names the entry under `projectDocs`. `/k-docs-code` writes to `keph:/docs/generated/code/` and `/k-docs-tools` to `keph:/docs/generated/libs/`, both through `k-playbook docs checkout|publish` |
@@ -200,8 +202,9 @@ part that says when an own on-demand instruction is to be read.
 
 The kind for rules is gone since task 135: nothing is shipped, read or listed for it.
 
-Checks no longer exist since task 155: k-playbook ships none, there is no catalog `checks`
-and no runner `k-check`. Project-owned checks were gone before (task 134).
+Task 155 removed the shipped checks, their briefing catalog and the `k-check` runner.
+The project-owned checks described below use a separate catalog and the `k-playbook checks`
+command; nothing is shipped in that catalog.
 
 Project-owned commands and skills live in `.k-playbook/commands/` and `.k-playbook/skills/`,
 versioned next to the configuration.
@@ -831,6 +834,80 @@ or inserted behind the last indented line of the block -- and appends a missing 
 comment; every other line stays byte for byte, and no account is ever written. A block with a
 value in its header line, the block twice, or `hub:`/`collection:` twice is not rewritten.
 The file is versioned, so the change wants to be committed.
+
+### `checks`
+
+```yaml
+checks:
+  keep: 20
+  grades:
+    schnell:   { interval: 1d, timeout: 5m,  report: [failed] }
+    release:   {               timeout: 30m, report: [failed] }
+    aufwendig: { interval: 3d, timeout: 2h,  report: [overdue, failed] }
+```
+
+Grades have a fixed ascending order: `schnell`, `release`, `aufwendig`. Selecting a
+higher grade includes every lower grade. `keep` is a positive integer (default 20)
+counting completed runs to retain per selected grade. Each Shell check uses its own
+grade's timeout (defaults as above). Durations are positive and support Go duration
+units plus whole days (`d`, 24 hours). Without `interval`, a grade is never due.
+With an interval and a non-empty selection, it is due immediately if it has no
+completed run, otherwise from its last completion plus the interval. `report` is a
+list: `failed` shows a completed run with any status other than `ok`; `overdue` shows
+when the grade is due; `always` also shows runs that are neither failed nor due.
+An empty or absent list is silent. Unknown keys, grades, values and malformed fields
+prevent a run. With no block, only explicit runs are possible and the briefing is silent.
+
+Put versioned check files directly in `.k-playbook/checks/<grad>/` under `project.dir`.
+Files run in filename order within each grade. An executable file is a Shell check,
+run from `project.dir`; the first stdout line is its summary. The exit codes 0, 1, 2
+and 3 mean `ok`, `warn`, `fehler` and `unbekannt`, respectively. Other exit codes
+and timeouts mean `fehler`. A `.md` file defines a read-only AI check, with required
+`title`, optional `stufe` (`klein` by default, `standard` or `stark`) and optional
+`mcp` (list of needed servers, not a grant of access). Its body defines what to check
+and when to warn or fail. Unsupported files or invalid check definitions block runs
+that select them. Checks are only executed after explicit local worktree approval
+outside project files. After reviewing the worktree and its checks, a person can run
+`k-playbook checks trust <absolute-project-directory>` in a terminal; `untrust`
+revokes it. The CLI keeps the grant in the user's `~/.config/k-playbook/checks-trust/`,
+bound to the canonical path and directory identity. It trusts the worktree, not a
+particular commit: review changes before running them. No project configuration or
+MCP argument grants trust, and Shell checks run with the local user's permissions.
+All entries within a grade, including `README.md` and dotfiles, follow the same catalog
+rules. A selection containing only catalog problems is not due; when a selection with
+valid checks is due, catalog problems still prevent execution. Shell checks require
+Linux with `/proc`. On other platforms a selection containing Shell checks is rejected
+before creating a run; this is a platform error, not a check result. The runner starts
+the verified file through its open file descriptor, without falling back to the path.
+For scripts, `$0` is the descriptor path (`/proc/self/fd/3`), not the file's catalog path.
+Resolve helpers from the working directory (`project.dir`), for example `./scripts/verify.sh`.
+AI delegation and MCP reporting are disabled until read-only access and check-bound
+reporting can be enforced.
+
+For Git repositories with a blanket `/.k-playbook/` rule, replace that rule at its
+source with `/.k-playbook/*` followed by `!/.k-playbook/checks/`. This opens only the
+check definitions; keep other rules that intentionally expose versioned files.
+
+Only k-playbook writes run data in `.k-playbook/work/checks/`. Each run directory
+`<YYYY-MM-DD-HHMMSS>-<grad>/` contains one log (stdout and stderr) per executed Shell
+check and one `ergebnis.json`. The result records the run identity, selected grade,
+start and completion (if closed), and each selected check's identity, grade, kind,
+status, summary, duration, timestamp and reported text for AI checks. Missing
+results in an open run are pending; an explicit finish records them as `unbekannt`.
+A new run is published only once its initial result file exists. Run records are
+authenticated with a local key outside the worktree and bound to the worktree identity.
+Unsigned legacy results and invalid artifacts are ignored individually in scans, with
+run ID and reason reported separately from valid results. They cannot be opened directly,
+reported to, or finished; automatic retention leaves them untouched. `checks show` lists
+these diagnostics. If a candidate cannot be read or verified because of an I/O error,
+a new start of that grade is blocked until the error clears; authenticated results of
+other grades remain visible. Renew local approval if the signing key is missing; a
+replacement key cannot verify runs signed with the old one. The signature is not isolation from
+programs running with the same user's permissions.
+`stand.json` is a cache of the last completed run for each explicitly selected grade:
+completion time, overall status, counts by status and run directory. The briefing,
+`show` and due selection derive the effective stand from authenticated completions so
+an interrupted cache update cannot hide a completed run. The briefing never starts a run.
 
 ### `maintenance`
 

@@ -142,9 +142,14 @@ the unreviewed tasks are reviewed by `/k-task-refine` first, before the lock is 
   `foreign_change` is asked and continued as in `/k-task-refine`. `keine-subagenten`,
   `abgebrochen`, or a missing or malformed return lets that task fall back to the question of
   step 3, with the reason.
-- In OpenCode a subagent cannot start subagents with the default settings, so `refine` there
-  always falls back to the question of step 3 and says why. A way of its own for OpenCode is
-  follow-up work.
+- In OpenCode, `/k-task-run` uses one independent moderator session per group, sequentially,
+  also for automatic lean refinement. The main context keeps waiting while the session makes
+  observable progress; there is no total time or poll-count cap. Ten minutes of active waiting
+  without new progress, or a pending permission request, pauses the run without cancelling the
+  review. To resume, check the same session rather than starting another. A valid `geprüft`
+  result continues the run automatically only after the moderator and its children have finished,
+  write ownership has been returned and the task revisions have been checked. See
+  `k-playbook:/commands/_task-refine/opencode-session.md`.
 - Afterwards the main context reads the intent and the tools again and names a changed tool
   list; the final summary carries one line per reviewed task and a line on the lock.
 

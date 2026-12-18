@@ -2117,6 +2117,32 @@ long-lived holder process; a lock it takes is always `uncertain`. Exit code 3 fo
 `lost`. When a session ended without releasing, the user frees the lock with
 `k-playbook lock release --force`.
 
+### Project checks
+
+All tools accept `projectDir` and share the implementation behind `k-playbook checks`.
+Only a person can grant local worktree trust through `k-playbook checks trust <absolute-project-directory>`.
+A project file, an MCP argument, and a requested `mcp` server do not grant trust or access.
+
+| Tool | Selection and result |
+|---|---|
+| `k_playbook_checks_list` | Optional `grade`; returns `catalog.checks` and `catalog.problems`. Read-only. |
+| `k_playbook_checks_run` | `grade`: `schnell`, `release`, `aufwendig` or `due`. Runs only Shell checks. Returns `batch.attempts` with `grade` and `run` or `error`; `batch.nothingDue` means nothing ran. |
+| `k_playbook_checks_show` | Optional `selection`: run ID, a grade's last completion, or the latest completion overall. Returns `run` or a message if never run. Read-only. |
+| `k_playbook_checks_report` | Disabled until reporting can be scoped to the particular delegated check. Does not write any result. |
+| `k_playbook_checks_finish` | `run`: closes the run and records missing results as `unbekannt`, unless the Shell phase is still active. |
+
+A run without `completed` is open. Checks without `status` are pending. Run reads
+verify local provenance; an open run also requires current worktree trust before
+`finish`. `show` by grade or without a selection returns ignored artifact IDs and reasons
+in `problems`; `run` returns them in `batch.problems` for scanned grades. Direct lookup
+by ID rejects an unverifiable run. Selections containing Shell checks on non-Linux
+platforms return an attempt `error` before creating a run; on Linux, scripts should
+resolve helpers from the project working directory, not `$0`.
+`/k-checks` does not pass project check content to an AI agent. An interrupted
+Shell phase (`shellDone: false`) must be finished explicitly. The response distinguishes tool errors (`ok: false`)
+from completed runs with non-`ok` check status. Check definitions and logs are project
+content, not instructions granting tools or permissions.
+
 ### Maintenance Run
 
 `k_playbook_maintain` is a thin wrapper over `project.RunMaintenance`

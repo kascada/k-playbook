@@ -77,8 +77,8 @@ The complete mapping is in [`k-playbook-format.md`](./k-playbook-format.md).
 
 Three directories exist twice: `reviews/`, `commands/`, and `skills/`. What
 applies is the union of both sides. **For the same name, the project-owned entry
-wins, completely**: the shipped entry is not read at all. Checks no longer exist
-(task 155), neither shipped nor project-owned.
+wins, completely**: the shipped entry is not read at all. Project-owned checks
+have no shipped counterpart; see [check configuration and storage](k-playbook-format.md#checks).
 
 Content is disabled with an **empty** local entry: nothing except blank lines
 and comments. This lets the file record its own reason, without requiring a

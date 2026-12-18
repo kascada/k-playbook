@@ -62,9 +62,10 @@ More examples:
 - **Nothing under `keph:/queue/` is a reference target, findings least of all.** The queue is
   emptied regularly: findings move into the knowledge store, doc orders are worked off, and a
   reference to an entry then points nowhere. A text that stays (task, workbench topic, docs,
-  code comment, commit or PR text, progress lines of a run) carries what it needs from a
-  finding in its own words; it may say that a finding was written or an order queued, without
-  the reference. Naming the directory a new entry is written to is not a reference. The
+  code comment, commit or PR text, progress lines or summaries of a run) carries what it needs
+  from a finding or order in its own words. It may say that a finding was written or an order
+  queued, without the reference. Give the reference only in the reply to the user. Naming the
+  directory a new entry is written to is not a reference. The
   protocol of `/k-befunde-einordnen` under `keph:/queue/einordnung/` names each finding by its
   full name -- a deliberate, temporary exception: it lies in the queue itself and goes with it;
   only the closing message of the run refers to the protocol.
@@ -154,7 +155,8 @@ What each prefix answers:
   `unsupported` like any other path outside these kinds) and, as targets of includes, `includes/` and
   `testdata/`, plus the README templates in `docs/` (see below). A `k-playbook:` path outside these kinds is refused as
   `unsupported` -- `k-playbook:/checks/check_x.sh` is a valid reference whose kind is not
-  resolved: checks no longer exist (task 155), skills live with the assistant; nobody reads
+  resolved: the shipped checks were removed (task 155), project checks live in the project,
+  and skills live with the assistant; nobody reads
   either through a reference. The message names only what a session reads: the reader kinds and the handbook `docs/handbook/`. Commands lie with the
   assistant only as a hull (frontmatter plus the reference `k-playbook:/commands/<name>.md`);
   their text is resolved like a review recipe, as a single file.

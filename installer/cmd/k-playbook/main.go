@@ -181,6 +181,8 @@ func run(args []string) error {
 		// und bin/install ruft ihn am Ende auf. Ein Projekt braucht er nicht —
 		// eingerichtet wird für den Benutzer, nicht für ein Verzeichnis.
 		return runGitSurgeon(os.Stdout, args[1:])
+	case "checks":
+		return runChecks(args[1:])
 	case "maintain":
 		// Ohne Wirt-Pflege: der Wartungslauf soll genau seine Schritte tun
 		// und nichts daneben — und er läuft später aus einem Cron-Job, dessen
@@ -506,6 +508,8 @@ Unterkommandos:
             --check schreibt nichts. Exit-Code 0, 1 wenn der Schritt
             gescheitert ist, 2 bei Aufruffehlern. Mehr: k-playbook
             git-surgeon --help.
+  checks    Projektchecks: list, run, report, finish, show; lokale Freigabe
+            ausschließlich über trust und untrust im Terminal. Mehr: checks --help.
   maintain  Wartungslauf des Projekts, ohne KI und ohne Rückfrage, auch für
             einen Cron-Job: k-playbook maintain [--only <schritt>[,…]]
             [--dry-run] [--commit]. Ohne --only das Tagesprogramm aus

@@ -35,6 +35,7 @@ type Config struct {
 	// des Wartungslaufs (maintenance_config.go). Ohne Block gelten die
 	// Vorgaben, Present ist false.
 	Maintenance ConfigMaintenance `json:"maintenance"`
+	Checks      ConfigChecks      `json:"-"`
 }
 
 // SchemaStatus benennt, wie die gefundene schema_version zum Werkzeug steht.
@@ -165,6 +166,7 @@ func parseConfig(content string) Config {
 	config.DocsExclude, config.DocsProblems = docsExcludeEffective(exclude, problems, config.DocsInclude)
 	config.Kephalaion = parseKephalaionBlock(string(data))
 	config.Maintenance = parseMaintenanceBlock(string(data))
+	config.Checks = parseChecksConfig(content)
 	return config
 }
 

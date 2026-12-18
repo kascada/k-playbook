@@ -695,6 +695,8 @@ func TestBriefingKlartextBleibtUnterDerGrenze(t *testing.T) {
 		Message: "Angemeldet als kamran-wsl (User kamran); vm:ein-projekt ist lesbar."}
 	briefing.Health = health.Report{OK: true, Problems: []health.Problem{}}
 	briefing.Links = nil
+	briefing.Checks = []project.BriefingCheck{{Grade: "schnell", Due: true}, {Grade: "release", Due: true}, {Grade: "aufwendig", Due: true}}
+	briefing.CheckProblems = []project.CheckRunProblem{{ID: "2026-01-02-000000-schnell", Reason: "Herkunft nicht bestätigt"}}
 	briefing.GitHub = project.BriefingGitHub{ProjectServices: []string{"ein-projekt"}, Access: &project.ContextGitHub{
 		File: "/home/kamran/.config/k-playbook/github.yaml", Present: true, Problems: []githubaccess.Problem{},
 		Remote: "git@github-kamran:kascada/ein-projekt.git", Repo: "kascada/ein-projekt", ProjectServices: []string{"ein-projekt"},
@@ -715,6 +717,8 @@ func TestBriefingKlartextBleibtUnterDerGrenze(t *testing.T) {
 	// Arbeitsliste und allen Teilen.
 	for _, want := range []string{"\nkephalaion: ok true · address vm:ein-projekt · user kamran · message ", "## Verweise\n", "## Das Briefing\n",
 		"\nUmgebung: keine Probleme\n", "k-playbook:/instructions/on-demand/briefing-felder.md  Die Felder des Briefings\n",
+		"\nChecks: schnell: überfällig, noch nie gelaufen · release: überfällig, noch nie gelaufen · aufwendig: überfällig, noch nie gelaufen\n",
+		"\nCheck-Laufdaten: 1 nicht verwendbare Laufartefakte ignoriert — Details: k-playbook checks show\n",
 		"k-playbook:/reviews/review-code.md  ", "k-playbook:/guidelines/betrieb.md  ",
 		"Offene Tasks (40) in keph:/user/kamran/tasks/:", "+ 30 weitere: k_playbook_doc_list (kind tasks)",
 		"Aktive Arbeitsstände (40, zuletzt geänderte zuerst) in keph:/user/kamran/workbench/:", "+ 30 weitere: k_playbook_doc_list (kind workbench)",

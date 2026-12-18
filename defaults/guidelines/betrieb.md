@@ -46,6 +46,8 @@ Schreibweise `.k-playbook/...` richtig; zum Schreiben wird der aufgelöste Pfad 
 | Anbindung an die Kephalaion-Collection | Block `kephalaion:` mit `hub` und `collection` in `.k-playbook/K-PLAYBOOK.yaml` unter `project.dir` — versioniert und für alle Nutzer des Projekts gleich; den Account wählt Kephalaion je Rechner (`kephalaion node client`) | der Einrichtungsschritt der Oberfläche nach bestandenem Test, sonst von Hand; danach committen |
 | Projekteigenes Rezept | `keph:/k-playbook/reviews/review-<name>.md` — in der Projekt-Collection | von Hand, über Kephalaion `create` bzw. `write` |
 | Projekteigener Command | `.k-playbook/commands/` unter `project.dir` — versioniert; das Einrichten legt es nicht an, es entsteht mit dem ersten eigenen Command | von Hand |
+| Projekteigener Check | `.k-playbook/checks/<grad>/` unter `project.dir` — versioniert | von Hand |
+| Ergebnisse von Checks | `.k-playbook/work/checks/` unter `project.dir` — rechnerlokal, nicht versioniert | nur k-playbook |
 | Projekteigener Skill | `.k-playbook/skills/` unter `project.dir` — versioniert; das Einrichten legt es nicht an, es entsteht mit dem ersten eigenen Skill | von Hand |
 | Projekteigene Vorgabe | `keph:/docs/guidelines/<thema>.md` — in der Projekt-Collection | von Hand, über Kephalaion `create` bzw. `write` |
 | Projekteigene Anweisung | `keph:/k-playbook/instructions/always/<nummer>-<thema>.md` (gilt in jeder Sitzung) oder `keph:/k-playbook/instructions/on-demand/<thema>.md` (auf Abruf) — in der Projekt-Collection | von Hand, über Kephalaion `create` bzw. `write` |
@@ -100,8 +102,6 @@ legt, hängt sie an den falschen Nachzug.
 
 - **Ein Plan als Datei.** Eine Umsetzung, die über einen trivialen Einzelschritt
   hinausgeht, wird eine Task — nicht `plan.md`, nicht `konzept.md` neben dem Code.
-- **Ein projekteigener Check.** k-playbook führt keine Checks aus (Task 155): Ein Skript,
-  das als Check abgelegt wird, läuft nie.
 - **Eine zweite Doku-Wurzel.** Projektwissen für AI-Sessions hat genau einen Einstieg:
   `keph:/docs/`, das Briefing nennt ihn unter `Projektdoku`. Eine weitere Sammlung
   daneben — auch ein Index auf der Platte — wird nicht gefunden und veraltet unbemerkt.

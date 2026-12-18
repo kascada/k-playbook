@@ -191,7 +191,7 @@ func TestTaskRefineOpenCodeSessionModul(t *testing.T) {
 	if !strings.Contains(gruppen, ref) {
 		t.Errorf("gruppen.md ohne %s", ref)
 	}
-	for _, want := range []string{"ohne `parentID`", "zwei Fortsetzungen", "zehn Minuten", "20 Statuszyklen", "Ergebnis: geprüft", "Schreibhoheit: zurückgegeben", "Nicht erprobt"} {
+	for _, want := range []string{"ohne `parentID`", "zwei Fortsetzungen", "zehn Minuten aktiven Wartens ohne belegten Fortschritt", "keine feste Gesamtwartezeit und keine feste Anzahl von Statuszyklen", "jedes Signal zählt nur einmal", "Refine: pausiert", "dieselbe Session lesend prüfen", "Ergebnis: geprüft", "Schreibhoheit: zurückgegeben", "Nicht erprobt"} {
 		if !strings.Contains(got.Content, want) {
 			t.Errorf("opencode-session.md ohne %q", want)
 		}

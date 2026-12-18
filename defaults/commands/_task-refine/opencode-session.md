@@ -74,15 +74,29 @@ Ausgabe.“ Danach die Felder `Von` (bestätigte Ursprungssession oder ausdrück
   `Schreibhoheit: zurückgegeben; Moderator und alle Kindaufträge beendet; keine weiteren Schreibaufträge`.
   Nach dieser Rückgabe keine Task-Schreibvorgänge ohne neue ausdrückliche Übergabe.
 
-## Begrenzt warten, Zustand prüfen, fortsetzen
+## Auf Fortschritt warten, Zustand prüfen, fortsetzen
 
 Pro Auftrag höchstens **zwei Fortsetzungen**, ohne Antworten des Nutzers auf Rückfragen
-mitzuzählen; alle Fortsetzungen bleiben bei derselben Session und Auftrag-ID. Dazu höchstens
-**zehn Minuten aktives Warten** insgesamt und **20 Statuszyklen** über den ganzen Auftrag,
-auch nach Nutzerantworten. Nutzerwartezeit zählt nicht zum Zeitbudget. Vor jedem Zyklus
-Restbudget berechnen; jeden API-Aufruf einschließlich `wait` auf höchstens 30 Sekunden und
-höchstens das verbleibende Zeitbudget begrenzen (bei CLI etwa mit `timeout`). Kein Aufruf
-nach Budgetende, keine automatische Wiederholungsschleife außerhalb dieser Grenzen.
+mitzuzählen; alle Fortsetzungen bleiben bei derselben Session und Auftrag-ID. Es gibt
+**keine feste Gesamtwartezeit und keine feste Anzahl von Statuszyklen**. Pausiere erst nach
+**zehn Minuten aktiven Wartens ohne belegten Fortschritt**, sofern nicht schon ein Abschluss
+oder ein konkreter Blocker vorliegt. Die Frist beginnt mit bestätigter Übergabe. Nutzerwartezeit
+zählt nicht. Miss verstrichene Zeit, zähle keine Aufrufe.
+
+- Fortschritt ist zum Beispiel ein neu abgeschlossener, dem Auftrag zugeordneter Kindauftrag,
+  ein belegter neuer Prüfschritt im Zwischenstand oder ein erstmals beobachtetes Tool-Ergebnis
+  aus der Prüfung. Nutze dafür nur im installierten Schema belegte Signale aus Moderator oder
+  zugeordneten Kindern. Merke bereits gesehene Schritte, Nachrichten und Ergebnisse anhand
+  ihrer Kennung; jedes Signal zählt nur einmal und nur nach der Übergabe. Nur solcher
+  Fortschritt startet die Frist neu. `busy`, `retry`, wechselnde Statuswerte, ein aktualisierter
+  Zeitstempel allein und die eigene Fortsetzungsnachricht zählen nicht.
+- Prüfe unmittelbar nach der Übergabe und danach etwa alle 30 Sekunden. Nutze für die Pause
+  zwischen den Prüfungen `wait`, wenn verfügbar; kehrt es sofort zurück und gibt es nichts
+  zu behandeln, warte den Rest des Intervalls ab, statt in einer engen Schleife abzufragen.
+  Begrenze jeden API-Aufruf einschließlich `wait` auf höchstens 30 Sekunden und die Restfrist
+  (bei CLI etwa mit `timeout`). Prüfe bei Fristende Abschluss und Blocker anhand des letzten
+  eingeholten Stands, bevor du wegen Stillstands pausierst. Ein Timeout eines einzelnen
+  Aufrufs zählt weder als Fortschritt noch als Abschluss.
 
 Ein Statuszyklus prüft Session-Zustand, ausstehende Berechtigungen, Kinder/Jobs und passende
 Nachrichten. Verwende dafür das zuvor gelesene Installationsschema. In OpenCode 2.3.0 liefert
@@ -105,11 +119,13 @@ vollständig erfüllt. Falls nötig Nachrichten paginiert lesen. Fehlen Revision
 nur den Schreibstand, ersetzt niemals das terminale Ergebnis.
 
 Bei Zwischenstand oder fehlendem terminalem Ergebnis zuerst Zustand und Review-Log prüfen.
-Nur ohne laufenden Kindauftrag oder offene Berechtigung und innerhalb beider Budgets dieselbe
-Session gezielt fortsetzen: vorhandenen Auftrag fertigstellen, laufende Runden nicht neu
-beauftragen, terminale Rückgabe samt Schreibhoheit liefern. Vor jedem Senden neue
-Nachrichtengrenze merken und unklaren Versand erst auf Zustellung prüfen. Sind die Grenzen
-erschöpft oder Zustand beziehungsweise Fehler unklar, keine weitere Fortsetzung.
+Solange der Moderator oder ein Kind arbeitet, nur beobachten. Nur bei bestätigtem idle ohne
+laufenden Kindauftrag oder offene Berechtigung, vor Ablauf der Stillstandsfrist und innerhalb
+der Fortsetzungsgrenze dieselbe Session gezielt fortsetzen: vorhandenen Auftrag fertigstellen,
+laufende Runden nicht neu beauftragen, terminale Rückgabe samt Schreibhoheit liefern. Vor jedem
+Senden neue Nachrichtengrenze merken und unklaren Versand erst auf Zustellung prüfen. Die Grenze
+für Fortsetzungen beschränkt nur das Senden, nicht das Beobachten laufender Arbeit. Bei unklarem
+Zustand nicht senden; lässt er sich nicht klären, pausieren statt übernehmen.
 
 ## Rückgaben und sicherer Rückfall
 
@@ -124,8 +140,15 @@ erschöpft oder Zustand beziehungsweise Fehler unklar, keine weitere Fortsetzung
   `revision`, `updatedBy`, `updatedAt` nennen und fragen, wer weitermacht. Bei „weiter“ neue
   Revision und Zwischenstand an dieselbe Session, sonst keine weitere Task-Änderung. Bereits
   angehängte Review-Logs bleiben bestehen.
-- `keine-subagenten`, `abgebrochen`, ungültige Rückgabe, abgelehnte Fortsetzung, Permission-
-  Blockade oder erschöpftes Budget sind konkrete Rückfallgründe, **keine** Abschlussbeweise.
+- `keine-subagenten`, `abgebrochen`, ungültige Rückgabe oder abgelehnte Fortsetzung sind
+  mögliche Rückfallgründe, **keine** Abschlussbeweise. Eine offene Berechtigung oder Stillstand
+  pausieren den Lauf, ohne den Auftrag als abgebrochen zu markieren.
+- Bei Pause als `Refine: pausiert` Grund, Session-ID, Auftrag-ID und letzten belegten
+  Fortschritt (oder „keiner“) nennen. Im Hauptkontext Nachrichtengrenze und Revisionsstand
+  behalten. Bei „weiter“ in diesem Lauf zuerst dieselbe Session lesend prüfen. Ein inzwischen
+  eingetroffenes gültiges Ergebnis normal auswerten. Nur wenn der Blocker weg ist und kein
+  Ergebnis vorliegt, ein neues Stillstandsfenster für die Beobachtung öffnen; bereits gesehene
+  Signale und die verbrauchten Fortsetzungen bleiben gezählt. Keine neue Session anlegen.
 
 Vor Rückfall auf „Ohne Task-Refine“ oder Ausführung müssen Ende des Moderators **und aller
 schreibenden Kindaufträge** sowie Rückgabe der Task-Schreibhoheit bestätigt sein. Eine gültige
@@ -147,6 +170,7 @@ Session-ID, auch bei Blockade oder Rückfall.
 Ein einzelner ausdrücklich genannter Task mit Root-Session, Critic/Editor und Alignment sowie
 Fortsetzung nach idle ist laut Nutzerbericht vom 2026-12-01 erprobt. **Nicht erprobt** sind
 mehrere Gruppen, echte Nutzerrückfragen, Fortsetzung nach `Foreign-Change:`, fehlendes terminales
-Ergebnis, Permission-Blockade, ausgeschöpftes Wartebudget und verspätetes Ergebnis nach
-Warteabbruch. Die Grenzen und Sicherheitsregeln sind Anforderungen, keine behaupteten
+Ergebnis, Permission-Blockade, Stillstand, verspätetes Ergebnis nach einer Pause und
+nachweisbarer Fortschritt über mehr als zehn Minuten und mehr als 20 Statuszyklen mit
+anschließender automatischer Ausführung. Die Regeln sind Anforderungen, keine behaupteten
 Live-Messungen. Markierungen erst nach dokumentierter echter Messung entfernen.

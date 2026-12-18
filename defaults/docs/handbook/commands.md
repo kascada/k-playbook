@@ -2,7 +2,7 @@
 
 Compact index of slash commands. Detailed flows are on dedicated topic pages; this page does not duplicate them.
 
-Shipped review recipes come from the hub (`<hub>:k-playbook/defaults/reviews/`, read as `k-playbook:/reviews/…`); the shipped commands and skills are unpacked by the binary into `~/.local/share/k-playbook/` and linked through `.k-playbook/share` (source in the repo: `share/`). Project-owned review recipes, instructions and includes live in the project collection under `keph:/k-playbook/` (task 143), project-owned guidelines under `keph:/docs/guidelines/` (task 148), project-owned commands and skills under `.k-playbook/commands/` and `.k-playbook/skills/` in the project root, the directory holding `.k-playbook/K-PLAYBOOK.yaml`. There are no checks any more, neither shipped nor project-owned (task 155). There are no configured paths anymore.
+Shipped review recipes come from the hub (`<hub>:k-playbook/defaults/reviews/`, read as `k-playbook:/reviews/…`); the shipped commands and skills are unpacked by the binary into `~/.local/share/k-playbook/` and linked through `.k-playbook/share` (source in the repo: `share/`). Project-owned review recipes, instructions and includes live in the project collection under `keph:/k-playbook/` (task 143), project-owned guidelines under `keph:/docs/guidelines/` (task 148), project-owned commands and skills under `.k-playbook/commands/` and `.k-playbook/skills/` in the project root, the directory holding `.k-playbook/K-PLAYBOOK.yaml`. Project-owned checks live in `.k-playbook/checks/<grad>/`; no checks are shipped. There are no configured paths anymore.
 
 A project-owned command with the name of a shipped command **replaces** it; an empty one disables it. Files under a namespace whose name starts with an underscore (`_shared/`, `_docs/` ...) are fragments: they can be overlaid and are resolved as includes, but they are not linked or registered with the assistant, so they do not show up as slash commands. `k-playbook health` reports the frontmatter of every command and skill, shipped and project-owned, that a strict YAML parser cannot read (an unquoted `[a|b] [c]` or a `: ` inside a value), because such a header makes a command invisible in OpenCode 2. This page lists the shipped commands; the assistants section in the interface shows what actually applies in a particular project.
 
@@ -138,7 +138,11 @@ The call occurs at the beginning of every command, but only once per session. It
 
 `/k-review` takes its recipe list from the briefing's `documents.reviews` and the modes from each recipe's frontmatter (task 197). The detailed rules are in [`k-playbook-format.md`](./k-playbook-format.md#merge-shipped-and-project-owned-content).
 
-There is no check runner any more: `k-check` and the shipped checks were removed in task 155.
+Task 155 removed the `k-check` runner and its shipped catalog. The new project-owned checks are separate:
+
+- `/k-checks [schnell|release|aufwendig]` starts Shell checks through MCP. Without an argument it selects due grades. `--resume <run>` reads an existing run without restarting Shell checks. AI delegation is disabled until read-only access and check-bound reporting can be enforced; the command closes pending AI results as `unbekannt`. Red results may prompt a Todo or Task proposal, never automatic creation.
+- `k-playbook checks list [grade]` lists the catalog. `checks run <grade>|due` runs only Shell checks. `checks report <run> <check-path> <status> <text>` records a manually verified result from the terminal, `checks finish <run>` closes an open run, and `checks show [run|grade]` reads a verified run or the latest verified completion. When scanning runs, invalid artifacts are listed separately from valid results and left untouched.
+- Runs require the human-operated `k-playbook checks trust <absolute-project-directory>`; `untrust` revokes local approval. See [check configuration and storage](k-playbook-format.md#checks).
 
 ## Docs subcommands for the docs commands
 

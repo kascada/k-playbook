@@ -59,7 +59,7 @@ keph:/k-playbook/reviews/review-code.md             applies on its own
 
 The local file **completely** replaces the shipped one. It must therefore contain the whole recipe; individual sections are not retained from the original. The cost is that later improvements to the original no longer reach this copy.
 
-There are no checks any more (task 155): k-playbook ships none, and there are no project-owned ones either.
+Task 155 removed the shipped check suite. For project-owned checks and their local approval, see [the check configuration](k-playbook-format.md#checks).
 
 ## How do I disable a shipped review recipe?
 

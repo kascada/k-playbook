@@ -13,16 +13,12 @@ einer Sitzung.
 Für Befund-Verweise gilt der Abschnitt „Verweise“. Plan, offene Punkte und Fortschritt eines
 laufenden Vorhabens gehören in die Workbench, nicht in einen Befund.
 
-**Ein Fehler, der behoben werden soll, ist kein Befund.** Befunde werden gelesen, nicht
-abgearbeitet; ein Fehler darin bleibt liegen. Für jeden Fehler stellst du sicher, dass er
-behoben wird: Gehört er zu deinem Auftrag, behebst du ihn. Sonst legst du ihn dort an, wo er
-abgearbeitet wird — als Task (`/k-task-create`) oder Todo (`k_playbook_todo_add`), und muss
-ihn ein anderes Projekt beheben, etwa k-playbook oder Kephalaion, als Meldung (`/k-feedback`)
-an dessen Collection.
-Das gilt auch, wenn du einen Task ausführst und der Fehler außerhalb seines Auftrags liegt,
-und ebenso für Verbesserungswünsche. Nenne dem Nutzer jeden Fehler und wo er jetzt steht. Was
-du dabei über den Mechanismus lernst, darf zusätzlich ein Befund sein; er ersetzt die
-Behebung nie.
+**Ein Fehler, der behoben werden soll, ist kein Befund.** Behebe ihn, wenn er zum Auftrag
+gehört. Sonst lege ihn als Task (`/k-task-create`) oder Todo (`k_playbook_todo_add`) an;
+ist ein anderes Projekt zuständig, melde ihn mit `/k-feedback` an dessen Collection.
+Das gilt auch während eines Tasks und für Verbesserungswünsche. Nenne dem Nutzer jeden Fehler
+und wo er jetzt steht. Wissen über den Mechanismus darf zusätzlich ein Befund sein,
+ersetzt die Behebung aber nie.
 
 Ist Kephalaion nicht erreichbar, sag das und gib den Befund vollständig in deiner Antwort
 wieder.
