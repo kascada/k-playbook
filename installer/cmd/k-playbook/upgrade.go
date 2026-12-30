@@ -23,7 +23,8 @@ import (
 // k-playbook upgrade — der eine Nachzug für Kephalaion, Programm, Projekt und
 // git-surgeon, den /k-upgrade aufruft.
 //
-// Vier Schritte, je Schritt eine Meldung, in dieser Reihenfolge:
+// Schritte mit unabhängigen Meldungen; nach Kephalaion laufen zusätzlich die
+// Assistenten-Upgrades (upgrade_assistants.go) ausschließlich im äußeren Lauf:
 //
 // (0) Kephalaion — zuerst, weil k-playbook von Kephalaion abhängt und nicht
 // umgekehrt: neue k-playbook-Releases setzen neue Kephalaion-Fähigkeiten
@@ -177,7 +178,9 @@ type upgradeReport struct {
 	// OpenCode ist das Neuladen des OpenCode-2-Dienstes nach einem
 	// Binärwechsel (upgrade_opencode.go); fehlt ohne Binärwechsel, bei
 	// --check und --project-only und ohne opencode im PATH.
-	OpenCode *upgradeOpenCodeReport `json:"openCode,omitempty"`
+	OpenCode    *upgradeOpenCodeReport  `json:"openCode,omitempty"`
+	OpenCodeCLI *assistantUpgradeReport `json:"openCodeCLI,omitempty"`
+	ClaudeCode  *assistantUpgradeReport `json:"claudeCode,omitempty"`
 	// RestartRequired: das Binary hat gewechselt, oder Kephalaion wurde
 	// aktualisiert bzw. sein Node neu gestartet — die Sitzung muss neu
 	// gestartet werden.
@@ -369,6 +372,16 @@ func upgrade(ctx context.Context, environment project.Environment, options upgra
 	// Nodes ist so am Anfang erledigt und von --auto selbst geprüft.
 	kephalaionReport, lines := upgradeKephalaion(ctx)
 	report.Kephalaion = &kephalaionReport
+	report.Messages = append(report.Messages, lines...)
+	emit(lines)
+
+	// Nur im äußeren Lauf, vor einem möglichen Binary-Wechsel; Fehler bleiben lokal.
+	openCodeCLI, lines := assistantUpgradeOpenCode(ctx)
+	report.OpenCodeCLI = &openCodeCLI
+	report.Messages = append(report.Messages, lines...)
+	emit(lines)
+	claudeCode, lines := assistantUpgradeClaude(ctx)
+	report.ClaudeCode = &claudeCode
 	report.Messages = append(report.Messages, lines...)
 	emit(lines)
 

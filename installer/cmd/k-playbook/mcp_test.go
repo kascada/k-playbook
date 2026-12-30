@@ -39,6 +39,8 @@ const childEnv = "K_PLAYBOOK_TEST_MCP_CHILD"
 const mainArgsEnv = "K_PLAYBOOK_TEST_MAIN_ARGS"
 
 func TestMain(m *testing.M) {
+	// Auch CLI-Kindprozesse dürfen keine echten Assistenten aktualisieren.
+	assistantFind = func(string) (string, error) { return "", os.ErrNotExist }
 	// Kein Prozess dieses Tests fragt den Node dieses Rechners nach der
 	// öffentlichen Collection k-playbook — auch nicht die abgekoppelten
 	// Server und Kindprozesse unten, darum vor allen Zweigen.

@@ -35,6 +35,9 @@ func upgradeProjectDir(t *testing.T, latest string) string {
 	t.Helper()
 
 	root := todoProject(t)
+	beforeFind := assistantFind
+	t.Cleanup(func() { assistantFind = beforeFind })
+	assistantFind = func(name string) (string, error) { return "", os.ErrNotExist }
 	releasetest.Serve(t).AddTag(latest)
 	for _, file := range []struct{ path, content string }{
 		{filepath.Join(sharetest.Dir(t), "commands", "k-test.md"), "test\n"},

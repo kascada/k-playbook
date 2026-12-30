@@ -3,7 +3,8 @@
 Zieht Kephalaion, Programm und Projekt auf den aktuellen Stand von k-playbook. Zuerst das, was
 das Programm allein kann, in dieser Reihenfolge: Kephalaion — `kephalaion upgrade --auto`
 aktualisiert es und startet seinen Node neu, soweit Kephalaion das selbst für gefahrlos hält,
-sonst steht in der Ausgabe, was zu tun ist —, dann das Binary, wenn das laufende älter ist als
+sonst steht in der Ausgabe, was zu tun ist —, dann die installierten Assistenten OpenCode und
+Claude Code über geeignete Herstellerwege (fehlende werden nicht installiert), dann das Binary, wenn das laufende älter ist als
 das neueste Release, dann `AGENTS.md` (Anstoß), `CLAUDE.md`, die Verlinkung der
 Commands und Skills, die MCP-Einträge und in einem Projekt mit GitHub-Dienst die Berechtigungen der
 Clients, die nacktes `gh` und die Netzbefehle von git sperren und den Weg über
@@ -55,6 +56,14 @@ und frag, ob Schritt 3 trotzdem laufen soll; die Umstellungen auf einem halb umg
 Projekt laufen zu lassen, entscheidet der Nutzer. Fehlt die Datei, meldest du nichts dazu.
 Schritt 3 stellt seinen Bestand erst danach fest, also nach dem, was das Skript gelöscht
 oder verschoben hat.
+
+**Assistenten-Hinweise sind keine MCP-Neustartgründe.** Meldungen von „OpenCode CLI“ und
+„Claude Code“ über neue Assistentenversionen gibst du ebenfalls unverändert wieder. Sie
+allein lassen Schritt 3 zu. Starte weder Sitzungen noch den OpenCode-Dienst neu und rufe
+keinen weiteren Upgrader auf. Ein MCP-Reload ersetzt keinen OpenCode-Dienstneustart; ein
+Hinweis auf den noch alten Dienst bleibt auch nach erfolgreichem Reload sichtbar. Diese
+Assistenten-Hinweise zählen nicht als zusätzlicher Neustart-Grund gegen die folgende
+OpenCode-Ausnahme. Ein Kephalaion-bedingter Neustartgrund behält dagegen Vorrang.
 
 Steht in der Ausgabe, dass die Sitzung neu zu starten ist — weil das Programm gewechselt hat
 oder weil Kephalaion aktualisiert bzw. sein Node neu gestartet wurde —, endet der Command hier

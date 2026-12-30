@@ -291,6 +291,47 @@ After an upgrade of Kephalaion, and whenever its node was restarted, the output 
 
 **READMEs of the project documentation.** Setup and update — the interface buttons and `k-playbook upgrade` — end by writing the `README.md` of every directory under `keph:/docs/` that has a template `k-playbook:/docs/<path>/README.md`, when it is missing or differs (task 137). These READMEs are the same in every project and come from the hub's delivery; one changed by hand is overwritten. The README step has a 10-second limit, including the Kephalaion binding check and template reads. It reuses the project connection to read the templates from the public collection on the same hub. Without a ready Kephalaion no writes are attempted, and a missing template is only a hint. If at least one README changed, setup then requests a navigation index rebuild with its own time limit; a rebuild warning does not stop setup or update. `k-playbook docs readme` writes them on demand, `k-playbook docs readme --check` only reports.
 
+### Assistant updates
+
+The outer `k-playbook upgrade` updates installed assistants after Kephalaion and before the
+program step. `/k-upgrade` uses that same call, not a second assistant upgrade. Neither
+`--check` nor `--project-only` (including the internal re-execution after binary replacement)
+starts these steps. Missing assistants are not installed. Every query has a 15-second limit,
+updates have a three-minute limit, stdin is closed except for installer input, and commands
+run with `CI=1` and `NO_COLOR=1`. A failure names the assistant and step and leaves the other
+assistant and remaining chain running; a timed-out update may have partially executed.
+
+OpenCode support is deliberately conservative: only the regular, unlinked executable at
+`~/.opencode/bin/opencode`, the official curl installer's destination, is eligible. Other
+paths, package-managed installs and wrappers are skipped rather than changing installation
+method or raising privileges. The official V2 release API at
+`https://opencode.ai/update/api/latest/cli/npm` must report an active, stable `@opencode/cli`
+release newer than the local CLI. Both versions must be V2; migration cases are left for
+manual review. The official `https://opencode.ai/v2/install` script receives the exact checked
+`--version` and `--no-modify-path`. Success requires both a successful installer and a CLI
+version query matching that exact target afterwards. No package manager or sudo is invoked.
+
+Claude Code support recognizes only the native managed launcher `~/.local/bin/claude` into
+a version file directly under `~/.local/share/claude/versions/`. It calls `claude update`
+without a separate version check, release-channel override or bypass of manufacturer update
+policies. Missing, package-managed and unrecognized installations remain untouched. Only an
+update message ending in `to version <version>` counts as a reported update; successful calls
+without this message are reported separately, including the manufacturer's first output line.
+
+The schema 4 JSON report adds `openCodeCLI` and `claudeCode` independently of `openCode`, which
+still means the existing MCP reload. Their statuses are `updated`, `unchanged`, `skipped` or
+`failed`, with versions and error details where available. `restartHint` is only an assistant
+notice, not `restartRequired`: no session or OpenCode service is restarted. An updated CLI
+can coexist with an old running service; the notice remains visible even after MCP reload,
+which does not replace the service executable. These notices alone allow `/k-upgrade` step 3
+and do not invalidate its OpenCode MCP-reload exception after a program change. A Kephalaion
+restart reason still takes precedence.
+
+Manufacturer references: [OpenCode CLI commands](https://opencode.ai/docs/cli/commands),
+[OpenCode installation](https://opencode.ai/docs/),
+[V1 migration](https://opencode.ai/docs/migrate-v1), and
+[Claude Code setup](https://code.claude.com/docs/en/setup).
+
 ### git-surgeon
 
 `k-playbook git-surgeon [--check] [--json]` sets up git-surgeon for the user; it needs no project. The same step runs at the end of `bin/install` and in `k-playbook upgrade`, after the project step. The version is a constant in the program (currently `0.1.17`), next to the expected SHA-256 of the release archive for each platform (Linux and macOS, amd64 and arm64): the checksum travels with k-playbook, the archive comes from `https://github.com/raine/git-surgeon/releases/download/<tag>/`, so a swapped asset is noticed. The archive is downloaded next to the target, verified, unpacked inside the program, made executable and moved into place atomically. Nothing is written outside `~/.local/bin`, and nothing needs `sudo`.

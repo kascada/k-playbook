@@ -254,7 +254,8 @@ keeps running.
 In the terminal, `k-playbook upgrade` does both in one go — first Kephalaion (installed when
 missing from the `PATH`, otherwise updated through `kephalaion upgrade --auto` where
 Kephalaion considers that safe, with its node restarted; a hub, a global installation or an
-older `kephalaion` without `--auto` are only reported), then the release binary when the
+older `kephalaion` without `--auto` are only reported), then installed OpenCode and native
+Claude Code (without installing missing assistants or restarting sessions/services), then the release binary when the
 running program is older than the newest release tag, then
 `AGENTS.md`, `CLAUDE.md`, linking, the missing fields of the `maintenance:` block in
 `K-PLAYBOOK.yaml` (with the backup switched off; existing values stay) and MCP entries (a
@@ -267,6 +268,16 @@ and `/k-upgrade` in an assistant session relays its message; `k-playbook upgrade
 only reports what a run would do. Kephalaion comes first because k-playbook depends on it and
 the later steps need its node. After a Kephalaion upgrade or node restart, as after a program
 change, the session has to be restarted.
+
+Assistant updates run once in the outer upgrade only, never under `--check` or `--project-only`.
+OpenCode updates only an unlinked `~/.opencode/bin/opencode` from the official V2 installer,
+using a newer stable official release and its exact version; other installation methods and
+migration cases are reported without modification. Native Claude Code is recognized by its
+managed `~/.local/bin/claude` launcher into `~/.local/share/claude/versions/` and runs only
+`claude update`, retaining its channel and update policies. Queries and updates have fixed
+timeouts; failures do not stop the remaining steps. JSON adds independent `openCodeCLI` and
+`claudeCode` status reports. Assistant restart hints do not stop `/k-upgrade` conversions or
+change the existing MCP-reload exception; a reload does not upgrade the OpenCode service.
 
 In the schema 4 `k-playbook upgrade --json` report (including `--project-only`), the optional
 string `project.githubPermissionsError` reports failures while writing or removing GitHub client
