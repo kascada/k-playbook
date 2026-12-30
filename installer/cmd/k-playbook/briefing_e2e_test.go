@@ -732,6 +732,39 @@ func TestBriefingKlartextBleibtUnterDerGrenze(t *testing.T) {
 		t.Errorf("Klartext des Briefings hat %d Zeichen, höchstens %d", got, briefingTextLimit)
 	}
 	t.Logf("Klartext des Briefings über defaults/ mit 40 Tasks und 40 Arbeitsständen: %d Zeichen (Grenze %d)", got, briefingTextLimit)
+
+	// Prüfe die Zeiger im Anweisungsteil, nicht ihre Zweitnennung im Katalog.
+	always, _, _ := strings.Cut(stdout, "\nUmgebung:")
+	for _, tc := range []struct{ ref, marker string }{
+		{"instructions/on-demand/verweise-nachziehen.md", "### Verweise lesen"},
+		{"instructions/on-demand/briefing-felder.md", "### Neu laden"},
+		{"guidelines/betrieb.md", "Ablage"},
+		{"instructions/on-demand/k-playbook.md", "### Wie Anweisungen funktionieren"},
+		{"instructions/on-demand/projektwissen.md", "`section.anchor`"},
+		{"instructions/on-demand/befunde.md", "### Rumpf"},
+		{"instructions/on-demand/workbench.md", "`base_revision`"},
+		{"instructions/on-demand/doku-auftraege.md", "vorübergehend nicht verfügbar"},
+		{"instructions/on-demand/tasks.md", "### Lesen und schreiben"},
+		{"instructions/on-demand/github.md", "`k-playbook github run"},
+		{"instructions/on-demand/session-kommunikation.md", "## OpenCode V2"},
+		{"instructions/on-demand/git-surgeon.md", "### Die Sperre des Arbeitsbaums"},
+	} {
+		ref := "k-playbook:/" + tc.ref
+		if !strings.Contains(always, "`"+ref+"`") {
+			t.Errorf("Zeiger fehlt im Anweisungsteil: %s", ref)
+			continue
+		}
+		doc, err := project.ResolveDocRefWith(t.Context(), project.ProjectDocLayers(root), ref, project.DocReadOptions{})
+		if err != nil {
+			t.Errorf("%s: %v", ref, err)
+			continue
+		}
+		if doc.Disabled || len(doc.Problems) != 0 || len(doc.Parts) != 1 || doc.Parts[0].Origin != project.DocOriginDist || !strings.Contains(doc.Content, tc.marker) {
+			t.Errorf("%s: Ziel fehlt, ist abgeschaltet, hat Probleme oder unerwarteten Inhalt/Herkunft", ref)
+			continue
+		}
+		t.Logf("Zeiger %s → %s (%s)", ref, tc.marker, doc.Parts[0].Origin)
+	}
 }
 
 // Ein total unter der Länge der Liste gilt als die Länge: Die Zahl im Kopf

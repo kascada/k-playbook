@@ -28,6 +28,9 @@ type Doc struct {
 	Revision int64
 	Created  string
 	Updated  string
+	// Author ist der Urheber (created.by), den Read meldet; leer heißt
+	// unbekannt. SetAuthor setzt ihn.
+	Author string
 }
 
 // Store ist die Collection im Speicher. Fail lässt das Werkzeug mit dem
@@ -178,7 +181,16 @@ func (s *Store) Read(_ context.Context, name string) (kephalaion.ReadResult, err
 	}
 	content := doc.Content
 	return kephalaion.ReadResult{Kind: kephalaion.ReadKindDocument, Name: name, Revision: doc.Revision, Content: &content,
-		Created: &kephalaion.Stamp{At: doc.Created}, Updated: &kephalaion.Stamp{At: doc.Updated}}, nil
+		Created: &kephalaion.Stamp{At: doc.Created, By: doc.Author}, Updated: &kephalaion.Stamp{At: doc.Updated}}, nil
+}
+
+// SetAuthor setzt den Urheber eines Dokuments, den Read meldet.
+func (s *Store) SetAuthor(name, author string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if doc, ok := s.Docs[name]; ok {
+		doc.Author = author
+	}
 }
 
 func (s *Store) Create(_ context.Context, name, content string) (kephalaion.Document, error) {

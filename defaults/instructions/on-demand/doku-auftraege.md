@@ -5,6 +5,10 @@ description: Wie der Nachzug der erzeugten Doku eingereiht und abgearbeitet wird
 
 ## Doku-Aufträge
 
+Der ausdrückliche Prüfbericht zum Doku-Nachzug gehört zu `/k-enforcement`. Der Command ist
+vorübergehend nicht verfügbar und wird neu aufgebaut; die unten genannten Schritte für ihn
+sind derzeit inaktiv.
+
 Ändert eine Sitzung Code, veraltet die erzeugte Doku unter `keph:/docs/generated/code/` und
 `keph:/docs/generated/libs/`. Statt den Erzeuger nach jeder Änderung zu starten, reiht die
 Sitzung einen **Doku-Auftrag** ein; der Erzeuger arbeitet die Aufträge gebündelt ab. Das ist
@@ -48,7 +52,7 @@ nicht was in der Doku stehen soll.
 Eine Sorte, zwei Reifegrade. Ein Auftrag ist **zerlegt**, wenn sein Kopf `dokument` trägt,
 sonst **roh**. Zerlegte Aufträge gibt es nur für `code`.
 
-**Roh** — geschrieben von einer Sitzung nach einer Codeänderung, von `/k-enforcement` oder von
+**Roh** — geschrieben von einer Sitzung nach einer Codeänderung, vom derzeit inaktiven `/k-enforcement` oder von
 `/k-docs`:
 
 ```markdown
@@ -137,7 +141,7 @@ Queue wandern nach `done/`.
   Doku-Nachzugs aus `k-playbook:/instructions/always/220-regeln-anwenden.md`. Bei
   `/k-task-run` ist das der Hauptkontext im
   Abschluss, nicht der Ausführungs-Sub-Agent.
-- **`/k-enforcement`** nach Freigabe durch den Nutzer, wenn sein Bericht für die erzeugte Doku
+- **`/k-enforcement` (derzeit inaktiv):** nach Freigabe durch den Nutzer, wenn sein Bericht für die erzeugte Doku
   „nachzuziehen“ ergibt.
 - **`/k-docs`** bei der Wahl `code` oder `alle`: einen rohen Auftrag für `code` mit `pfade: .`,
   den vollen Lauf. Liegt schon ein offener roher Auftrag mit `pfade: .` vor, legt es keinen
@@ -170,7 +174,7 @@ denselben Erzeuger.
   die `pfade` und hängt den weiteren Anlass als Zeile an den Rumpf (`extended`). Hat der
   Verarbeiter den Auftrag inzwischen zerlegt, entsteht ein neuer.
 
-`/k-danke` und `/k-enforcement` zählen einen vorhandenen Auftrag als „eingereiht“ — für `code`
+`/k-danke` und `/k-enforcement` (derzeit inaktiv) zählen einen vorhandenen Auftrag als „eingereiht“ — für `code`
 nur, wenn seine `pfade` die Änderung decken oder er nach dieser Regel ergänzt wurde.
 
 ### Wartezeit

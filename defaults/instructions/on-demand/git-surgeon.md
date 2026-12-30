@@ -20,7 +20,7 @@ nichts Neues fest.
 Soll ein Commit nur einen Teil der Änderungen im Arbeitsbaum aufnehmen — Änderungen anderer
 Sitzungen stehen daneben, oder die eigenen gehören zu mehreren Themen —, nimmst du git-surgeon
 über den Skill `git-surgeon` statt `git add -A` oder `git add -p`. Die Regel sagt, womit du
-committest, nicht ob: Ob und wann committet wird, bleibt, wie es sonst gilt.
+committest, nicht ob: Ob und wann committet wird, bleibt, wie es sonst gilt. Fehlt git-surgeon, arbeitest du mit git weiter.
 
 ### Was ohne Freigabe geht und was nicht
 

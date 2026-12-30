@@ -16,3 +16,8 @@ sich hier etwas, ist sie nachzuziehen.
   fehlt.
 - Jede Datei trägt im Frontmatter `title` und `description`, damit sie in einer Übersicht
   ohne ihren Inhalt beschrieben werden kann.
+
+In `always/` bleiben Pflichten, Verbote und Auslöser. Lege hier die jeweils benötigten
+Verfahren, Formate und Erläuterungen ab; ein Satz in `always/` sagt, wann zu lesen ist.
+Beispiele: `k-playbook:/instructions/on-demand/projektwissen.md` für die Doku-Suche und
+`k-playbook:/instructions/on-demand/workbench.md` für Arbeit am Workbench-Thema.

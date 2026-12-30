@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -66,17 +67,17 @@ func TestPostSendAnAnderenUser(t *testing.T) {
 	}
 }
 
-// Ohne supersede bricht das Senden an einen anderen User vorab ab, mit
-// Abhilfe; ein Verzeichnis-Scope über dem Eingang genügt dagegen. An sich
-// selbst geht es auch ohne supersede.
-func TestPostSendOhneSupersede(t *testing.T) {
+// Ohne write bricht das Senden an einen anderen User vorab ab, mit Abhilfe:
+// Anlegen braucht in Kephalaion write, supersede genügt nicht (Messung
+// Task 229). Ein Verzeichnis-Scope über dem Eingang genügt dagegen.
+func TestPostSendOhneWrite(t *testing.T) {
 	identity := testPostIdentity()
-	identity.Rights = []string{"read", "write"}
+	identity.Rights = []string{"read", "supersede"}
 	store := usePostStore(t, identity)
 	ctx := context.Background()
 	_, err := SendPost(ctx, "", validMessage("anna", ""))
 	wantCode(t, err, DocCodeForbidden)
-	for _, needle := range []string{"supersede", "vm:k-playbook-dev", "Abhilfe", "user/anna/inbox", "kamran"} {
+	for _, needle := range []string{"es fehlt write", "read und write", "vm:k-playbook-dev", "Abhilfe", "user/anna/inbox", "kamran"} {
 		if !strings.Contains(err.Error(), needle) {
 			t.Errorf("Meldung ohne %q: %v", needle, err)
 		}
@@ -84,8 +85,12 @@ func TestPostSendOhneSupersede(t *testing.T) {
 	if len(store.Docs) != 0 {
 		t.Fatalf("geschrieben trotz fehlendem Recht: %v", store.Names())
 	}
-	if _, err := SendPost(ctx, "", validMessage("kamran", "")); err != nil {
-		t.Fatalf("an sich selbst ohne supersede: %v", err)
+
+	// Ohne supersede geht es: Die Nachricht ist ein neues, eigenes Dokument.
+	identity.Rights = []string{"read", "write"}
+	usePostStore(t, identity)
+	if _, err := SendPost(ctx, "", validMessage("anna", "")); err != nil {
+		t.Fatalf("mit read und write: %v", err)
 	}
 
 	identity.Rights, identity.Dirs = []string{"read"}, []string{"user"}
@@ -108,6 +113,34 @@ func TestPostSendOhneSupersede(t *testing.T) {
 	usePostStore(t, identity)
 	if _, err := SendPost(ctx, "", validMessage("anna", "")); err != nil {
 		t.Fatalf("mit Scope als Recht: %v", err)
+	}
+}
+
+// Die Rechteliste je Urheber: eigenes Dokument read und write, fremdes und
+// unbekanntes read und supersede. Die Befunde behalten ihre eigene Liste.
+func TestPostRechteJeUrheber(t *testing.T) {
+	identity := testPostIdentity()
+	if got := postRightsFor(identity, identity.User); !slices.Equal(got, []string{"read", "write"}) {
+		t.Errorf("eigenes: %v", got)
+	}
+	for _, author := range []string{"admin", "anna", ""} {
+		if got := postRightsFor(identity, author); !slices.Equal(got, []string{"read", "supersede"}) {
+			t.Errorf("Urheber %q: %v", author, got)
+		}
+	}
+	if !slices.Equal(FindingsRequiredRights, []string{"read", "write", "supersede"}) {
+		t.Errorf("FindingsRequiredRights verändert: %v", FindingsRequiredRights)
+	}
+	identity.Rights = []string{"read", "write"}
+	if missing := postMissingRights(identity, "user/kamran/inbox", PostRequiredRights); !slices.Equal(missing, []string{"supersede"}) {
+		t.Errorf("fremdes mit read und write: %v", missing)
+	}
+	if missing := postMissingRights(identity, "user/kamran/inbox", PostOwnRights); len(missing) != 0 {
+		t.Errorf("eigenes mit read und write: %v", missing)
+	}
+	identity.Rights = []string{"read", "supersede"}
+	if missing := postMissingRights(identity, "user/kamran/inbox", PostOwnRights); !slices.Equal(missing, []string{"write"}) {
+		t.Errorf("eigenes mit read und supersede: %v", missing)
 	}
 }
 

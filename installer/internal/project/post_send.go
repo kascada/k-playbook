@@ -20,12 +20,37 @@ import (
 // Recht und die Abhilfe.
 const DocCodeForbidden = "forbidden"
 
-// PostRequiredRights sind die Rechte auf die Collection, die die Post dort
-// braucht, wo sie fremde Dokumente anfasst — wie bei den Befunden. Ein
-// Verzeichnis-Scope über dem Zielverzeichnis ersetzt write und supersede
-// (Kephalaion: Unter einem Verzeichnis-Scope schreibt der Account ohne write
-// und unabhängig vom Urheber), nicht read.
-var PostRequiredRights = FindingsRequiredRights
+// Die Rechte der Post folgen dem gemessenen Verhalten von Kephalaion v0.9.0
+// (Task 229, Messtest TestPostRightsProbeLokalerHub): Ob ein Vorgang write
+// oder supersede braucht, entscheidet der Urheber des Dokuments. Ein fremdes
+// Dokument — Urheber admin wie bei allem, was der Zusteller ablegt, oder ein
+// anderer User — ändert, verschiebt und löscht ein Account mit read und
+// supersede; write hilft dort nicht. Ein eigenes Dokument und jedes Anlegen
+// brauchen write; supersede allein genügt dort nicht. Ein Verzeichnis-Scope
+// über dem Verzeichnis ersetzt write und supersede (unter einem
+// Verzeichnis-Scope schreibt der Account ohne write und unabhängig vom
+// Urheber), nie read. Die Befunde prüfen anders (FindingsRequiredRights).
+
+// PostRequiredRights sind die Rechte, die die Post für ein fremdes Dokument
+// braucht: eine zugestellte Nachricht im Eingang ablegen oder löschen, den
+// Status einer Meldung in feedback/ ändern. Der Zusteller verlangt sie vom
+// Empfänger, bevor er zustellt.
+var PostRequiredRights = []string{"read", "supersede"}
+
+// PostOwnRights sind die Rechte, die die Post zum Anlegen braucht — eine
+// Nachricht direkt in den Eingang eines anderen Users senden — und für ein
+// eigenes Dokument.
+var PostOwnRights = []string{"read", "write"}
+
+// postRightsFor ist die Rechteliste für ein vorhandenes Dokument mit dem
+// Urheber author (created.by): das eigene des Users PostOwnRights, sonst
+// PostRequiredRights. Ein unbekannter Urheber zählt als fremd.
+func postRightsFor(identity FeedbackIdentity, author string) []string {
+	if author != "" && author == identity.User {
+		return PostOwnRights
+	}
+	return PostRequiredRights
+}
 
 // postScopeCovers sagt, ob ein Verzeichnis-Scope der Identität dir
 // einschließt: gleich oder darüber, an ganzen Segmenten. Die Scopes kommen
@@ -46,14 +71,14 @@ func postScopeCovers(identity FeedbackIdentity, dir string) bool {
 	return false
 }
 
-// postMissingRights sind die Rechte aus PostRequiredRights, die der
-// Identität in dir fehlen; ein Verzeichnis-Scope über dir ersetzt alle außer
-// read. Leer heißt: Sie darf dort fremde Dokumente anlegen, ändern und
-// löschen. checkPostRights und der Zusteller (postdeliver.go) prüfen damit.
-func postMissingRights(identity FeedbackIdentity, dir string) []string {
+// postMissingRights sind die Rechte aus required (PostRequiredRights oder
+// PostOwnRights), die der Identität in dir fehlen; ein Verzeichnis-Scope über
+// dir ersetzt alle außer read. checkPostRights und der Zusteller
+// (postdeliver.go) prüfen damit.
+func postMissingRights(identity FeedbackIdentity, dir string, required []string) []string {
 	covered := postScopeCovers(identity, dir)
 	var missing []string
-	for _, right := range PostRequiredRights {
+	for _, right := range required {
 		if right != "read" && covered {
 			continue
 		}
@@ -64,14 +89,13 @@ func postMissingRights(identity FeedbackIdentity, dir string) []string {
 	return missing
 }
 
-// checkPostRights prüft vorab wie die Vorprüfung der Befunde, ob die
-// Identität in dir fremde Dokumente anlegen, ändern und löschen darf: read,
-// write und supersede auf die Collection, oder read und ein
+// checkPostRights prüft vorab, ob die Identität den Vorgang in dir darf:
+// die Rechte aus required auf die Collection, oder read und ein
 // Verzeichnis-Scope über dir. Fehlt etwas, ist das DocCodeForbidden mit dem
 // fehlenden Recht und der Abhilfe — statt am Hub zu scheitern. action nennt
 // den Vorgang im Satz.
-func checkPostRights(identity FeedbackIdentity, dir, action string) error {
-	missing := postMissingRights(identity, dir)
+func checkPostRights(identity FeedbackIdentity, dir, action string, required []string) error {
+	missing := postMissingRights(identity, dir, required)
 	if len(missing) == 0 {
 		return nil
 	}
@@ -79,12 +103,15 @@ func checkPostRights(identity FeedbackIdentity, dir, action string) error {
 	if present == "" {
 		present = "keine"
 	}
+	why := "Kephalaion ändert, verschiebt und löscht fremde Dokumente nur mit supersede."
+	if slices.Contains(required, "write") {
+		why = "Kephalaion legt Dokumente nur mit write an und ändert eigene nur mit write."
+	}
 	return docRefErrorf(DocCodeForbidden,
 		"%s braucht die Rechte %s auf %s (oder read und einen Verzeichnis-Scope über %s/); es fehlt %s (vorhanden: %s). "+
-			"In %s/ liegen Dokumente anderer, und Kephalaion ändert fremde Dokumente nur mit supersede. "+
-			"Abhilfe: beim Admin des Hubs das Recht %s für den User %s erbitten. Nichts geschrieben.",
-		action, strings.Join(PostRequiredRights, ", "), identity.Address, dir, strings.Join(missing, ", "), present,
-		dir, strings.Join(missing, " und "), identity.User)
+			"%s Abhilfe: beim Admin des Hubs das Recht %s für den User %s erbitten. Nichts geschrieben.",
+		action, strings.Join(required, " und "), identity.Address, dir, strings.Join(missing, ", "), present,
+		why, strings.Join(missing, " und "), identity.User)
 }
 
 // PostSendOptions sind die Eingaben von SendPost. Sorte, An, Ziel, Title und
@@ -192,7 +219,8 @@ func checkPostInput(p Post) error {
 // SendPost sendet eine Nachricht oder Meldung. Ziel = eigene Collection:
 // direkt in user/<an>/inbox/ bzw. feedback/ mit der nächsten Nummer des
 // Ziels, in einem Zug mit fertigem Inhalt; eine Nachricht an einen anderen
-// User prüft vorher die Rechte (checkPostRights). Sonst nach
+// User prüft vorher die Rechte zum Anlegen (checkPostRights mit
+// PostOwnRights). Sonst nach
 // queue/post/<id>.md. Ein offener Ausgang (outcome_unknown) wird nicht
 // wiederholt.
 func SendPost(ctx context.Context, projectDir string, opts PostSendOptions) (PostSent, error) {
@@ -242,7 +270,8 @@ func SendPost(ctx context.Context, projectDir string, opts PostSendOptions) (Pos
 		kindName = InboxKindName
 		if p.An != identity.User {
 			kind, _ := docs.anyKind(InboxKindName)
-			if err := checkPostRights(identity, kind.dirFor(p.An), "Eine Nachricht in den Eingang von "+p.An); err != nil {
+			if err := checkPostRights(identity, kind.dirFor(p.An), "Eine Nachricht in den Eingang von "+p.An,
+				PostOwnRights); err != nil {
 				return PostSent{}, err
 			}
 			if docs, err = NewUserDocs(DocKinds, access.store, p.An); err != nil {

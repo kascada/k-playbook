@@ -24,7 +24,7 @@ In short:
 
 - **Name and number.** `k_playbook_task_create` (CLI `k-playbook task create`) creates `<NNN>-<short-name>.md` in one step -- number, frontmatter, the heading `# Task <NNN> — <Title>` and the structure checks are the tool's, the session supplies title, short name and body (task 178); the number is the highest across all `user/*/tasks/` including `done/` plus one, starting at `001`. Only the file name has to be unique, not the number, so a number given as an argument is resolved with one `k_playbook_doc_list` call (`number`, `done: true`, task 181) over the own open and completed tasks -- the `done` field of each hit tells which is which -- and the user chooses when several match.
 - **Header.** Frontmatter with `title`, the value in double quotes (a `"` inside as `\"`), so that every YAML reader gets exactly this text, also with `: ` or ` #` -- unquoted, `: ` makes the frontmatter unreadable and ` #` starts a comment that cuts the title off (task 136; the same rule holds for every free-text value, such as `thema` in findings or `anlass` in documentation orders). The briefing and `k_playbook_doc_list` show the title. A document whose frontmatter Kephalaion cannot read is listed with its file name as title and the node's reason under `problem`; a readable title that looks cut off at ` #` gets a hint there. Nothing is repaired. The state is the location (`done/`) and the marker lines in the body, not a frontmatter field. The only other field is the optional switch `rigor` (next point).
-- **Lean flow (`rigor: light`).** A task may carry `rigor: light` as the second frontmatter line (task 210). It is set only on the explicit wish for the lean flow of this task -- `/k-task-create <short-name> light`, a wish in the conversation such as "ja, mach das in light" in reply to the assistant's offer to create a task, or later `k_playbook_doc_set_field` with `key: rigor` --, never at an assistant's own discretion, and no other command sets or changes it; words like "light" or "lean" that describe the solution do not count. `k_playbook_task_create` (`rigor`, CLI `--rigor light`) accepts only `light` and rejects anything else as `invalid_input`. Without the field, with `full` or with an unknown value the full flow applies, exactly as before; the commands read the field only from the frontmatter, never by grepping the whole document. What the switch changes: `/k-task-create` creates without asking about the draft and shows the created text, `/k-task-refine` runs one Critic round without an Editor, `/k-task-run` sends an unreviewed light task through that lean review on its own and skips the fix loop. The lock, the revision chain, the snapshot, the code review with its stop on critical findings, the questions before delegation and the documentation follow-up stay.
+- **Lean flow (`rigor: light`).** A task may carry `rigor: light` as the second frontmatter line (task 210). It is set only on the explicit wish for the lean flow of this task -- `/k-task-create <short-name> light`, a wish in the conversation such as "ja, mach das in light" in reply to the assistant's offer to create a task, or later `k_playbook_doc_set_field` with `key: rigor` --, never at an assistant's own discretion, and no other command sets or changes it; words like "light" or "lean" that describe the solution do not count. `k_playbook_task_create` (`rigor`, CLI `--rigor light`) accepts only `light` and rejects anything else as `invalid_input`. Without the field, with `full` or with an unknown value the full flow applies, exactly as before; the commands read the field only from the frontmatter, never by grepping the whole document. What the switch changes: `/k-task-create` creates without asking about the draft and shows the created text, `/k-task-refine` runs one Critic round without an Editor -- also when `/k-task-run` sends an unreviewed light task through the review on its own --, and `/k-task-run` skips the fix loop. The lock, the revision chain, the snapshot, the code review with its stop on critical findings, the questions before delegation and the documentation follow-up stay.
 - **Write path.** The whole document is written once, by `k_playbook_task_create`. Afterwards everything is appended with `k_playbook_doc_append`, changed with `k_playbook_doc_replace` or `k_playbook_doc_set_field`, read with `k_playbook_doc_read` (`section`, `lines`) and searched with `k_playbook_doc_grep` -- each with `since_revision`, the revision of the writer's own last write. A `foreign_change` answer means somebody else wrote in between: the command stops and asks the user who continues. The history of a task is its Kephalaion revisions, not Git.
 - **Progress.** A task with `### Etappe N` headings gets one appended line per completed stage, `<!-- k-task-run: etappe <n> erledigt <date> --> <evidence>`; a reset is a line `<!-- k-task-run: fortschritt zurückgesetzt <date> -->`. Per stage the last line after the last reset counts. There is no progress table (task 108).
 - **References.** Every reference in a task carries a prefix (`project:/`, `k-playbook:/`, `keph:/`), the intent included; relative links and bare paths are reported, not guessed. What counts as a reference and how an old one is brought up to date is `k-playbook:/instructions/on-demand/verweise-nachziehen.md`; `/k-task-refine` checks it (see [verweisschema.md](verweisschema.md#bringing-references-up-to-date)).
@@ -43,7 +43,7 @@ The command:
 - derives the short name from the argument or from the topic of the conversation.
 - includes relevant references and special tools in the draft.
 - writes the body, renders the draft with `k_playbook_task_create` and `dryRun: true` (violations of the structure come back at once and are worked in before the user sees anything), shows it with the warnings, and only after confirmation creates the task with the same call without `dryRun`; the answer names the `keph:` reference. There is no empty intermediate document and no second write.
-- creates the task "light" when the last word of the argument is `light` (any case; it is taken off like `refine` in `/k-task-run`) or the conversation explicitly asks for the lean flow of this task -- the common case is the user answering "ja, mach das in light" to the assistant's offer to create a task. Then it passes `rigor: "light"`, skips the question about the draft and creates the task right after a clean dry run (no `invalid_input` left); afterwards it shows the created text and the warnings, and a later correction goes through `k_playbook_doc_replace`, not a second create. Questions needed before the draft -- an ambiguous reference prefix, whether a task is the last of a series -- are still asked.
+- creates the task "light" when the last word of the argument is `light` (any case; it is taken off like `norefine` in `/k-task-run`) or the conversation explicitly asks for the lean flow of this task -- the common case is the user answering "ja, mach das in light" to the assistant's offer to create a task. Then it passes `rigor: "light"`, skips the question about the draft and creates the task right after a clean dry run (no `invalid_input` left); afterwards it shows the created text and the warnings, and a later correction goes through `k_playbook_doc_replace`, not a second create. Questions needed before the draft -- an ambiguous reference prefix, whether a task is the last of a series -- are still asked.
 
 Tasks should be written so that `/k-task-run` can execute them without further chat context.
 
@@ -69,12 +69,12 @@ Every reviewed task receives a `## Review-Log (<date>)`, including one that need
 
 ## /k-task-run
 
-`/k-task-run [ref-or-number] [refine]` executes tasks sequentially. Without an argument it takes the own open tasks from the collection, sorted by number; with an argument a `keph:` reference or a task number. Directories are no longer an argument. With the word `refine` -- alone or after the reference or number -- unreviewed tasks first go through `/k-task-refine` without a question (see [Mode refine](#mode-refine)).
+`/k-task-run [ref-or-number] [norefine]` executes tasks sequentially. Without an argument it takes the own open tasks from the collection, sorted by number; with an argument a `keph:` reference or a task number. Directories are no longer an argument. Unreviewed tasks first go through `/k-task-refine` without a question (see [Mode refine](#mode-refine)); the word `norefine` -- alone or after the reference or number -- turns that off. The old word `refine` in the same place is still accepted and changes nothing.
 
 The command:
 
 - never executes tasks in parallel, and never two runs in one project at the same time: before the first change to the working tree it takes the working-tree lock (see [The working-tree lock](#the-working-tree-lock)).
-- asks when a task has no review log and therefore has never gone through `/k-task-refine` -- unless `refine` was given and the review succeeded.
+- sends a task without a review log through `/k-task-refine` first and asks only when it falls back from that review; with `norefine` it runs unreviewed tasks without the review and without the question.
 - clarifies open questions before delegating to subagents, from the task alone.
 - has each task executed and then reviewed by subagents that append their results to the task themselves.
 - stops before a task moves to `done/` when its review reports a critical finding.
@@ -93,7 +93,7 @@ waits instead of writing in between (task 171). The lock is held and granted by 
 (`k_playbook_lock`, `k-playbook lock`, see [mcp.md](./mcp.md#working-tree-lock)), not by the
 assistant: what the tool says holds, even against what a session believes about itself.
 
-- **Taking.** After step 3 -- with `refine` after the review --, before the first change to
+- **Taking.** After step 3 -- that is, after the review --, before the first change to
   the working tree, the main context calls `acquire` and keeps the token as `LOCK_TOKEN`.
   When the lock is busy it reports the holder and the user's ways out (abort, or free it with
   `k-playbook lock release --force`) and then calls `wait` in a loop without a time limit; a
@@ -127,14 +127,19 @@ briefing line are not part of it yet.
 
 ### Mode refine
 
-`/k-task-run refine` and `/k-task-run <ref-or-number> refine` replace the question of step 3:
-the unreviewed tasks are reviewed by `/k-task-refine` first, before the lock is taken.
+Unless the call ends in `norefine`, step 3 has the unreviewed tasks -- full and light --
+reviewed by `/k-task-refine` first, before the lock is taken, without a question. A call
+ending in the old word `refine` behaves the same as one without a word; with `norefine` the
+review and the question "Ohne Task-Refine" are both skipped, and the summary names every
+unreviewed task as run without review. Already reviewed tasks never go through the review
+again. Questions the review itself asks (`ask-user`, the order hint of the overlap Critic)
+stay.
 
-- `/k-task-run refine` works like `/k-task-refine` without an argument: the main context forms
+- `/k-task-run` without an argument works like `/k-task-refine` without an argument: the main context forms
   the groups, one subagent reviews each group, and the overlap Critic runs at the end. Its hints
   on order are shown; the order stays by number, and a hint that contradicts it becomes a
   question.
-- `/k-task-run <ref-or-number> refine` reviews the one target like `/k-task-refine <target>`,
+- `/k-task-run <ref-or-number>` reviews the one target like `/k-task-refine <target>`,
   but in a subagent as a group of one, without the overlap Critic. An already reviewed target
   is not reviewed again.
 - The main context never moderates itself and sees nothing from Critic or Editor. Only a task
@@ -143,7 +148,7 @@ the unreviewed tasks are reviewed by `/k-task-refine` first, before the lock is 
   `abgebrochen`, or a missing or malformed return lets that task fall back to the question of
   step 3, with the reason.
 - In OpenCode, `/k-task-run` uses one independent moderator session per group, sequentially,
-  also for automatic lean refinement. The main context keeps waiting while the session makes
+  also for the lean mode. The main context keeps waiting while the session makes
   observable progress; there is no total time or poll-count cap. Ten minutes of active waiting
   without new progress, or a pending permission request, pauses the run without cancelling the
   review. To resume, check the same session rather than starting another. A valid `geprüft`
@@ -155,9 +160,9 @@ the unreviewed tasks are reviewed by `/k-task-refine` first, before the lock is 
 
 ### Lean tasks (`rigor: light`)
 
-Step 3 reads the mode of every task from its frontmatter. Without the word `refine` the unreviewed light tasks go through the lean review first, without a question and before the lock is taken -- as review targets, with all other tasks of the list as the remaining ones, in groups with the overlap Critic without an argument and as a group of one with an argument. Afterwards at most one question "Ohne Task-Refine" follows, for the unreviewed full tasks and for light tasks that fell back from the review (result not `geprüft`, e.g. `keine-subagenten`, `abgebrochen`, `foreign_change` or a declined question), with the reason per task. With `refine` all unreviewed tasks are reviewed as before, light ones in the lean mode.
+Step 3 reads the mode of every task from its frontmatter. Unreviewed light tasks go through the review together with the full ones, without a question and before the lock is taken; a group runs in the lean mode only when all its tasks are light, a mixed group runs in the full mode. Afterwards at most one question "Ohne Task-Refine" follows, for tasks that fell back from the review (result not `geprüft`, e.g. `keine-subagenten`, `abgebrochen`, `foreign_change` or a declined question), with the reason per task. With `norefine` light tasks run without review as well.
 
-Execution, diff and the one code review run as usual, and a critical finding still stops the run. For a light task the fix loop (5f, 4a) is skipped: critical findings go straight to the stop prompt, important ones to the todo prompt at the end. The intent check of step 6 is skipped only when every task executed in the run is light; otherwise it runs as before. The summary names every light task with "Modus: light" and the automatic review when it ran, and a task with an unknown `rigor` value as running in the full mode.
+Execution, diff and the one code review run as usual, and a critical finding still stops the run. For a light task the fix loop (5f, 4a) is skipped: critical findings go straight to the stop prompt, important ones to the todo prompt at the end. The intent check of step 6 is skipped only when every task executed in the run is light; otherwise it runs as before. The summary names every light task with "Modus: light" and "refined" when the lean review ran, and a task with an unknown `rigor` value as running in the full mode.
 
 ### A lean main context
 

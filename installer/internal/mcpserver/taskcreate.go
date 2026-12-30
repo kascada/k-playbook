@@ -43,7 +43,7 @@ func addTaskCreateTool(server *mcp.Server) {
 			"Referenzen, Tools, Ziel, Kontext, Zu bauen) ohne leere, Intent (außer mit noIntent), Verweise mit Präfix " +
 			"unter Referenzen, relative Markdown-Links, Verweise auf keph:/queue/…, Standardwerkzeuge unter Tools, " +
 			"fortlaufende Etappen, ein sauberer Titel, rigor leer oder light. Warnungen (warnings) verhindern nichts: fehlende project:- und " +
-			"keph:-Verweise unter Referenzen, eine Etappenzahl außerhalb 4–8, ein gleichnamiger eigener offener Task. " +
+			"keph:-Verweise unter Referenzen, mehr als acht Etappen, ein gleichnamiger eigener offener Task. " +
 			"Antwort: ref, number, name, revision, warnings; mit dryRun stattdessen der gerenderte Text (rendered) und " +
 			"nichts angelegt. kephalaion_unavailable heißt: beim Hub ist nichts angekommen, kein Rückfall auf die " +
 			"Platte (ein Trockenlauf läuft auch dann, ohne Nummer und ohne Prüfung der keph:-Verweise). " +

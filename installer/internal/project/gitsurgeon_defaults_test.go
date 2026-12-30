@@ -13,11 +13,11 @@ import (
 func TestDefaultsGitSurgeonAnweisungen(t *testing.T) {
 	for file, needles := range map[string][]string{
 		"instructions/always/420-git-surgeon.md": {
-			"über den Skill `git-surgeon`", "`git add -A`", "Für den Gebrauch von git-surgeon gilt",
+			"über den Skill `git-surgeon`", "`git add -A`", "Für git-surgeon gilt",
 			"`hunks`, `show`, `stage`, `unstage`, `commit`",
 			"`discard`", "`undo-file`", "`commit-to`", "`fold`, `amend`, `reword`", "`squash`, `split`, `move`",
-			"nie auf gepushten Commits", "Sperre\n  des Arbeitsbaums",
-			"`git-surgeon update`", "`git-surgeon install-skill`", "arbeitest du mit git weiter",
+			"Nie auf gepushten Commits", "Sperre des Arbeitsbaums hältst",
+			"`git-surgeon update`", "`git-surgeon install-skill`", "arbeite mit git",
 			"`k-playbook:/instructions/on-demand/git-surgeon.md`",
 		},
 		"instructions/on-demand/git-surgeon.md": {

@@ -76,10 +76,10 @@ title: "<Titel>"
 **Schalter `rigor`.** Optional, mit dem einzigen Wert `light`, unquotiert, als zweite Zeile
 nach `title`. Er schaltet für diesen Task den schlanken Ablauf ein: `/k-task-create` legt ohne
 Rückfrage zum Entwurf an und zeigt danach den angelegten Text, `/k-task-refine` prüft in einer
-Critic-Runde ohne Editor, `/k-task-run` schickt einen ungeprüften Task ohne Zutun durch dieses
-leichte Refine und lässt das Nachbessern weg. Die Sicherungen bleiben: Sperre, Revisionskette,
-Snapshot, das Code-Review mit Stopp bei kritischen Befunden, die Rückfragen vor der Delegation
-und der Doku-Nachzug. Was genau entfällt, sagen die drei Commands. Fehlt das Feld oder steht
+Critic-Runde ohne Editor — auch wenn `/k-task-run` einen ungeprüften Task ohne Zutun durchs
+Refine schickt —, und `/k-task-run` lässt das Nachbessern weg. Die Sicherungen bleiben:
+Sperre, Revisionskette, Snapshot, das Code-Review mit Stopp bei kritischen Befunden, die
+Rückfragen vor der Delegation und der Doku-Nachzug. Was genau entfällt, sagen die drei Commands. Fehlt das Feld oder steht
 `full`, gilt der volle Ablauf wie bisher; finden Refine oder Run einen anderen Wert, gilt
 ebenfalls der volle Ablauf, und ihre Zusammenfassung nennt den Wert.
 
@@ -162,8 +162,9 @@ Bash, Glob und Grep hinausgeht — die sind in `/k-task-run` immer erlaubt.
 Abschnitte, den fehlenden `## Intent` (außer mit `noIntent: true`), nackte Pfade unter
 `## Referenzen`, relative Markdown-Links im Rumpf, Verweise auf `keph:/queue/…`, Standardwerkzeuge
 unter `## Tools`, nicht fortlaufende Etappen und einen Titel mit „Task <n> —“. Als Warnung
-kommen fehlende `project:`- und `keph:`-Verweise unter `## Referenzen`, eine Etappenzahl
-außerhalb von 4–8 und ein eigener offener Task mit demselben Kurznamen. Das Urteil — Kurzname,
+kommen fehlende `project:`- und `keph:`-Verweise unter `## Referenzen`, mehr als acht
+Etappen („Etappen“ unten; wenige Etappen warnen nicht) und ein eigener offener Task mit
+demselben Kurznamen. Das Urteil — Kurzname,
 Intent, Zuschnitt, Etappen, mehrdeutige Pfade — bleibt bei der Sitzung; die Regeln unten sind
 weiter die Beschreibung, nach der sie schreibt.
 
@@ -197,12 +198,18 @@ Tasks zersplittern den Intent — nur der letzte trägt ihn, die ersten laufen o
 Erfolgskriterium.
 
 **Etappen.** Nur gliedern, wenn die Arbeit wirklich in Abschnitte zerfällt, die nacheinander
-abgeschlossen werden können; vier bis acht Etappen sind ein sinnvoller Rahmen. Jede Etappe
-muss für sich fertig werden können; eine, die nur zusammen mit der nächsten Sinn ergibt,
-gehört mit dieser zusammengelegt. Ohne `### Etappe`-Überschriften läuft der Task als Ganzes,
+abgeschlossen werden können. Es werden nur so viele Etappen, wie die Arbeit sachlich hergibt:
+Zwei oder drei sind richtig, wenn sie in zwei oder drei Abschnitte zerfällt. Vier bis acht
+sind ein Anhaltspunkt für größere Tasks, kein Soll; eine Etappe nur aufzuteilen, um die
+Zahl zu erreichen, ist falsch. Mehr als acht sprechen dafür, Etappen zusammenzulegen oder
+den Zuschnitt zu prüfen. Jede Etappe muss für sich fertig werden können; eine, die nur
+zusammen mit der nächsten Sinn ergibt, gehört mit dieser zusammengelegt. Ohne `### Etappe`-Überschriften läuft der Task als Ganzes,
 ohne Fortschrittsverfolgung.
 
 ### Lebenslauf
+
+Das Briefing nennt deine offenen Tasks unter `work.tasks`, nach Nummer. Der Task-Ablauf
+regelt, wo das Ergebnis einer Planung landet, nicht wie es entsteht.
 
 1. **Offen** — angelegt in `keph:/user/~/tasks/`. Das Briefing nennt ihn unter `work.tasks`,
    solange er zu den 10 offenen Tasks mit den kleinsten Nummern gehört; `work.total.tasks`
@@ -210,9 +217,10 @@ ohne Fortschrittsverfolgung.
 2. **Geprüft** — `/k-task-refine` hat ein `## Review-Log (<datum>)` angehängt. Geprüft heißt
    allein, dass eine Zeile mit `## Review-Log` am Anfang im Dokument steht; ob der Task danach
    geändert wurde, spielt keine Rolle; das leichte Refine bei `rigor: light` schreibt dieselbe
-   Kopfzeile. Ein Task ohne diesen Block wurde nie gegengelesen; `/k-task-run` fragt dann nach
-   — bei `rigor: light` schickt es ihn stattdessen ungefragt durch das leichte Refine —, und
-   `/k-task-refine` ohne Argument nimmt nur solche Tasks.
+   Kopfzeile. Ein Task ohne diesen Block wurde nie gegengelesen; `/k-task-run` schickt ihn
+   vor der Ausführung ungefragt durch das Refine, bei `rigor: light` durch das leichte, und
+   fragt nur nach, wenn er daraus zurückfällt; mit dem Wort `norefine` läuft er ohne Refine
+   und ohne Rückfrage. `/k-task-refine` ohne Argument nimmt nur solche Tasks.
 3. **Ausgeführt** — `/k-task-run` hat `## Ausführung` mit der Kennzeile „ausgeführt“, Diff
    und Review angehängt. Solange das Dokument nicht in `done/` liegt, ist der Task nicht
    abgeschlossen (Review, Befunde oder eine Stopp-Abfrage offen). Bevor `/k-task-run` den

@@ -110,9 +110,9 @@ func addFeedbackTools(server *mcp.Server) {
 		Name: feedbackToolUpdate,
 		Description: "Setzt den Status einer Meldung der eigenen Collection, gewählt über ref oder number: erledigt " +
 			"und abgelehnt verschieben nach feedback/done/, offen und angenommen holen sie zurück; derselbe Status " +
-			"schreibt nichts (changed false). Sonst bleibt das Dokument, wie es ist. Prüft vorab die Rechte (read, write " +
-			"und supersede oder ein Verzeichnis-Scope über feedback/), denn Meldungen gehören meist anderen; fehlt " +
-			"supersede, kommt forbidden mit Abhilfe, nichts geschrieben. since_revision: weicht die Meldung " +
+			"schreibt nichts (changed false). Sonst bleibt das Dokument, wie es ist. Prüft vorab die Rechte nach dem Urheber (fremde " +
+			"Meldung: read und supersede, eigene: read und write, oder ein Verzeichnis-Scope über feedback/), denn " +
+			"Meldungen gehören meist anderen; fehlt das Recht, kommt forbidden mit Abhilfe, nichts geschrieben. since_revision: weicht die Meldung " +
 			"ab, ist das foreign_change mit revision und updatedAt, nichts geschrieben — nicht still nachziehen, sondern " +
 			"den Nutzer fragen. Antwort: feedback (mit neuem ref und revision), from, changed." + feedbackHelp +
 			feedbackWriteHelp + " Hülle über `k-playbook feedback update`.",

@@ -4,16 +4,11 @@ title: GitHub über run
 
 ## GitHub über run
 
-Netzbefehle von git (clone, fetch, pull, push, ls-remote) und jedes `gh` gegen das Repo eines
-Dienstes laufen über `k-playbook github run <dienst> -- …`, was nach GitHub schreibt, mit
-`--write`. Den Dienst wählst du nach dem Ziel-Repo des Befehls: Für das Repo des
-Arbeitsverzeichnisses nennt ihn die Briefing-Zeile `GitHub: dieses Repo = Dienst … — run: …`
-(zusätzlich das Feld `github.projectServices`), für ein anderes Repo
-`k-playbook github show`. Gibt es keinen Dienst oder keine Zugangsdatei, arbeitest du wie bisher.
+Git-Netzbefehle und `gh` gegen ein Dienst-Repo nur mit `k-playbook github run <dienst> -- …`,
+bei Schreibzugriff mit `--write`. Wähle den Dienst nach Ziel-Repo: fürs Arbeitsrepo aus
+„GitHub: dieses Repo“ bzw. `github.projectServices`, sonst `k-playbook github show`.
+Ohne Dienst oder Zugangsdatei wie bisher.
 
-Schlägt `run` fehl oder lehnen der Nutzer oder die Berechtigungen des Clients den Aufruf ab,
-weichst du nicht auf nacktes `gh` oder `git` aus und wechselst den Zugang nicht ungefragt.
-Einen Token-Wert gibst du nie aus.
-
-Die übrigen Ausnahmen, das Fehlerbild und die Verbote stehen in
-`k-playbook:/instructions/on-demand/github.md`; lies es vor dem ersten GitHub-Zugriff der Sitzung.
+Wenn `run` fehlschlägt oder Nutzer bzw. Client-Berechtigungen ablehnen: kein nacktes `git`
+oder `gh`, kein ungefragter Zugangswechsel. Gib nie einen Token-Wert aus. Lies vor dem ersten
+GitHub-Zugriff der Sitzung `k-playbook:/instructions/on-demand/github.md`.

@@ -99,8 +99,11 @@ type PostDeliverOptions struct {
 	// DryRun liest nur und schreibt, was zugestellt, zurückgesendet oder
 	// abgelegt würde.
 	DryRun bool
-	// Log bekommt je Zustellung, Rücksendung, Ablage und Doppeltem eine
-	// Zeile (das Journal des Timers), Errors je Fehler eine.
+	// Log bekommt je Zustellung, Rücksendung und Ablage eine Zeile (das
+	// Journal des Timers), dazu eine Zeile „doppelt:“ je Zustellung oder
+	// Rücksendung, die das Ziel schon trug; Errors je Fehler eine. Bei der
+	// Ablage ist das Wiederfinden der Abschluss der Ablage und trägt deren
+	// einzige Zeile „abgelegt:“ (park).
 	Log    io.Writer
 	Errors io.Writer
 	// Now ist der Zeitpunkt der Zustellung; ohne Angabe PostNow.
@@ -294,11 +297,12 @@ func (d *postDeliverer) check(ctx context.Context, p Post) (postTarget, string, 
 }
 
 // checkRecipient prüft, ob der User an einen nicht gesperrten Account mit den
-// Rechten der Post auf die Ziel-Collection hat — wie checkPostRights: read,
-// write und supersede, oder read und ein Verzeichnis-Scope über seinem
-// Eingang. Ohne supersede könnte er die zugestellte Nachricht, deren Urheber
-// „admin“ ist, weder ablegen noch löschen. Zurück kommt der Grund, leer wenn
-// es passt.
+// Rechten der Post auf die Ziel-Collection hat — dieselbe Regel, mit der
+// DonePost und DeletePost eine zugestellte Nachricht prüfen
+// (PostRequiredRights): read und supersede, oder read und ein
+// Verzeichnis-Scope über seinem Eingang; write braucht er nicht. Ohne
+// supersede könnte er die zugestellte Nachricht, deren Urheber „admin“ ist,
+// weder ablegen noch löschen. Zurück kommt der Grund, leer wenn es passt.
 func (d *postDeliverer) checkRecipient(ctx context.Context, user, collection, dir string) (string, error) {
 	accounts, err := d.hub.Accounts(ctx, user)
 	if err != nil {
@@ -323,7 +327,7 @@ func (d *postDeliverer) checkRecipient(ctx context.Context, user, collection, di
 			if grant.Collection != collection {
 				continue
 			}
-			missing := postMissingRights(FeedbackIdentity{Rights: grant.Rights, Dirs: grant.Dirs}, dir)
+			missing := postMissingRights(FeedbackIdentity{Rights: grant.Rights, Dirs: grant.Dirs}, dir, PostRequiredRights)
 			if len(missing) == 0 {
 				return "", nil
 			}
@@ -463,10 +467,17 @@ func (d *postDeliverer) returnToSender(ctx context.Context, collection, name, co
 
 // park verschiebt die Sendung unverändert nach queue/post/unzustellbar/<id>.md
 // derselben Collection — bei unlesbarer id unter dem Namen aus dem Ausgang.
-// Die Zeile „abgelegt:“ kommt gleich nach dem Anlegen, vor dem Löschen im
-// Ausgang: Scheitert das Löschen, steht die Ablage trotzdem im Journal. Liegt
-// dort schon derselbe Inhalt (Abbruch nach dem Anlegen), wird darum nur der
-// Ausgang gelöscht und nichts neu gemeldet; ein anderer Inhalt bekommt den
+// Abgeschlossen ist die Ablage erst, wenn der Ausgang gelöscht ist; erst dann
+// kommen die Zeile „abgelegt:“ und der Zähler Parked (parked). Liegt unter
+// dem Namen schon derselbe Inhalt, ist das kein Doppeltes, sondern der Rest
+// einer Ablage, deren Ausgang noch nicht gelöscht ist: Entweder ging die
+// Antwort von `put --create` verloren, oder das Löschen scheiterte im
+// vorigen Lauf. Beide Fälle sind am Hub nicht zu unterscheiden; beide enden
+// mit dem Löschen und der einen Zeile „abgelegt:“. So steht jede Ablage genau
+// einmal im Journal: Scheitert das Löschen, steht im ersten Lauf nur die
+// Fehlerzeile, im nächsten die Zeile „abgelegt:“. In Kauf genommen: Kommt
+// die Antwort von Remove nicht an, obwohl gelöscht wurde, fehlt die Zeile;
+// die Fehlerzeile steht. Ein anderer Inhalt unter dem Namen bekommt den
 // nächsten freien Namen <id>-<n>.md.
 func (d *postDeliverer) park(ctx context.Context, collection, name, content string, p Post, reason string) error {
 	base := strings.TrimSuffix(path.Base(name), ".md")
@@ -481,9 +492,7 @@ func (d *postDeliverer) park(ctx context.Context, collection, name, content stri
 		}
 		parked := dir + "/" + file
 		if d.opts.DryRun {
-			d.report.Parked++
-			d.logf("abgelegt: %s:%s → %s:%s: %s", collection, name, collection, parked, oneLine(reason))
-			return nil
+			return d.parked(ctx, collection, name, parked, reason)
 		}
 		err := d.hub.Create(ctx, collection, parked, content)
 		if errors.Is(err, ErrPostHubNameTaken) {
@@ -494,20 +503,25 @@ func (d *postDeliverer) park(ctx context.Context, collection, name, content stri
 			if existing != content {
 				continue
 			}
-			if err := d.removeOutbox(ctx, collection, name); err != nil {
-				return err
-			}
-			d.report.Duplicates++
-			return nil
+			return d.parked(ctx, collection, name, parked, reason)
 		}
 		if err != nil {
 			return fmt.Errorf("ablegen %s:%s: %w", collection, parked, err)
 		}
-		d.report.Parked++
-		d.logf("abgelegt: %s:%s → %s:%s: %s", collection, name, collection, parked, oneLine(reason))
-		return d.removeOutbox(ctx, collection, name)
+		return d.parked(ctx, collection, name, parked, reason)
 	}
 	return fmt.Errorf("%d Namen in %s:%s/ für %s belegt", docCreateAttempts, collection, dir, base)
+}
+
+// parked schließt eine Ablage ab: den Ausgang löschen, dann die Zeile
+// „abgelegt:“ und Parked. Scheitert das Löschen, kommt nur der Fehler.
+func (d *postDeliverer) parked(ctx context.Context, collection, name, parked, reason string) error {
+	if err := d.removeOutbox(ctx, collection, name); err != nil {
+		return err
+	}
+	d.report.Parked++
+	d.logf("abgelegt: %s:%s → %s:%s: %s", collection, name, collection, parked, oneLine(reason))
+	return nil
 }
 
 // Summary ist die Schlusszeile eines Laufs.

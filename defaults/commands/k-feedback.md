@@ -128,9 +128,9 @@ Sitzung gelistet, gib ihre `revision` als `since_revision` (`--since`) mit.
 
 Den Status ändert, wer in der Collection der Meldung arbeitet: der Meldende oder ein
 Empfänger mit einer Sitzung in diesem Projekt. Meldungen in fremden Collections ändert dieser
-Command nicht. Das Werkzeug prüft vorab die Rechte: Meldungen gehören meist anderen, und den
-Status zu ändern braucht `read`, `write` und `supersede` (oder einen Verzeichnis-Scope über
-`feedback/`).
+Command nicht. Das Werkzeug prüft vorab die Rechte nach dem Urheber der Meldung: Den Status
+einer fremden Meldung zu ändern braucht `read` und `supersede`, den einer eigenen `read` und
+`write` (oder jeweils einen Verzeichnis-Scope über `feedback/`).
 
 Bestätige in einer Zeile mit Nummer, neuem Status und `ref`.
 
@@ -138,7 +138,8 @@ Bestätige in einer Zeile mit Nummer, neuem Status und `ref`.
 
 - `invalid_input`: ein ungültiger Wert oder ein fehlendes Feld; die Meldung nennt alle.
   Korrigieren und erneut aufrufen, nichts wurde geschrieben.
-- `forbidden`: Dem Account fehlt ein Recht, meist `supersede`. Die Meldung nennt die Abhilfe;
+- `forbidden`: Dem Account fehlt ein Recht, bei einer fremden Meldung `supersede`, bei einer
+  eigenen `write`. Die Meldung nennt die Abhilfe;
   gib sie weiter, nichts wurde geschrieben.
 - `not_found` oder eine mehrdeutige Nummer: die Liste zeigen und wählen lassen.
 - `foreign_change`: Die Meldung hat inzwischen jemand anderes geändert; nichts wurde

@@ -82,8 +82,10 @@ type postListEnvelope struct {
 // Codes.
 const postHelp = " Ausgang (queue/post/) und Eingang (user/<name>/inbox/, abgelegt inbox/done/) liegen in den " +
 	"Kephalaion-Collections und werden nur über diese Werkzeuge gelesen und geschrieben. Ein Eingang ist für jeden " +
-	"sichtbar, der die Collection lesen darf. forbidden: Dem Account fehlt ein Recht (die Post braucht read, write " +
-	"und supersede, oder einen Verzeichnis-Scope über dem Ziel) — nichts geschrieben, die Meldung nennt die Abhilfe. " +
+	"sichtbar, der die Collection lesen darf. forbidden: Dem Account fehlt ein Recht (eine fremde Sendung ablegen " +
+	"oder löschen braucht read und supersede, eine eigene und das Senden in einen fremden Eingang read und write, " +
+	"oder jeweils read und einen Verzeichnis-Scope über dem Ziel) — nichts geschrieben, die Meldung nennt die " +
+	"Abhilfe. " +
 	"kephalaion_unavailable heißt: Kephalaion ist nicht erreichbar, kein Rückfall auf die Platte."
 
 // postWriteHelp ergänzt die Beschreibungen der schreibenden Werkzeuge.
@@ -120,9 +122,9 @@ func addPostTools(server *mcp.Server) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: postToolDone,
 		Description: "Legt eine Nachricht des eigenen Eingangs nach inbox/done/ ab, gewählt über number oder ref; eine " +
-			"schon abgelegte schreibt nichts (changed false). Prüft vorab die Rechte (read, write, supersede oder ein " +
-			"Verzeichnis-Scope über dem Eingang), denn die Nachricht gehört meist dem Absender oder admin; fehlt " +
-			"supersede, kommt forbidden mit Abhilfe. since_revision: weicht die Nachricht ab, ist das foreign_change " +
+			"schon abgelegte schreibt nichts (changed false). Prüft vorab die Rechte nach dem Urheber (fremde Nachricht: read " +
+			"und supersede, eigene: read und write, oder ein Verzeichnis-Scope über dem Eingang), denn die Nachricht " +
+			"gehört meist dem Absender oder admin; fehlt das Recht, kommt forbidden mit Abhilfe. since_revision: weicht die Nachricht ab, ist das foreign_change " +
 			"mit revision und updatedAt — nicht still nachziehen. Antwort: post (neuer ref, revision), from, changed." +
 			postHelp + postWriteHelp + " Hülle über `k-playbook post done`.",
 	}, postDoneTool)

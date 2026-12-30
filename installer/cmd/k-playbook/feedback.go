@@ -177,8 +177,9 @@ Kephalaion-Collection: offen unter feedback/, erledigt und abgelehnt unter
 feedback/done/. An eine andere Collection als die eigene wartet sie bis zur
 Zustellung im eigenen Ausgang queue/post/ (k-playbook post). Gelesen und
 geschrieben wird sie nur über diesen Weg, die MCP-Werkzeuge
-k_playbook_feedback_* oder /k-feedback. Den Status zu ändern braucht die
-Rechte read, write und supersede. Ohne erreichbares Kephalaion gibt es keine
+k_playbook_feedback_* oder /k-feedback. Den Status zu ändern braucht für
+eine fremde Meldung die Rechte read und supersede, für eine eigene read und
+write. Ohne erreichbares Kephalaion gibt es keine
 Meldungen (kephalaion_unavailable).
 Jede Ausgabe ist JSON auf stdout, Fehler stehen mit ihrem Code auf stderr.
 

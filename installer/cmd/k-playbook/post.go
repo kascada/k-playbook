@@ -166,8 +166,9 @@ func runPostTarget(action string, args []string) error {
 const postDeliverCall = "post deliver [--config <hub-config>] [--dry-run]"
 
 // runPostDeliver ist der Zusteller am Hub (Task 223): ein Durchlauf über alle
-// Collections über die Hub-CLI von Kephalaion. Je Zustellung, Rücksendung,
-// Ablage und Doppeltem eine Zeile auf stdout, je Fehler eine auf stderr —
+// Collections über die Hub-CLI von Kephalaion. Je Zustellung, Rücksendung
+// und Ablage eine Zeile auf stdout, dazu „doppelt:“ je Zustellung oder
+// Rücksendung, die das Ziel schon trug, je Fehler eine auf stderr —
 // das Journal des Timers. Die Schlusszeile kommt nur, wenn der Lauf etwas
 // getan hat; ein Fehler bei einer Sendung macht den Lauf am Ende
 // fehlgeschlagen (Exit 1).
@@ -218,9 +219,11 @@ in feedback/, je mit der nächsten Nummer. Liegt es in einer anderen, wartet
 sie als queue/post/<id>.md im eigenen Ausgang, bis der Zusteller am Hub sie
 abholt. Ausgang und Eingang werden nur über diesen Weg, die MCP-Werkzeuge
 k_playbook_post_* oder /k-post gelesen und geschrieben. Ein Eingang ist für
-jeden sichtbar, der die Collection lesen darf. Die Post braucht die Rechte
-read, write und supersede auf die Collection (oder einen Verzeichnis-Scope
-über dem Ziel); wer supersede hat, kann damit auch fremde Eingänge ändern.
+jeden sichtbar, der die Collection lesen darf. Eine fremde Sendung ablegen
+oder löschen braucht die Rechte read und supersede auf die Collection, eine
+eigene und das Senden in den Eingang eines anderen Users read und write
+(oder jeweils read und einen Verzeichnis-Scope über dem Ziel); wer supersede
+hat, kann damit auch fremde Eingänge ändern.
 Jede Ausgabe außer der von deliver ist JSON auf stdout, Fehler stehen mit
 ihrem Code auf stderr.
 

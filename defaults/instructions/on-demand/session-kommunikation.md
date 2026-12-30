@@ -9,7 +9,8 @@ Unabhängige Sessions auf demselben OpenCode-Server können über die bestehende
 zusammenarbeiten. Subagenten-Kommunikation ist ein anderer Mechanismus. Die folgenden
 CLI-Aufrufe verwenden die vorhandene Server-Erkennung und Authentifizierung; baue keinen
 eigenen ungesicherten HTTP-Zugriff und gib keine Zugangsdaten weiter. Passende angebotene
-OpenCode-Werkzeuge haben Vorrang vor dem Shell-Weg.
+OpenCode-Werkzeuge haben Vorrang vor dem Shell-Weg `opencode api`. Fehlt ein direkt
+angebotenes Werkzeug, folgt daraus nicht, dass die Fähigkeit fehlt.
 
 ### Kontakt und Auftrag
 

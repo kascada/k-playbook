@@ -413,8 +413,10 @@ func checkTask(ctx context.Context, title, body string, noIntent bool, checker t
 			break
 		}
 	}
-	if len(etappen) > 0 && (len(etappen) < 4 || len(etappen) > 8) {
-		warnings = append(warnings, fmt.Sprintf("der Task hat %d Etappen; vier bis acht sind ein sinnvoller Rahmen", len(etappen)))
+	// Nur nach oben: Wenige Etappen sind richtig, wenn die Arbeit so zerfällt; eine Warnung
+	// unter vier verleitete dazu, Etappen künstlich zu teilen (tasks.md, „Etappen“).
+	if len(etappen) > 8 {
+		warnings = append(warnings, fmt.Sprintf("der Task hat %d Etappen; mehr als acht sprechen dafür, Etappen zusammenzulegen oder den Zuschnitt zu prüfen", len(etappen)))
 	}
 	return violations, warnings
 }

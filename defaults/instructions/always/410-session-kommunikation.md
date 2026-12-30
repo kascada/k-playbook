@@ -5,17 +5,7 @@ description: "OpenCode spricht unabhängige Sessions über die vorhandene API an
 
 ## Session-übergreifende Zusammenarbeit
 
-### OpenCode
-
-OpenCode V2 kann unabhängig gestartete Sessions desselben Servers über seine Session-API
-ansprechen: mit den angebotenen OpenCode-Werkzeugen, sonst mit `opencode api`. Fehlt ein direkt
-angebotenes Werkzeug, ist das kein Beleg, dass die Fähigkeit fehlt. Fremde Sessions werden nur im
-Rahmen des Nutzerauftrags gelesen oder angesprochen. Lies vor einer Session-Übergabe, Rundfrage
-oder Arbeitsdelegation `k-playbook:/instructions/on-demand/session-kommunikation.md`;
-`/k-session-contact` gibt die Kontaktkarte der eigenen Session aus.
-
-### Claude
-
-Claude Code erreicht unabhängige Sitzungen mit `SendMessage` an die `uds:`-Adresse ihrer
-Kontaktkarte, auch die Antwort; die OpenCode-API gilt dort nicht. Sonst gilt dasselbe wie oben,
-samt On-demand-Anweisung und `/k-session-contact`.
+Lies oder kontaktiere fremde Sessions nur im Nutzerauftrag. Nutze auch für Antworten in
+OpenCode die Session-API über die angebotenen OpenCode-Werkzeuge, sonst über `opencode api`;
+in Claude Code nutze `SendMessage` (nicht die OpenCode-API). Lies vor
+Übergabe, Rundfrage oder Delegation `k-playbook:/instructions/on-demand/session-kommunikation.md`.

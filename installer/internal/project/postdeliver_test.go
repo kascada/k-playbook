@@ -3,6 +3,7 @@ package project
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"sort"
@@ -216,6 +217,23 @@ func TestPostDeliverMitVerzeichnisScope(t *testing.T) {
 	}
 }
 
+// Der Empfänger braucht read und supersede, kein write: Die zugestellte
+// Nachricht gehört admin, und fremde Dokumente legt Kephalaion mit supersede
+// ab und löscht sie damit (Messung Task 229) — dieselbe Regel wie DonePost
+// und DeletePost.
+func TestPostDeliverEmpfaengerOhneWrite(t *testing.T) {
+	h := deliverHub()
+	h.grant("fritz", "fritz", "beta", false, []string{"read", "supersede"})
+	h.docs["alpha"]["queue/post/"+deliverID1+".md"] = outboxPost(deliverID1, PostSorteNachricht, "fritz", "vm:beta")
+	report, _, _ := runDeliver(t, h, false)
+	if report.Delivered != 1 {
+		t.Fatalf("Bericht %+v", report)
+	}
+	if _, ok := h.docs["beta"]["user/fritz/inbox/001-frage-zum-sync.md"]; !ok {
+		t.Errorf("Ziel: %v", h.docs["beta"])
+	}
+}
+
 // Nach einem Abbruch zwischen Anlegen und Löschen liegt die Sendung schon
 // im Ziel (auch unter done/): nur der Ausgang wird gelöscht.
 func TestPostDeliverDoppeltNachAbbruch(t *testing.T) {
@@ -392,19 +410,73 @@ func TestPostDeliverRuecksendungUnmoeglich(t *testing.T) {
 }
 
 // Nach einem Abbruch zwischen Ablage und Löschen: derselbe Inhalt liegt
-// schon unter unzustellbar/, nur der Ausgang wird gelöscht, ohne neue
-// Zeile „abgelegt“.
+// schon unter unzustellbar/. Der Lauf schließt die Ablage ab — Ausgang
+// löschen, eine Zeile „abgelegt“ — und legt nichts neu an.
 func TestPostDeliverAblageDoppelt(t *testing.T) {
 	h := deliverHub()
 	broken := "kein Kopf\n"
 	h.docs["alpha"]["queue/post/kaputt.md"] = broken
 	h.docs["alpha"]["queue/post/unzustellbar/kaputt.md"] = broken
 	report, log, _ := runDeliver(t, h, false)
-	if report.Parked != 0 || report.Duplicates != 1 || strings.Contains(log, "abgelegt") {
+	if report.Parked != 1 || report.Duplicates != 0 || strings.Count(log, "abgelegt: ") != 1 {
 		t.Fatalf("Bericht %+v\n%s", report, log)
 	}
 	if _, ok := h.docs["alpha"]["queue/post/kaputt.md"]; ok {
 		t.Error("Ausgang nicht gelöscht")
+	}
+	if len(h.docs["alpha"]) != 1 {
+		t.Errorf("angelegt: %v", h.docs["alpha"])
+	}
+}
+
+// createLostHub legt an und meldet trotzdem einen Fehler — die Antwort von
+// `put --create` ging verloren.
+type createLostHub struct {
+	*fakePostHub
+	lostOn string
+}
+
+func (h *createLostHub) Create(ctx context.Context, collection, name, content string) error {
+	if err := h.fakePostHub.Create(ctx, collection, name, content); err != nil {
+		return err
+	}
+	if collection+":"+name == h.lostOn {
+		return errors.New("Antwort verloren")
+	}
+	return nil
+}
+
+// Geht die Antwort von put --create verloren, endet der erste Lauf mit der
+// Fehlerzeile, die Sendung liegt schon unter unzustellbar/ und noch im
+// Ausgang. Der nächste Lauf findet sie dort, löscht den Ausgang und schreibt
+// genau eine Zeile „abgelegt“.
+func TestPostDeliverAblageAntwortVerloren(t *testing.T) {
+	h := deliverHub()
+	broken := "kein Kopf\n"
+	h.docs["alpha"]["queue/post/kaputt.md"] = broken
+	lost := &createLostHub{fakePostHub: h, lostOn: "alpha:queue/post/unzustellbar/kaputt.md"}
+	var log, errs bytes.Buffer
+	report, err := DeliverPost(context.Background(), lost, PostDeliverOptions{Log: &log, Errors: &errs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Parked != 0 || report.Failed != 1 || !strings.Contains(errs.String(), "Antwort verloren") {
+		t.Fatalf("erster Lauf: %+v, Fehler %q", report, errs.String())
+	}
+	if h.docs["alpha"]["queue/post/unzustellbar/kaputt.md"] != broken || h.docs["alpha"]["queue/post/kaputt.md"] != broken {
+		t.Fatalf("nach dem ersten Lauf: %v", h.docs["alpha"])
+	}
+	first := log.String()
+
+	report, second, errs2 := runDeliver(t, h, false)
+	if report.Parked != 1 || report.Duplicates != 0 || errs2 != "" {
+		t.Fatalf("zweiter Lauf: %+v, Fehler %q", report, errs2)
+	}
+	if _, ok := h.docs["alpha"]["queue/post/kaputt.md"]; ok {
+		t.Error("Ausgang nicht gelöscht")
+	}
+	if n := strings.Count(first+second, "abgelegt: "); n != 1 || !strings.Contains(second, "abgelegt: ") {
+		t.Errorf("%d Zeilen „abgelegt“:\n%s%s", n, first, second)
 	}
 }
 
@@ -436,9 +508,9 @@ func TestPostDeliverAbsenderAusCollection(t *testing.T) {
 	}
 }
 
-// Scheitert das Löschen im Ausgang nach der Ablage, steht die Ablage schon
-// im Journal; der nächste Lauf löscht nur den Ausgang und meldet sie nicht
-// wieder: genau eine Zeile „abgelegt“ über beide Läufe.
+// Scheitert das Löschen im Ausgang nach der Ablage, steht im ersten Lauf nur
+// die Fehlerzeile; der nächste Lauf findet die Ablage, löscht den Ausgang und
+// schreibt die Zeile „abgelegt“: genau eine über beide Läufe, im zweiten.
 func TestPostDeliverAblageLoeschenScheitert(t *testing.T) {
 	h := deliverHub()
 	broken := "kein Kopf\n"
@@ -449,7 +521,7 @@ func TestPostDeliverAblageLoeschenScheitert(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Parked != 1 || report.Failed != 1 || !strings.Contains(errs.String(), "FEHLER alpha:queue/post/kaputt.md") {
+	if report.Parked != 0 || report.Failed != 1 || !strings.Contains(errs.String(), "FEHLER alpha:queue/post/kaputt.md") {
 		t.Fatalf("Bericht %+v, Fehler %q", report, errs.String())
 	}
 	if h.docs["alpha"]["queue/post/unzustellbar/kaputt.md"] != broken || h.docs["alpha"]["queue/post/kaputt.md"] != broken {
@@ -458,11 +530,14 @@ func TestPostDeliverAblageLoeschenScheitert(t *testing.T) {
 	first := log.String()
 
 	report, second, errs2 := runDeliver(t, h, false)
-	if report.Parked != 0 || report.Duplicates != 1 || errs2 != "" {
+	if report.Parked != 1 || report.Duplicates != 0 || errs2 != "" {
 		t.Fatalf("zweiter Lauf: %+v, Fehler %q", report, errs2)
 	}
 	if _, ok := h.docs["alpha"]["queue/post/kaputt.md"]; ok {
 		t.Error("Ausgang nicht gelöscht")
+	}
+	if strings.Contains(first, "abgelegt: ") {
+		t.Errorf("erster Lauf meldet die Ablage vor dem Löschen:\n%s", first)
 	}
 	if n := strings.Count(first+second, "abgelegt: "); n != 1 {
 		t.Errorf("%d Zeilen „abgelegt“:\n%s%s", n, first, second)

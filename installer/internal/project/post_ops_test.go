@@ -126,6 +126,51 @@ func TestPostDelete(t *testing.T) {
 	}
 }
 
+// Die Rechte folgen dem Urheber (Messung Task 229): Eine eigene Nachricht,
+// die eigene Sendung im Ausgang und eine eigene Meldung brauchen write, kein
+// supersede; ohne write melden sie forbidden mit write. Eine fremde Sendung
+// im Ausgang braucht supersede.
+func TestPostRechteNachUrheber(t *testing.T) {
+	identity := testPostIdentity()
+	identity.Rights = []string{"read", "write"}
+	store := postFixture(t, identity)
+	putFeedback(store, "feedback/001-a.md", "fehler", "", "offen")
+	for _, name := range []string{"user/kamran/inbox/001-erste.md", "user/kamran/inbox/003-dritte.md",
+		"queue/post/" + testPostID + ".md", "feedback/001-a.md"} {
+		store.SetAuthor(name, "kamran")
+	}
+	ctx := context.Background()
+	if _, err := DonePost(ctx, "", "1", 0); err != nil {
+		t.Errorf("eigene ablegen mit read und write: %v", err)
+	}
+	if _, err := UpdateFeedback(ctx, "", "1", "erledigt", 0); err != nil {
+		t.Errorf("eigene Meldung mit read und write: %v", err)
+	}
+	if _, err := DeletePost(ctx, "", "keph:/queue/post/"+testPostID+".md", 0); err != nil {
+		t.Errorf("eigene Sendung zurückziehen mit read und write: %v", err)
+	}
+
+	identity.Rights = []string{"read", "supersede"}
+	usePostStore(t, identity)
+	OpenFeedbackStore = func(string) (FeedbackStore, FeedbackIdentity, error) { return store, identity, nil }
+	_, err := DeletePost(ctx, "", "3", 0)
+	wantCode(t, err, DocCodeForbidden)
+	if !strings.Contains(err.Error(), "es fehlt write") {
+		t.Errorf("Meldung: %v", err)
+	}
+
+	identity.Rights = []string{"read", "write"}
+	OpenFeedbackStore = func(string) (FeedbackStore, FeedbackIdentity, error) { return store, identity, nil }
+	store.Put("queue/post/01KCM5XV00AAAAAAAAAAAAAAAA.md", ComposePost("", Post{Title: "Fremd", PostEnvelope: validPostEnvelope(),
+		Von: "mensch", User: "anna", Body: "Text"}))
+	store.SetAuthor("queue/post/01KCM5XV00AAAAAAAAAAAAAAAA.md", "anna")
+	_, err = DeletePost(ctx, "", "keph:/queue/post/01KCM5XV00AAAAAAAAAAAAAAAA.md", 0)
+	wantCode(t, err, DocCodeForbidden)
+	if !strings.Contains(err.Error(), "es fehlt supersede") {
+		t.Errorf("Meldung: %v", err)
+	}
+}
+
 // Ohne supersede melden Ablegen, Löschen und der Status einer Meldung das
 // fehlende Recht vorab, statt am Hub zu scheitern; ein Verzeichnis-Scope
 // über dem Ziel genügt, einer daneben nicht.

@@ -13,15 +13,19 @@ import (
 
 // Der Eingang (Task 222, Etappe 3): Listen, Lesen, Ablegen und Löschen. Alle
 // vier arbeiten in der eigenen Collection, im Eingang des eigenen Users
-// (user/<user>/inbox/ samt done/); Listen und Löschen erreichen dazu den
-// Ausgang queue/post/. Ablegen und Löschen fassen fremde Dokumente an — eine
-// zugestellte Nachricht gehört ihrem Absender oder admin — und prüfen darum
-// vorab die Rechte (checkPostRights).
+// (user/<user>/inbox/ samt done/); Listen, Lesen und Löschen erreichen dazu
+// den Ausgang queue/post/. Ablegen und Löschen prüfen vor dem Schreiben die
+// Rechte (checkPostRights) nach dem Urheber der Sendung: Eine zugestellte
+// Nachricht gehört admin oder ihrem Absender und braucht supersede, eine
+// eigene — an sich selbst gesendet, die eigene Sendung im Ausgang — write.
 
 // postEntry ist eine gelesene Sendung samt dem, was Ändern braucht.
 type postEntry struct {
 	post Post
 	name string
+	// author ist der Urheber in Kephalaion (created.by), leer wenn unbekannt;
+	// er entscheidet, welche Rechte Ablegen und Löschen brauchen.
+	author string
 }
 
 // postKind ist eine Sorte aus der Tabelle, auch eine mit eigenen Werkzeugen.
@@ -68,7 +72,11 @@ func (a *feedbackAccess) loadPost(ctx context.Context, kindName string) ([]postE
 		p := ParsePost(*read.Content)
 		p.Ref, p.Name, p.Number, p.Done, p.Revision = DocSchemeKeph+":/"+entry.Name, matches[i].file, number, matches[i].done, read.Revision
 		stampDoc(&p, read.Created, read.Updated)
-		found = append(found, postEntry{post: p, name: entry.Name})
+		author := ""
+		if read.Created != nil {
+			author = read.Created.By
+		}
+		found = append(found, postEntry{post: p, name: entry.Name, author: author})
 	}
 	sort.SliceStable(found, func(i, j int) bool {
 		a, b := found[i].post, found[j].post
@@ -246,8 +254,9 @@ type PostChanged struct {
 }
 
 // DonePost legt eine Nachricht des eigenen Eingangs nach inbox/done/ ab.
-// Vorher prüft es die Rechte: Die Nachricht gehört meist ihrem Absender
-// oder admin, und Kephalaion verschiebt fremde Dokumente nur mit supersede.
+// Vorher prüft es die Rechte nach dem Urheber (postRightsFor): Die
+// Nachricht gehört meist ihrem Absender oder admin, und Kephalaion
+// verschiebt fremde Dokumente nur mit supersede, eigene nur mit write.
 // since wie bei UpdateFeedback; 0 heißt ohne Vorbedingung.
 func DonePost(ctx context.Context, projectDir, target string, since int64) (PostChanged, error) {
 	access, err := openFeedback(projectDir)
@@ -259,9 +268,6 @@ func DonePost(ctx context.Context, projectDir, target string, since int64) (Post
 		return PostChanged{}, err
 	}
 	dir := inbox.dirFor(access.docs.User())
-	if err := checkPostRights(access.identity, dir, "Eine Nachricht abzulegen"); err != nil {
-		return PostChanged{}, err
-	}
 	entry, kind, err := access.findPostSince(ctx, target, since)
 	if err != nil {
 		return PostChanged{}, err
@@ -269,6 +275,9 @@ func DonePost(ctx context.Context, projectDir, target string, since int64) (Post
 	if kind.Kind != InboxKindName {
 		return PostChanged{}, docRefErrorf(DocCodeWrongDir, "%s liegt im Ausgang; abgelegt wird nur im Eingang — eine wartende Sendung zurückziehen geht mit delete",
 			entry.post.Ref)
+	}
+	if err := checkPostRights(access.identity, dir, "Eine Nachricht abzulegen", postRightsFor(access.identity, entry.author)); err != nil {
+		return PostChanged{}, err
 	}
 	result := PostChanged{Post: entry.post, From: entry.post.Ref}
 	if entry.post.Done {
@@ -289,8 +298,9 @@ func DonePost(ctx context.Context, projectDir, target string, since int64) (Post
 
 // DeletePost löscht eine Nachricht des eigenen Eingangs (offen oder
 // abgelegt) oder eine wartende Sendung im Ausgang. Die Rechte prüft es vorab
-// für das Verzeichnis der Sendung; since wie bei DonePost, dazu geht die
-// gelesene Revision als base_revision an Kephalaion.
+// für das Verzeichnis und den Urheber der Sendung (postRightsFor); since wie
+// bei DonePost, dazu geht die gelesene Revision als base_revision an
+// Kephalaion.
 func DeletePost(ctx context.Context, projectDir, target string, since int64) (PostChanged, error) {
 	access, err := openFeedback(projectDir)
 	if err != nil {
@@ -301,7 +311,7 @@ func DeletePost(ctx context.Context, projectDir, target string, since int64) (Po
 		return PostChanged{}, err
 	}
 	dir := entry.name[:strings.LastIndex(entry.name, "/")]
-	if err := checkPostRights(access.identity, dir, "Eine Nachricht zu löschen"); err != nil {
+	if err := checkPostRights(access.identity, dir, "Eine Nachricht zu löschen", postRightsFor(access.identity, entry.author)); err != nil {
 		return PostChanged{}, err
 	}
 	if _, err := access.store.Delete(ctx, entry.name, entry.post.Revision); err != nil {

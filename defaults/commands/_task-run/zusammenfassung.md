@@ -23,8 +23,9 @@ Abgeschlossen: <Tasks, die der Nutzer in 5a, Option (a), abgeschlossen hat>
 Angehalten:    <TASK_FILE> - <Grund>
 Abgebrochen:   <TASK_FILE, falls vorhanden> - <Grund>
 Übersprungen:  <TASK_FILEs, falls vorhanden>
-Refine:        <je Ziel: TASK_FILE — Ergebnis, Modus, Runden, gefixt, offen [, automatisch]> | – (ohne refine)
-Modus:         <je leichtem Task: TASK_FILE — Modus: light [, automatisch refined]> | – (kein leichter Task)
+Refine:        <je Ziel: TASK_FILE — Ergebnis, Modus, Runden, gefixt, offen> | – (kein ungeprüfter Task)
+               | <je ungeprüftem Task: TASK_FILE — ohne Refine (norefine)>
+Modus:         <je leichtem Task: TASK_FILE — Modus: light [, refined]> | – (kein leichter Task)
                [; <TASK_FILE> — rigor: <wert> unbekannt, voll]
 Nachbessern:   <n> Runden, behoben <n>, offen <n> | – (keine Schleife)
 Sperre:        sofort genommen | nach <dauer> Warten auf <holder> | übernommen von <holder>
@@ -54,12 +55,13 @@ Die Zeile „Nachbessern“ steht je Task, für den die Schleife aus `nachbesser
 Zahlen, die der Hauptkontext dort gemerkt hat.
 
 Die Zeile „Sperre“ nennt die Wartezeit aus „Sperre nehmen“, einen übernommenen Halter und
-einen Verlust samt Grund; „Refine“ die Zeilen aus dem Modus `refine` (Schritt 3), auch für
-Tasks, die auf die Rückfrage zurückfielen, und die des automatischen leichten Refine mit dem
-Zusatz `automatisch`.
+einen Verlust samt Grund; „Refine“ die Zeilen aus dem Refine in Schritt 3, auch für Tasks, die
+auf die Rückfrage „Ohne Task-Refine“ zurückfielen. Lief der Aufruf mit `norefine`, nennt sie je
+ungeprüftem Task eine Zeile `<TASK_FILE> — ohne Refine (norefine)`. War kein gesammelter Task
+ungeprüft, steht `– (kein ungeprüfter Task)`.
 
 Die Zeile „Modus“ nennt jeden Task mit `rigor: light` mit „Modus: light“ und, wenn das
-automatische leichte Refine für ihn lief, „automatisch refined“. Trug ein Task in `rigor` einen
+leichte Refine in Schritt 3 für ihn lief, „refined“. Trug ein Task in `rigor` einen
 unbekannten Wert, lief er voll; die Zeile nennt den Wert. Gibt es beides nicht, steht `–`.
 Entfiel Schritt 6, weil alle ausgeführten Tasks leicht waren, heißt die Zeile „Intent“
 `- (alle Tasks light)`.

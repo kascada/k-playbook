@@ -30,7 +30,7 @@ func readRepoDefault(t *testing.T, rel string) string {
 
 // Der Always-Teil 030-briefing.md steht im zusammengebauten Verzeichnis
 // zwischen den Verweisen und dem Projektwissen, ohne Frontmatter und ohne
-// Problem — und bleibt kürzer als 010-verweise.md, die Obergrenze des Tasks.
+// Problem — und bleibt unter der bisherigen Zeilenobergrenze der Verweise.
 func TestDefaultsAlwaysTraegtBriefingTeil(t *testing.T) {
 	layers := repoDefaultsLayers(t)
 
@@ -73,7 +73,7 @@ func TestDefaultsAlwaysTraegtBriefingTeil(t *testing.T) {
 	}
 
 	lines := func(rel string) int { return strings.Count(readRepoDefault(t, rel), "\n") }
-	if got, max := lines("instructions/always/030-briefing.md"), lines("instructions/always/010-verweise.md"); got >= max {
+	if got, max := lines("instructions/always/030-briefing.md"), 41; got >= max {
 		t.Errorf("030-briefing.md hat %d Zeilen, Obergrenze sind weniger als die %d von 010-verweise.md", got, max)
 	}
 }
@@ -1543,8 +1543,7 @@ func TestDefaultsKEnforcementIstHuelleUndText(t *testing.T) {
 }
 
 // Die always-Anweisung „Doku nachziehen“ (Task 124, Titel seit Task 135) steht im zusammengebauten
-// Text zwischen Workbench und Tasks und verweist auf die Doku-Aufträge und
-// /k-enforcement; /k-task-run reiht im Hauptkontext ein, /k-danke zählt
+// Text zwischen Workbench und Tasks und verweist auf die Doku-Aufträge; /k-task-run reiht im Hauptkontext ein, /k-danke zählt
 // „eingereiht“ als erledigt.
 func TestDefaultsRegelnAnwenden(t *testing.T) {
 	layers := repoDefaultsLayers(t)
@@ -1552,11 +1551,15 @@ func TestDefaultsRegelnAnwenden(t *testing.T) {
 	if !strings.HasPrefix(part, "---\ntitle: Doku nachziehen\n---\n") {
 		t.Errorf("220-regeln-anwenden.md ohne title:\n%.120s", part)
 	}
-	for _, needle := range []string{"im selben Arbeitsgang", "fragst im Zweifel", "sagt er kurz, warum",
-		"k-playbook:/instructions/on-demand/doku-auftraege.md", "`/k-enforcement`"} {
+	for _, needle := range []string{"im selben Arbeitsgang", "frag im Zweifel", "begründe, warum keiner eingereiht wurde",
+		"k-playbook:/instructions/on-demand/doku-auftraege.md"} {
 		if !strings.Contains(squashSpace(part), needle) {
 			t.Errorf("220-regeln-anwenden.md nennt %q nicht", needle)
 		}
+	}
+	orders := readRepoDefault(t, "instructions/on-demand/doku-auftraege.md")
+	if !strings.Contains(squashSpace(orders), "Der Command ist vorübergehend nicht verfügbar") || strings.Contains(part, "`/k-enforcement`") {
+		t.Error("Status von /k-enforcement gehört nur in die Anweisung auf Abruf")
 	}
 	always := mustResolveDoc(t, layers, "k-playbook:/instructions/always/").Content
 	workbench, rules, tasks := strings.Index(always, "## Die Workbench"), strings.Index(always, "## Doku nachziehen"),
@@ -1620,7 +1623,7 @@ func TestDefaultsFrontmatterTitelQuotiert(t *testing.T) {
 		"instructions/on-demand/tasks.md":          "stehen in doppelten Anführungszeichen, ein `\"` im Wert wird `\\\"`",
 		"instructions/on-demand/befunde.md":        "in doppelten Anführungszeichen, ein `\"` im Wert wird `\\\"`",
 		"instructions/on-demand/doku-auftraege.md": "in doppelten Anführungszeichen, ein `\"` im Wert wird `\\\"`",
-		"instructions/always/210-workbench.md":     "`title` ist Pflicht, in doppelten Anführungszeichen",
+		"instructions/on-demand/workbench.md":      "`title` in doppelten Anführungszeichen",
 		"commands/k-task-create.md":                "Frontmatter mit `title` in doppelten\nAnführungszeichen",
 	} {
 		if !strings.Contains(readRepoDefault(t, rel), needle) {
@@ -1850,7 +1853,7 @@ func TestKTaskRunSperreUndRefine(t *testing.T) {
 			allowed = value
 		}
 	}
-	if hint != `"[ref-or-number] [refine]"` {
+	if hint != `"[ref-or-number] [norefine]"` {
 		t.Errorf("argument-hint der Hülle: %q", hint)
 	}
 	for _, want := range []string{"mcp__k-playbook__k_playbook_lock", "mcp__k-playbook__k_playbook_notify",
@@ -1860,16 +1863,31 @@ func TestKTaskRunSperreUndRefine(t *testing.T) {
 		}
 	}
 
+	if !strings.Contains(string(data), "norefine") {
+		t.Error("Hülle k-task-run.md nennt norefine nicht")
+	}
+
 	text := readRepoDefault(t, "commands/k-task-run.md")
 	bundle := taskCommandBuendel(t, "k-task-run.md", "_task-run")
-	for _, want := range []string{"## Sperre des Arbeitsbaums", "`LOCK_TOKEN`", "**Wort `refine`.**",
-		"`SCHON_AUSGEFUEHRT`", "**Modus `refine`.**", "### Sperre nehmen", "**Liste neu prüfen.**",
+	for _, want := range []string{"## Sperre des Arbeitsbaums", "`LOCK_TOKEN`", "**Wort `norefine`.**",
+		"Standard ist `REFINE = ja`.", "`SCHON_AUSGEFUEHRT`", "**Refine.** Mit `REFINE = ja` gehen alle ungeprüften Tasks",
+		"**Mit `norefine`** (`REFINE = nein`) entfällt das Refine ganz", "### Sperre nehmen", "**Liste neu prüfen.**",
 		"`Rückfrage: Sperre unsicher`", "`Rückfrage: Sperre verloren`", "`Rückfrage: Marke unbekannt`",
-		"k-playbook lock release --force", "Ohne `refine` bleibt Schritt 3", "Sperre:        sofort genommen",
-		"Refine:        <je Ziel"} {
+		"k-playbook lock release --force", "Sperre:        sofort genommen",
+		"Refine:        <je Ziel", "ohne Refine (norefine)", "Mit `norefine` wird dieses Modul nicht gelesen"} {
 		if !strings.Contains(bundle, want) {
 			t.Errorf("k-task-run.md samt Modulen ohne %q", want)
 		}
+	}
+	// Refine ist der Normalfall: kein Text darf es noch an das Wort refine binden.
+	for _, old := range []string{"Ohne `refine` bleibt Schritt 3", "**Wort `refine`.**", "**Modus `refine`.**",
+		"[, automatisch]", "automatisch refined", "– (ohne refine)", "Ohne das Wort, leichte Tasks"} {
+		if strings.Contains(bundle, old) {
+			t.Errorf("k-task-run.md samt Modulen enthält noch %q", old)
+		}
+	}
+	if !strings.Contains(text, "`norefine`") {
+		t.Error("Kern k-task-run.md nennt norefine nicht")
 	}
 	// Die Sperre wird nach Schritt 3 genommen und vor Schritt 6 freigegeben.
 	schritt3 := strings.Index(text, "## Schritt 3 — ")

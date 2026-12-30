@@ -4,14 +4,9 @@ title: Doku nachziehen
 
 ## Doku nachziehen
 
-Hat die Änderung Code berührt, ziehst du Handdoku, `README.md` und die projekteigenen Regeln
-(Instructions und Ähnliches wie Skills) im selben Arbeitsgang nach. Für die erzeugte Doku (`keph:/docs/generated/code/`,
-`keph:/docs/generated/libs/`) reihst du einen Auftrag ein, wie
-`k-playbook:/instructions/on-demand/doku-auftraege.md` es beschreibt — einen je Sitzung und
-Erzeuger, nicht wenn es diese Doku noch nicht gibt. Ist unklar, welche Doku betroffen ist,
-suchst du danach, bevor du die Änderung abschließt, und fragst im Zweifel den Nutzer. Dein
-Abschluss nennt den Verweis auf den Auftrag oder sagt, warum nichts eingereiht wurde; ist
-bewusst keine Doku-Änderung nötig, sagt er kurz, warum.
-
-Den ausdrücklichen Prüfbericht über den Doku-Nachzug liefert `/k-enforcement`; es ist
-vorübergehend nicht verfügbar und wird neu aufgebaut.
+Bei Codeänderungen ziehst du im selben Arbeitsgang Handdoku, `README.md` und Projektregeln
+(auch Skills) nach. Lies vor Doku-Aufträgen `k-playbook:/instructions/on-demand/doku-auftraege.md`:
+Je Sitzung und Erzeuger (`code`, `libs`) ein Auftrag, nur wenn es die erzeugte Doku schon gibt.
+Suche bei unklarer Betroffenheit vor Abschluss nach der Doku; frag im Zweifel den Nutzer.
+Nenne zum Abschluss den Auftrag als Verweis oder begründe, warum keiner eingereiht wurde.
+Begründe auch, wenn bewusst keine Doku-Änderung nötig ist.

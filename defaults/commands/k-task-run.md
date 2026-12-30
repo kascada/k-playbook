@@ -1,10 +1,10 @@
 # k-task-run
 
 Führt Tasks aus der Projekt-Collection aus. Ohne Argument die eigenen offenen Tasks in
-Nummernreihenfolge; mit Argument einen `keph:`-Verweis oder eine Tasknummer. Steht dahinter
-— oder allein — das Wort `refine`, gehen ungeprüfte Tasks vorher ungefragt durch
-`/k-task-refine` (Schritt 3); ein Task mit `rigor: light` tut das auch ohne das Wort, leicht,
-und läuft ohne Nachbessern (4a).
+Nummernreihenfolge; mit Argument einen `keph:`-Verweis oder eine Tasknummer. Ungeprüfte Tasks
+gehen vorher ungefragt durch `/k-task-refine` (Schritt 3), außer das Wort `norefine` steht
+dahinter oder allein; ein Task mit `rigor: light` wird leicht geprüft und läuft ohne
+Nachbessern (4a).
 
 In einem Projekt ändert zu einer Zeit höchstens ein `/k-task-run` den Arbeitsbaum: Der Lauf
 nimmt vor der ersten Änderung die Sperre bei k-playbook und prüft an festen Stellen nach, ob er
@@ -23,8 +23,8 @@ Produces:
 - Bei `PR required: true` einen Pull Request über `gh` (5f.1); hat der Lauf Code geändert, je
   Erzeuger höchstens einen Doku-Auftrag in `keph:/queue/docs/`, und je übernommenem
   Review-Befund ein Todo (Schritt 7).
-- Mit `refine` an jedem ungeprüften Task, sonst an jedem ungeprüften leichten, das
-  `## Review-Log` von `/k-task-refine` (Schritt 3).
+- An jedem ungeprüften Task das `## Review-Log` von `/k-task-refine` (Schritt 3), außer mit
+  `norefine`.
 
 **Module.** Sonderfälle und Aufträge an Sub-Agenten stehen in Modulen, Verweisen
 `k-playbook:/commands/_task-run/<datei>.md`, `_task/…` und `_task-refine/…`. Der Hauptkontext
@@ -88,9 +88,9 @@ außerhalb des Projekts ist durch sie nicht geschützt.
 
 ## Schritt 2 — Tasks sammeln
 
-**Wort `refine`.** Ist das letzte Wort des Arguments `refine` (Groß- und Kleinschreibung
-gleich), nimm es ab und merke `REFINE = ja`; der Rest ist das Argument. Sonst
-`REFINE = nein`.
+**Wort `norefine`.** Standard ist `REFINE = ja`. Ist das letzte Wort des Arguments `norefine`
+(Groß- und Kleinschreibung gleich), nimm es ab und merke `REFINE = nein`. Das alte Wort
+`refine` dort wird ebenso abgenommen und ändert nichts. Der Rest ist das Argument.
 
 Das Argument entscheidet:
 
@@ -136,12 +136,13 @@ Prüfe für jeden gesammelten Task mit `k_playbook_doc_grep` (`^## Review-Log`, 
 `## Review-Log` trägt, und lies seinen `MODUS` (`light` oder `voll`) allein aus dem Frontmatter
 nach `tasks.md`, „Schalter `rigor`“; mehr wird nicht gelesen. Tragen **alle** Tasks eins: weiter.
 
-**Modus `refine`.** Mit `REFINE = ja` gehen alle ungeprüften Tasks, sonst nur die ungeprüften
-mit `MODUS = light`, ungefragt zuerst durch die Gruppenprüfung
-`k-playbook:/commands/_task-refine/gruppen.md`, vor dem Nehmen der Sperre. Der Hauptkontext
-liest dafür `k-playbook:/commands/_task-run/refine-modus.md` und folgt ihm (Fälle, Modus der
-Gruppe, Zeilen `Refine: …` auch für Schritt 7, erneutes „Intent und Tools lesen“); er
-moderiert nicht selbst. Ohne `refine` bleibt Schritt 3 für volle Tasks wie unten.
+**Refine.** Mit `REFINE = ja` gehen alle ungeprüften Tasks ungefragt zuerst durch die
+Gruppenprüfung `k-playbook:/commands/_task-refine/gruppen.md`, vor dem Nehmen der Sperre. Der Hauptkontext liest dafür `k-playbook:/commands/_task-run/refine-modus.md` und
+folgt ihm (Fälle, Modus der Gruppe, Zeilen `Refine: …` auch für Schritt 7, erneutes „Intent und
+Tools lesen“); er moderiert nicht selbst.
+
+**Mit `norefine`** (`REFINE = nein`) entfällt das Refine ganz, auch die Rückfrage „Ohne
+Task-Refine“; weiter mit Schritt 4.
 
 Fehlt danach einem Task das Review-Log: erst die Fertig-Meldung (`Rückfrage: ohne Task-Refine`),
 dann liest der Hauptkontext `k-playbook:/commands/_task-run/ohne-refine.md` und fragt einmal wie

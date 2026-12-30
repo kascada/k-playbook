@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -137,9 +138,29 @@ func TestTaskCreateWarnungen(t *testing.T) {
 		t.Fatalf("Verstöße: %v", v)
 	}
 	joined := strings.Join(w, "\n")
-	for _, want := range []string{"project:/fehlt.txt gibt es im Projekt nicht", "3 Etappen"} {
-		if !strings.Contains(joined, want) {
-			t.Errorf("Warnung %q fehlt in %q", want, joined)
+	if want := "project:/fehlt.txt gibt es im Projekt nicht"; !strings.Contains(joined, want) {
+		t.Errorf("Warnung %q fehlt in %q", want, joined)
+	}
+	if strings.Contains(joined, "Etappen") {
+		t.Errorf("drei Etappen gewarnt: %q", joined)
+	}
+}
+
+// Wenige Etappen warnen nicht, erst mehr als acht (tasks.md, „Etappen“).
+func TestTaskCreateEtappenzahl(t *testing.T) {
+	docs, _, dir := taskTestDocs(t)
+	checker := taskRefChecker{projectDir: dir, docs: docs}
+	base := strings.TrimSpace(taskBodyOK)
+	for n := 5; n <= 9; n++ {
+		base += fmt.Sprintf("\n\n### Etappe %d — E%d\n\nx", n, n)
+		_, w := checkTask(context.Background(), "T", base, false, checker)
+		joined := strings.Join(w, "\n")
+		gewarnt := strings.Contains(joined, "Etappen")
+		if n <= 8 && gewarnt {
+			t.Errorf("%d Etappen gewarnt: %q", n, joined)
+		}
+		if n == 9 && !strings.Contains(joined, "9 Etappen; mehr als acht") {
+			t.Errorf("9 Etappen ohne Warnung: %q", joined)
 		}
 	}
 }

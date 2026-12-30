@@ -24,6 +24,9 @@ More examples:
 - `keph:/docs/manual/<topic>.md`
 - `keph:/docs/` (a directory)
 
+Before opening a directory reference, read “Verweise lesen” in
+`k-playbook:/instructions/on-demand/verweise-nachziehen.md` for the calling details.
+
 ## Rules
 
 - **After the prefix there is always a `/`.** The path runs from the root of the space the

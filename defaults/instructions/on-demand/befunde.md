@@ -156,6 +156,9 @@ und sagt, was stattdessen gilt und woran der Irrtum lag. Die Übernahme sieht be
 
 ### Abgeschlossen
 
+`/k-danke` legt die Befunde vor, trägt Fehlendes nach, fragt, was aus ihnen werden soll, und
+prüft, ob die Doku nachzuziehen ist.
+
 Eine Analyse gilt nur dann als abgeschlossen, wenn beides zutrifft:
 
 1. Jeder gefundene Fehler ist behoben oder steht als Task, Todo oder Meldung, und die

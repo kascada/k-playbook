@@ -1,13 +1,12 @@
 ---
 title: "Refinement über eine OpenCode-Root-Session"
-description: "Nur für /k-task-run … refine und das automatische leichte Refine von /k-task-run in OpenCode: je Gruppe eine eigenständige Moderator-Session, zugeordnete terminale Antworten, begrenztes Warten und sichere Rückgabe der Schreibhoheit vor Ausführung oder Rückfall."
+description: "Nur für das Refine von /k-task-run (ohne norefine) in OpenCode: je Gruppe eine eigenständige Moderator-Session, zugeordnete terminale Antworten, begrenztes Warten und sichere Rückgabe der Schreibhoheit vor Ausführung oder Rückfall."
 ---
 
 # Refinement über eine OpenCode-Root-Session
 
-Dieses Modul liest ausschließlich der Hauptkontext von `/k-task-run … refine` in OpenCode,
-ebenso beim automatischen leichten Refine von `/k-task-run` (ungeprüfte Tasks mit
-`rigor: light`, ohne das Wort `refine`).
+Dieses Modul liest ausschließlich der Hauptkontext von `/k-task-run` in OpenCode, wenn er
+ungeprüfte Tasks ins Refine schickt (Aufruf ohne `norefine`, volle wie leichte Tasks).
 Bei `/k-task-refine` bleibt das Selbstprüfen je Gruppe unverändert. Claude Code liest dieses
 Modul nicht und behält seinen Gruppen-Sub-Agenten. Die folgenden Regeln ersetzen für diesen
 Fall Übergabe und Auswertung des Gruppen-Sub-Agenten; Gruppenbildung und

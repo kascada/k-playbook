@@ -161,9 +161,10 @@ in the own outbox `keph:/queue/post/` until the deliverer on the hub collects it
 user, puts it into the target through Kephalaion's hub CLI or returns it with a reason into
 the sender's inbox (see [`mcp.md`](./defaults/docs/handbook/mcp.md#deliverer)). The briefing
 only names the number of new messages; `/k-post` shows them on request and asks per message
-whether to file or delete it. The post needs the rights `read`, `write` and `supersede` on the
-collection, because an inbox holds documents of others; whoever has `supersede` can change
-someone else's inbox with it as well, as with findings and tasks. An inbox is visible to
+whether to file or delete it. Filing or deleting a delivered message needs the rights `read`
+and `supersede` on the collection, because it belongs to its sender or `admin`; sending into
+another user's inbox and one's own documents need `read` and `write`. Whoever has `supersede`
+can change someone else's inbox with it as well, as with findings and tasks. An inbox is visible to
 everyone who may read the collection.
 
 `/k-review` runs a single review recipe again: it collects the findings as a SARIF finding

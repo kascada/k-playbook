@@ -15,6 +15,11 @@ Contract“ — dieses Blatt hält mit ihm Schritt, ein Test prüft die Vollstä
 
 ### Die Abschnitte des Briefings
 
+`project.dir` ist die Projektwurzel für `.k-playbook/commands/` und `.k-playbook/skills/`.
+Mitgeliefertes liegt nicht im Projekt. Überspringe `documents.*`-Einträge mit Herkunft
+`disabled`. Im Klartext steht `Umgebung:` gleich nach den immer geltenden Anweisungen;
+`k_playbook_health` prüft die Umgebung bei Bedarf neu.
+
 | Feld | Bedeutung |
 |---|---|
 | `schemaVersion` | Die Fassung der Briefing-Ausgabe, heute `"9"`. |

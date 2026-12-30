@@ -305,8 +305,8 @@ Plattendatei per Shell mit einem Heredoc, dessen Endmarke in Anführungszeichen 
 Ein Ziel, an dem nichts zu korrigieren war, ist trotzdem geprüft worden, und diese Prüfung
 muss sichtbar bleiben. `/k-task-run` erkennt an genau diesem Block (Kennzeile
 `## Review-Log (<datum>)`, siehe `k-playbook:/instructions/on-demand/tasks.md`), ob ein Task
-jemals gegengelesen wurde; fehlt er, meldet `/k-task-run` den Task später als ungeprüft und
-fragt unnötig nach.
+jemals gegengelesen wurde; fehlt er, gilt der Task für `/k-task-run` später als ungeprüft und
+geht dort unnötig noch einmal durch das Refine.
 
 Ergab die Prüfung keine Änderung, wird derselbe Block angehängt: Tabellen ohne Zeilen und
 unter `### Geänderte Dateien` der Vermerk `— keine Änderungen`. `<datum>` ist

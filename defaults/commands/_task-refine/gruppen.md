@@ -1,6 +1,6 @@
 ---
 title: Gruppenprüfung
-description: Modul für /k-task-refine und /k-task-run (Modus refine), vom Hauptkontext gelesen — mehrere Tasks in Gruppen zusammenhängender Tasks bilden, je Gruppe einen Sub-Agenten oder bei /k-task-run … refine in OpenCode eine Root-Session prüfen lassen (Rückfall je Client, Übergabe, Auswerten der Rückgaben, Fortsetzung) und danach den Überschneidungs-Critic laufen lassen; samt Tabelle, was je Aufrufer gilt.
+description: Modul für /k-task-refine und /k-task-run (ohne norefine), vom Hauptkontext gelesen — mehrere Tasks in Gruppen zusammenhängender Tasks bilden, je Gruppe einen Sub-Agenten oder bei /k-task-run in OpenCode eine Root-Session prüfen lassen (Rückfall je Client, Übergabe, Auswerten der Rückgaben, Fortsetzung) und danach den Überschneidungs-Critic laufen lassen; samt Tabelle, was je Aufrufer gilt.
 ---
 
 # Gruppenprüfung
@@ -9,14 +9,14 @@ Dieses Modul liest der Hauptkontext, wenn mehrere Tasks gemeinsam durch den Revi
 gehen. Den Dialog selbst führt der Sub-Agent der Gruppe nach
 `k-playbook:/commands/_task-refine/dialog.md`; Rückgabeformat und Regeln des Sub-Agenten
 stehen dort. Der Hauptkontext moderiert nicht selbst, außer im Rückfall. Für
-`/k-task-run … refine` in OpenCode übernimmt stattdessen die Root-Session nach dem unten
+`/k-task-run` (ohne `norefine`) in OpenCode übernimmt stattdessen die Root-Session nach dem unten
 verlinkten OpenCode-Modul; dessen Übergabe-, Warte-, Rückfrage- und Rückfallregeln ersetzen
 hier den gesamten Gruppen-Sub-Agenten-Weg einschließlich seiner Fortsetzungen.
 
 **Was je Aufrufer gilt.** `REVIEW_TARGETS` sind die zu prüfenden Tasks, `UEBRIGE_TASKS` die
 schon geprüften offenen Tasks, die nicht Ziel sind.
 
-| | `/k-task-refine` ohne Ziel | `/k-task-run … refine` ohne Ziel | `/k-task-run <ziel> refine` |
+| | `/k-task-refine` ohne Ziel | `/k-task-run` ohne Ziel | `/k-task-run <ziel>` |
 |---|---|---|---|
 | Gruppen | `REVIEW_TARGETS` in Gruppen | die ungeprüften Tasks der Liste in Gruppen | eine Gruppe mit einem Task |
 | Überschneidungs-Critic | ja | ja | nein, auch keine Hinweise zur Reihenfolge |
@@ -24,10 +24,9 @@ schon geprüften offenen Tasks, die nicht Ziel sind.
 | `keine-subagenten`, `abgebrochen` ohne `Foreign-Change:`, fehlende oder formwidrige Rückgabe, abgelehnte Fortsetzung | `keine-subagenten`: Hauptkontext prüft die Gruppe selbst; `abgebrochen`: keine Fortsetzung, der Grund steht in der Zusammenfassung | dieser Task fällt auf die Rückfrage „Ohne Task-Refine“ zurück, die den Grund nennt | wie in der Spalte davor |
 | Ohne Rückfrage weiter | – | nur ein Task mit `Ergebnis: geprüft`, auch nach einer Fortsetzung | wie in der Spalte davor |
 
-Ohne das Wort `refine` schickt `/k-task-run` nur seine ungeprüften Tasks mit `rigor: light`
-hierher, ungefragt (`k-playbook:/commands/_task-run/refine-modus.md`). Dann gelten die beiden
-Spalten von `/k-task-run` ebenso; `UEBRIGE_TASKS` sind dort alle übrigen Tasks der Liste,
-auch ungeprüfte volle.
+`/k-task-run` schickt seine ungeprüften Tasks, volle wie leichte, ungefragt hierher
+(`k-playbook:/commands/_task-run/refine-modus.md`); das gleichwertige alte Wort `refine` ändert
+daran nichts. Mit dem Wort `norefine` kommt `/k-task-run` nicht hierher.
 
 Startübersicht und Zusammenfassung gehören dem Command: `/k-task-refine` hat sie in seinem
 Text, `/k-task-run` hat eigene.
@@ -73,8 +72,7 @@ Sub-Agent selbst Sub-Agenten starten kann, denn er startet Critic und Editor:
   Gruppe gilt.
 - **OpenCode:** Ein Sub-Agent `general` kann keinen Sub-Agenten starten — ihm fehlt das
   Werkzeug `subagent` (gemessen 2026-11-20, v2.3.0, Grundeinstellung).
-  Bei `/k-task-run … refine` und beim automatischen leichten Refine von `/k-task-run` liest
-  und befolgt der Hauptkontext ausschließlich
+  Bei `/k-task-run` (ohne `norefine`) liest und befolgt der Hauptkontext ausschließlich
   `k-playbook:/commands/_task-refine/opencode-session.md` für die Gruppenprüfung; kein
   Gruppen-Sub-Agent, keine Übergabe oder Fortsetzung nach dem Sub-Agenten-Weg unten.
   Bei `/k-task-refine` führt der Hauptkontext den Dialog nach

@@ -120,6 +120,6 @@ Fehlerfälle:
 
 Folge-Command: **`/k-task-refine`** — härtet den angelegten Task vor der Ausführung im
 Critic/Editor-Dialog; ohne Argument nimmt er die eigenen offenen Tasks, die noch kein
-Review-Log tragen — also auch diesen —, mit dem Verweis genau diesen. Ein Task mit
-`rigor: light` kann direkt mit **`/k-task-run`** laufen: Er geht dort ohne Zutun durch das
-leichte Refine.
+Review-Log tragen — also auch diesen —, mit dem Verweis genau diesen; so liest du das
+Review-Log vor der Ausführung. Jeder Task kann auch direkt mit **`/k-task-run`** laufen: Er geht
+dort ohne Zutun durch das Refine, ein Task mit `rigor: light` durch das leichte.

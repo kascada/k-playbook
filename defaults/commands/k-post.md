@@ -123,9 +123,11 @@ Bestätige in einer Zeile: bei `zugestellt: true` „Nachricht zugestellt: `<ref
 
 - `invalid_input`: ein ungültiger Wert oder ein fehlendes Feld; die Meldung nennt alle.
   Korrigieren und erneut aufrufen, nichts wurde geschrieben.
-- `forbidden`: Dem Account fehlt ein Recht. Die Post braucht `read`, `write` und `supersede`
-  auf die Collection (oder einen Verzeichnis-Scope über dem Ziel), weil im Eingang fremde
-  Dokumente liegen. Die Meldung nennt die Abhilfe; gib sie weiter, nichts wurde geschrieben.
+- `forbidden`: Dem Account fehlt ein Recht. Eine zugestellte Nachricht ablegen oder löschen
+  braucht `read` und `supersede` auf die Collection, weil sie dem Absender oder `admin` gehört;
+  eine eigene Nachricht oder Sendung und das Senden in den Eingang eines anderen Users brauchen
+  `read` und `write` (oder jeweils einen Verzeichnis-Scope über dem Ziel). Die Meldung nennt die
+  Abhilfe; gib sie weiter, nichts wurde geschrieben.
 - `not_found`, `foreign_user`, `wrong_dir` oder eine mehrdeutige Nummer: die Liste zeigen und
   wählen lassen. Fremde Eingänge fasst dieser Command nicht an.
 - `foreign_change`: Die Nachricht hat inzwischen jemand anderes geändert; nichts wurde

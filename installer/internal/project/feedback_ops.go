@@ -21,6 +21,9 @@ type feedbackEntry struct {
 	feedback Feedback
 	name     string
 	doc      feedbackDoc
+	// author ist der Urheber in Kephalaion (created.by), leer wenn unbekannt;
+	// er entscheidet, welche Rechte der Statuswechsel braucht.
+	author string
 }
 
 // loadAll liest alle Meldungen, offene und erledigte, sortiert nach Nummer.
@@ -47,13 +50,14 @@ func (a *feedbackAccess) loadAll(ctx context.Context) ([]feedbackEntry, error) {
 		doc := parseFeedbackDoc(*read.Content)
 		f := feedbackFromDoc(doc)
 		f.Ref, f.Name, f.Number, f.Done, f.Revision = DocSchemeKeph+":/"+entry.Name, matches[i].file, number, matches[i].done, read.Revision
+		author := ""
 		if read.Created != nil {
-			f.Created = read.Created.At
+			f.Created, author = read.Created.At, read.Created.By
 		}
 		if read.Updated != nil {
 			f.Updated = read.Updated.At
 		}
-		found = append(found, feedbackEntry{feedback: f, name: entry.Name, doc: doc})
+		found = append(found, feedbackEntry{feedback: f, name: entry.Name, doc: doc, author: author})
 	}
 	sort.SliceStable(found, func(i, j int) bool {
 		if found[i].feedback.Number != found[j].feedback.Number {
@@ -205,10 +209,11 @@ func (a *feedbackAccess) find(ctx context.Context, target string) (feedbackEntry
 // Vorgang den Status am richtigen Ort zeigt oder beim nächsten Ändern
 // bereinigt wird.
 //
-// Vorher prüft es die Rechte wie die Vorprüfung der Befunde (checkPostRights):
-// Meldungen gehören meist anderen — dem Meldenden oder, zugestellt aus einer
-// anderen Collection, admin —, und Kephalaion ändert fremde Dokumente nur mit
-// supersede. Fehlt es, kommt forbidden mit Abhilfe, bevor etwas geschrieben
+// Vorher prüft es die Rechte nach dem Urheber der Meldung (checkPostRights
+// mit postRightsFor): Meldungen gehören meist anderen — dem Meldenden oder,
+// zugestellt aus einer anderen Collection, admin —, und Kephalaion ändert
+// und verschiebt fremde Dokumente nur mit supersede, eigene nur mit write.
+// Fehlt das Recht, kommt forbidden mit Abhilfe, bevor etwas geschrieben
 // wird.
 //
 // sinceRevision ist die Revision, die der Aufrufer zuletzt gesehen hat; 0
@@ -228,15 +233,16 @@ func UpdateFeedback(ctx context.Context, projectDir, target, status string, sinc
 	if err != nil {
 		return FeedbackUpdated{}, err
 	}
-	if err := checkPostRights(access.identity, access.kind.Dir, "Den Status einer Meldung zu ändern"); err != nil {
-		return FeedbackUpdated{}, err
-	}
 	entry, err := access.find(ctx, target)
 	for attempt := 1; err == nil && sinceRevision > 0 && entry.feedback.Revision < sinceRevision && attempt <= docEditRetries; attempt++ {
 		time.Sleep(docEditWait(attempt))
 		entry, err = access.find(ctx, entry.feedback.Ref)
 	}
 	if err != nil {
+		return FeedbackUpdated{}, err
+	}
+	if err := checkPostRights(access.identity, access.kind.Dir, "Den Status einer Meldung zu ändern",
+		postRightsFor(access.identity, entry.author)); err != nil {
 		return FeedbackUpdated{}, err
 	}
 	f := entry.feedback

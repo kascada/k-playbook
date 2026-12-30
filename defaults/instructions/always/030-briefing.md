@@ -4,42 +4,21 @@ title: Das Briefing
 
 ## Das Briefing
 
-Das Briefing ist das Erste, was eine Sitzung liest, und es gilt für die ganze Sitzung: Liegt es
-vor, wird es nicht noch einmal geholt. Neu geladen wird es nur, wenn sich das Projekt, die
-Konfiguration, der Katalog oder die Installation geändert hat oder `now.date` nicht mehr
-stimmt — die vollständige Liste steht in `k-playbook:/instructions/on-demand/briefing-felder.md`.
-Felder aus zwei Ladungen werden nie gemischt.
+Lies das Briefing zuerst und ganz, einmal je Sitzung. Lade es nur bei Wechsel von Projekt,
+Konfiguration, Katalog, Installation oder Datum neu; mische keine Ladungen. Lies für die
+genauen Auslöser, Felder oder den Abruf `environment` vor Gebrauch
+`k-playbook:/instructions/on-demand/briefing-felder.md`.
 
-Die Felder jeder Sitzung:
-
-- `now.date` ist das Datum. Nie raten, nie `date` rufen.
-- `project.dir` ist die Wurzel des Projekts. Projekteigene Commands und Skills liegen
-  unter `.k-playbook/commands/` und `.k-playbook/skills/` im `project.dir`. Was k-playbook
-  mitliefert, liegt nicht im Projekt.
-- `documents.*` sind Verweise, gelesen mit `k_playbook_doc_read`. Einträge mit der Herkunft
-  `disabled` werden übersprungen; die Überlagerung ist schon gerechnet.
-- `work` ist die eigene offene Arbeit: je Liste höchstens 10 Einträge, `work.total` nennt die
-  Zahl aller; den Rest liefert `k_playbook_doc_list` (kind `tasks` bzw. `workbench`).
-- „Post: Du hast n neue Nachrichten“ nennst du in der ersten Antwort knapp; den Inhalt nur auf
-  Anfrage über `/k-post`, ablegen oder löschen je Nachricht nur auf Wort des Nutzers.
-
-`health` prüft die Umgebung (Klartext: `Umgebung:` gleich nach diesen Anweisungen).
-Nenne jeden Eintrag in der ersten Antwort (Stufe, Bereich, Satz); Fehler vor Arbeitsbeginn
-mit Abhilfe aus `hint`, bei Warnungen arbeite weiter. Behebe nichts ohne ausdrücklichen
-Auftrag. Bei `Umgebung: keine Probleme` schweigst du; `k_playbook_health` prüft neu.
-
-Nicht selbst lesen: `K-PLAYBOOK.yaml`. Was gilt, kommt mit dem Briefing.
-
-Ablegen: Jeder Ort, an dem etwas abgelegt wird, ist ein `keph:`-Verweis oder liegt unter
-`.k-playbook/` im `project.dir`. Was wohin gehört, steht in `k-playbook:/guidelines/betrieb.md`.
-
-Sub-Agenten: Ein Sub-Agent holt das Briefing nicht von selbst, auch wenn er diese Anweisungen
-sieht. Wer einen startet, schreibt an den Anfang seines Auftrags: Führe zuerst `k-playbook briefing`
-aus und lies die Ausgabe. Das entfällt nur, wenn der Auftrag reines Nachschlagen ist und nichts
-schreibt, bewertet oder ablegt.
+- Datum nur aus `now.date`, nie raten oder `date` aufrufen. Überspringe `disabled`-Einträge.
+- Neue Post nennst du knapp in der ersten Antwort; Inhalt nur auf Anfrage über `/k-post`,
+  ablegen oder löschen je Nachricht nur auf Wort des Nutzers.
+- Melde jeden `health`-Eintrag in der ersten Antwort (Stufe, Bereich, Satz); Fehler vor
+  Arbeitsbeginn mit Abhilfe aus `hint`, bei Warnungen arbeite weiter. Behebe nichts ohne
+  ausdrücklichen Auftrag; bei „Umgebung: keine Probleme“ schweigst du.
+- Lies `K-PLAYBOOK.yaml` nicht selbst. Lege nur unter `keph:` oder `.k-playbook/` im
+  `project.dir` ab; lies vorher `k-playbook:/guidelines/betrieb.md` zur Ablage.
+- Beginne jeden Sub-Agenten-Auftrag mit „Führe zuerst `k-playbook briefing` aus und lies die
+  Ausgabe.“ Ausnahme: reines Nachschlagen ohne Schreiben, Bewerten oder Ablegen.
 
 Lies `k-playbook:/instructions/on-demand/k-playbook.md`, bevor du über k-playbook Auskunft
-gibst oder eine Projektregel anlegst, änderst, verschiebst oder abschaltest.
-
-Alles Übrige zu den Feldern, auch zum Abruf `environment` für die Umgebungsangaben einzelner
-Commands: `k-playbook:/instructions/on-demand/briefing-felder.md`.
+gibst oder Projektregeln anlegst, änderst, verschiebst oder abschaltest.

@@ -292,7 +292,7 @@ The always-instruction "Doku nachziehen" makes every session update the hand-wri
 documentation, `README.md` and the project's own rules (instructions and similar, such as skills) in the same pass as a code change, before it
 finishes the change. `/k-enforcement` is the explicit report on the docs follow-up for the
 changed files of the working tree; it is temporarily unavailable while it is rebuilt without
-checks (task 155). After a code
+checks (task 155); its status is recorded with the documentation-order instructions. After a code
 change the generated documentation is not regenerated on the spot: the session queues a
 documentation order in `keph:/queue/docs/`
 (`k-playbook:/instructions/on-demand/doku-auftraege.md`); `/k-docs` shows the open orders.

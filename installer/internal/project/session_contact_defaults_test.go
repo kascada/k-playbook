@@ -23,8 +23,8 @@ func TestDefaultsKSessionContactIstHuelleUndText(t *testing.T) {
 	for file, needles := range map[string][]string{
 		"commands/k-session-contact.md": {"Session: <bestätigte eigene ses_… oder unbekannt>", "keine** OpenCode-Session-ID", "session-kommunikation.md", "Playwright", "keine Nachricht", "Claude",
 			"## Claude Code", "Claude-Session-Kontakt", "Adresse: uds:<messagingSocketPath>", "/rename", "SendMessage", "ListAgents", "CLAUDE_CODE_MESSAGING_SOCKET", "neue Karte holen"},
-		"instructions/always/410-session-kommunikation.md": {"### OpenCode", "### Claude", "opencode api", "session-kommunikation.md", "/k-session-contact", "SendMessage", "uds:"},
-		"instructions/on-demand/session-kommunikation.md": {"\"resume\":true", "/api/experimental/session/SESSION_ID/wait", "Auftrag-ID", "Berechtigungen", "experimentell", "keinen zweiten Auftrag blind senden",
+		"instructions/always/410-session-kommunikation.md": {"nur im Nutzerauftrag", "auch für Antworten", "Session-API", "SendMessage", "nicht die OpenCode-API", "Übergabe, Rundfrage oder Delegation", "session-kommunikation.md"},
+		"instructions/on-demand/session-kommunikation.md": {"## OpenCode V2", "opencode api", "/k-session-contact", "\"resume\":true", "/api/experimental/session/SESSION_ID/wait", "Auftrag-ID", "Berechtigungen", "experimentell", "keinen zweiten Auftrag blind senden",
 			"## Claude Code", "Antwort per SendMessage an die Von-Adresse; Auftrag-ID wiederholen. Keine Weiterdelegation.", "uds:<messagingSocketPath>"},
 	} {
 		text := readRepoDefault(t, file)

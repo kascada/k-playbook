@@ -83,7 +83,10 @@ k-playbook.
 - Zuerst gilt die projekteigene Fassung gleichen Namens, sonst die mitgelieferte. Eine leere
   projekteigene Fassung schaltet die mitgelieferte ab; leer heißt dasselbe wie bei `always/`.
 - Die Liste „Auf Abruf“ bringt keine Sitzung dazu, eine Anweisung zu lesen. Dafür steht in
-  einem Always-Teil ein Satz, der sagt, wann sie zu lesen ist.
+  einem Always-Teil ein Satz, der sagt, wann sie zu lesen ist. Pflichten, Verbote und Auslöser
+  bleiben dort; Verfahren, Formate und Erläuterungen kommen auf Abruf. Beispiele: vor der
+  Doku-Suche `k-playbook:/instructions/on-demand/projektwissen.md`, vor dem Anlegen oder
+  Nachführen eines Themas `k-playbook:/instructions/on-demand/workbench.md`.
 
 **Was gilt, zeigt das Briefing.** Jeder Eintrag nennt seine Herkunft: `dist` (mitgeliefert),
 `local` (nur projekteigen), `override` (projekteigen ersetzt mitgeliefert), `disabled`

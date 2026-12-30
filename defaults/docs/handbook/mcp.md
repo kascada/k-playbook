@@ -308,7 +308,7 @@ then nothing is written and the interface says so.
 | `k_playbook_todo_delete` | remove a todo permanently |
 | `k_playbook_feedback_create` | send a report -- a bug or wish someone else is to handle -- to the collection of the project that is to handle it (task 198, since task 222 through the post): from `ziel` (required, `<hub>:<collection>`, no default), `title`, `art`, `dringlichkeit`, `body`, `sitzung`, `modell` and optionally `client`; to the own collection it takes the next number under `feedback/` and creates the document with the finished head in one write (`zugestellt: true`), to another collection it waits as `queue/post/<id>.md` in the own outbox (`zugestellt: false`); `von` is always `ki`, `client` falls back to the `clientInfo` of the initialization, `user` and `account` come from the node, `version` is the program's own, `status` starts at `offen`; answer: `ref`, `id`, `zugestellt`, `number`, `name`, `revision`, `feedback` ([below](#feedback-contract)) |
 | `k_playbook_feedback_list` | list the reports of the own collection by number with head, text and `revision` (`items`); without `includeDone` only those under `feedback/`; `art` and `status` filter; with `allCollections` also, per other collection of every hub the account of that hub may read (not the own one, not the public `<hub>:k-playbook`), the number of open reports (`collections`: `address`, `open`, `error`) |
-| `k_playbook_feedback_update` | set the `status` of a report of the own collection, chosen by `ref` or `number`: `erledigt` and `abgelehnt` move it to `feedback/done/`, `offen` and `angenommen` bring it back; the same status writes nothing (`changed: false`); checks the rights first (`read`, `write`, `supersede`, [below](#post-contract)), a missing one is `forbidden`; optional `since_revision`, a different revision is `foreign_change`; answer: `feedback` (new `ref` and `revision`), `from`, `changed` |
+| `k_playbook_feedback_update` | set the `status` of a report of the own collection, chosen by `ref` or `number`: `erledigt` and `abgelehnt` move it to `feedback/done/`, `offen` and `angenommen` bring it back; the same status writes nothing (`changed: false`); checks the rights first (`read` and `supersede` for someone else's report, `read` and `write` for one's own, [below](#post-contract)), a missing one is `forbidden`; optional `since_revision`, a different revision is `foreign_change`; answer: `feedback` (new `ref` and `revision`), `from`, `changed` |
 | `k_playbook_post_send` | send a message to a person (`sorte: nachricht`, `an` = user) or a report to a project (`sorte: feedback`, with `art` and `dringlichkeit`) (task 222): to the own collection (`ziel` empty or the own address) directly into `user/<an>/inbox/` or `feedback/` with the next number of the target (`zugestellt: true`), a message to another user after checking the rights; otherwise as `queue/post/<id>.md` into the own outbox until the deliverer collects it (`zugestellt: false`); the tool sets envelope and origin; answer: `ref`, `id`, `zugestellt`, `number`, `name`, `revision`, `post` ([below](#post-contract)) |
 | `k_playbook_post_list` | list the own inbox `user/<user>/inbox/` without text, new messages first, by number (`items`, `unread`); `includeDone` adds those filed under `inbox/done/`; with `ausgang` instead the sendings waiting in the own outbox `queue/post/` |
 | `k_playbook_post_read` | read one message with text (`post.body`): in the own inbox by `number` or `ref`, in the outbox by `ref`; a reference into someone else's inbox is `foreign_user` |
@@ -785,10 +785,11 @@ What happened, what was expected, how to reproduce it.
   it up. `since_revision` (`--since`) is the revision last seen; a different one is
   `foreign_change` with `revision` and `updatedAt`, nothing written. The status is changed by
   whoever works in the report's collection: the reporter or a recipient with a session in that
-  project. Before any of that the rights are checked like the findings preflight: reports
-  usually belong to someone else -- the reporter, or `admin` when delivered from another
-  collection --, and Kephalaion changes someone else's document only with `supersede`. A
-  missing right is `forbidden` with the remedy, nothing written ("Post Contract", "Rights").
+  project. Before writing, the rights are checked by the report's author: reports usually
+  belong to someone else -- the reporter, or `admin` when delivered from another collection
+  --, and Kephalaion changes someone else's document only with `supersede`, one's own only with
+  `write`. A missing right is `forbidden` with the remedy, nothing written ("Post Contract",
+  "Rights").
 - **Counting across collections.** `allCollections` (`--all-collections`) asks every hub of the
   node's client information with that hub's account (`kephalaion.ProbeHubs`), as one `whoami`
   with one hub's account does not name the other hubs. Every collection with the right `read`
@@ -864,20 +865,26 @@ The text.
   well.
 - **Address.** A collection plus a user, no home collection, no address book. `ziel` empty means
   the own collection (`k_playbook_post_send`); `k_playbook_feedback_create` requires it.
-- **Rights.** In Kephalaion `write` changes or deletes only one's own documents; someone else's
-  need `supersede`. The inbox holds someone else's documents -- a message delivered directly
-  belongs to its sender, one delivered by the deliverer to `admin` --, and `feedback/` alike.
-  Therefore `supersede` on the collection is a prerequisite of the post, like for the findings
-  (`FindingsRequiredRights` = `read`, `write`, `supersede`). Sending a message into the inbox
-  of another user of the own collection, `k_playbook_post_done`, `k_playbook_post_delete` and
-  changing the status of a report check the rights first from `whoami`; a directory scope
-  (`dirs`, or a right `dir <path>/`) covering the target directory replaces `write` and
-  `supersede`, as it does in Kephalaion, never `read`. A missing right is `forbidden` with the
-  right, the collection and the remedy (ask the hub admin for it), before anything is written.
-  Whoever has `supersede` can change someone else's inbox with it as well, as today with
-  findings and tasks. Sending does not check whether the recipient of a direct message has
-  `supersede` -- `whoami` shows only one's own rights --; the message is delivered, and the
-  recipient learns of the missing right at `k_playbook_post_done`.
+- **Rights.** Measured against a hub with Kephalaion v0.9.0 (task 229, test
+  `TestPostRightsProbeLokalerHub`): the author of a document (`created.by`) decides which right
+  a change needs. Someone else's document -- `admin`, as everything the deliverer writes, or
+  another user -- is changed, renamed and deleted with `read` and `supersede`; `write` does not
+  help there. One's own document and every create need `write`; `supersede` alone does not
+  help there. Reading needs `read` only. The post checks exactly that, from `whoami`, before it
+  writes: `k_playbook_post_done`, `k_playbook_post_delete` (inbox and outbox) and changing the
+  status of a report need `read` and `supersede` for someone else's document
+  (`PostRequiredRights`) and `read` and `write` for one's own (`PostOwnRights`); an unknown
+  author counts as someone else's. Sending a message into the inbox of another user of the own
+  collection creates a document and needs `read` and `write`. A delivered message belongs to
+  `admin`, so a recipient files and deletes it without `write`. A directory scope (`dirs`, or a
+  right `dir <path>/`) covering the directory replaces `write` and `supersede`, as it does in
+  Kephalaion, never `read`. A missing right is `forbidden` with the right, the collection and
+  the remedy (ask the hub admin for it), before anything is written. Whoever has `supersede`
+  can change someone else's inbox with it as well, as today with findings and tasks. The
+  findings keep their own list (`FindingsRequiredRights` = `read`, `write`, `supersede`).
+  Sending does not check whether the recipient of a direct message has `supersede` --
+  `whoami` shows only one's own rights --; the message is delivered, and the recipient learns
+  of the missing right at `k_playbook_post_done`.
 - **Visibility.** Whoever may read a collection reads every inbox in it as well.
 - **Inbox tools.** `k_playbook_post_list` lists the own inbox without text, new ones (not under
   `done/`) first, by number, with `unread`; `includeDone` adds the filed ones; `ausgang` lists
@@ -913,8 +920,9 @@ sender stays in the envelope. Nobody else reads foreign collections.
   of `ziel` equals the hub's setting `alias`; the target collection exists and has no source;
   for `sorte: nachricht` the target is not public (everyone who may read it would read the
   inboxes) and the user `an` has an unlocked account with the post's rights on the target --
-  `read`, `write` and `supersede`, or `read` and a directory scope covering
-  `user/<an>/inbox/` (`postMissingRights`, the same check as `checkPostRights`). Without
+  `read` and `supersede`, or `read` and a directory scope covering `user/<an>/inbox/`
+  (`postMissingRights` with `PostRequiredRights`, the same rule `k_playbook_post_done` and
+  `k_playbook_post_delete` apply to a delivered message); `write` is not needed. Without
   `supersede` the recipient could neither file nor delete a message that belongs to `admin`.
 - **Delivery.** It looks for the `id` in the target (`user/<an>/inbox/` or `feedback/`, both
   with `done/`); found, it only deletes the outbox -- the previous pass ended between writing
@@ -926,12 +934,17 @@ sender stays in the envelope. Nobody else reads foreign collections.
   collection, `<user>` from the origin in the envelope, checked for duplicates the same way.
   Without a readable `user` or `id` the sending is moved unchanged to
   `queue/post/unzustellbar/<id>.md` of the same collection (the outbox name when the `id` is
-  unreadable) and named once in the journal -- right after the move, before the outbox is
-  deleted, so a failed delete does not lose the line; the next pass then only deletes the
-  outbox and reports nothing new. Another content under that name goes to `<id>-<n>.md`. The
-  deliverer never reads there again.
-- **Journal.** One line per delivery, return, move and duplicate on stdout, one per error on
-  stderr; the closing line `Fertig: …` only when something happened. An error leaves the
+  unreadable) and named once in the journal, with the line `abgelegt:` and the counter only
+  after the outbox is deleted (task 229). Finding the same content already under that name
+  -- the answer of `put --create` was lost, or deleting the outbox failed in the previous pass;
+  the hub cannot tell the two apart -- completes the move: the pass deletes the outbox and
+  writes the one line `abgelegt:`, it is not a duplicate. A failed delete leaves only the
+  error line; the next pass writes `abgelegt:`. Accepted gap: if the answer of the delete is
+  lost although the outbox was deleted, the line `abgelegt:` is missing; the error line stands.
+  Another content under that name goes to `<id>-<n>.md`. The deliverer never reads there
+  again.
+- **Journal.** One line per delivery, return and move on stdout, plus a line `doppelt:` per
+  delivery or return whose target already held the sending, one per error on stderr; the closing line `Fertig: …` only when something happened. An error leaves the
   sending in the outbox for the next pass and ends the run with exit 1. Without the hub's
   `alias` the run stops before touching anything. `--dry-run` reads only and prefixes every
   line with `probe:`.
@@ -1152,7 +1165,7 @@ not the number.
 | Tool | Fields on success |
 |---|---|
 | `k_playbook_doc_create` | `ref` (the `keph:` reference with the real user name, e.g. `keph:/user/kamran/tasks/100-name.md`; without user area `keph:/queue/findings/001-name.md`), `kind`, `number`, `name` (file name), `user` (absent without user area) |
-| `k_playbook_task_create` | `ref`, `number`, `name`, `revision`, `warnings` (always a list); with `dryRun` instead `dryRun: true` and `rendered`, without `ref`, `number` and `revision`. Violations come as `invalid_input`, all at once, before anything is written: missing introductory sentence, order of the sections (Intent, Referenzen, Tools, Ziel, Kontext, Zu bauen) and empty ones, missing `## Intent` (unless `noIntent`), bare paths under `## Referenzen`, relative Markdown links in the body (code blocks excluded), references to `keph:/queue/…` (the mere location of a directory is allowed), standard tools under `## Tools`, stages not numbered consecutively, a title that is empty or contains `Task <n> —`, a `rigor` other than empty or `light`. Warnings do not stop it: a `project:` or `keph:` reference under `## Referenzen` that does not exist (`~` is replaced by the own user; without a Kephalaion binding the `keph:` check is skipped with a note), a number of stages outside 4–8, an own open task with the same short name. `outcome_unknown` is the one exception to all-or-nothing: look with `k_playbook_doc_list` instead of calling again |
+| `k_playbook_task_create` | `ref`, `number`, `name`, `revision`, `warnings` (always a list); with `dryRun` instead `dryRun: true` and `rendered`, without `ref`, `number` and `revision`. Violations come as `invalid_input`, all at once, before anything is written: missing introductory sentence, order of the sections (Intent, Referenzen, Tools, Ziel, Kontext, Zu bauen) and empty ones, missing `## Intent` (unless `noIntent`), bare paths under `## Referenzen`, relative Markdown links in the body (code blocks excluded), references to `keph:/queue/…` (the mere location of a directory is allowed), standard tools under `## Tools`, stages not numbered consecutively, a title that is empty or contains `Task <n> —`, a `rigor` other than empty or `light`. Warnings do not stop it: a `project:` or `keph:` reference under `## Referenzen` that does not exist (`~` is replaced by the own user; without a Kephalaion binding the `keph:` check is skipped with a note), more than eight stages (few stages do not warn), an own open task with the same short name. `outcome_unknown` is the one exception to all-or-nothing: look with `k_playbook_doc_list` instead of calling again |
 | `k_playbook_doc_list` | `kind`, `user` (the filter applied, a name or `*`; empty without user area), `done`, `items`, `hint` (only when a filter did not apply), `total` (all hits of the filters, independent of `after`, `limit` and the character cap), `truncated` (only when the page ends before the last hit) and then `next`: `after` (the value for the next call) and `hint` (one sentence on how to continue) -- a cut answer is never silent. Sorted by `ref`. Each item: `ref`, `title` (frontmatter `title`, else the file name), `user` (from the path; without user area the creator from Kephalaion's `created.by`, else empty), `created`, `updated`, `done`, and `problem` only when something is wrong with the frontmatter (task 136): `Frontmatter nicht lesbar: <frontmatter_error of the node>` when Kephalaion could not parse it -- usually an unquoted `: ` in the title; `title` is then the file name --, or `Titel vermutlich an ‚ #‘ abgeschnitten (YAML-Kommentar); Titel in doppelte Anführungszeichen setzen` when the frontmatter is readable but the title has more opening than closing characters of one pair `(…)`, `[…]`, `„…“` or `«…»`, like `(Todo` (`docTitleTruncated`; deliberately narrow, since the raw text is not read). Reported, never repaired: the documents belong to the session |
 | `k_playbook_doc_done`, `k_playbook_doc_reopen` | `ref` (the new reference with the real name), `from` (the old one, `~` resolved), `kind`, `revision` (the revision after the move -- `rename` creates a new one --, so that a caller continues with `since_revision` on the new reference) |
 
