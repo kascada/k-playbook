@@ -17,7 +17,7 @@ func (u *UserDocs) detachSplit(ctx context.Context, o TaskSplitOptions, all map[
 	}
 	parentFile := child.header.SubtaskOf
 	parent := all[parentFile]
-		if o.SinceRevision == 0 || o.SinceRevision != child.revision {
+	if o.SinceRevision == 0 || o.SinceRevision != child.revision {
 		return result, splitInvalid("since_revision stimmt nicht mit subtask überein")
 	}
 	if strings.Contains(child.content, "<!-- k-task-split: done ") || strings.Contains(parent.content, "subtask "+file+" done") {
