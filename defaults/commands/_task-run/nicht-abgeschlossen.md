@@ -51,7 +51,7 @@ als Leseprüfung aus, nicht die Alt-Abschlussfrage.
    Literal einsetzen):
 
    ```text
-   (?i:^[\s\p{Zs}]*#{1,6}[\s\p{Zs}]*Ausführung\b)|^<!-- k-task-run: (?:(?:ausgeführt|abgebrochen) <TASK_FILE>|wieder geöffnet <TASK_FILE> [0-9-]+) -->$|^ {0,3}(?:\x60{3,}|~{3,})
+   (?i:^[\s\p{Zs}]*#{1,6}[\s\p{Zs}]*Ausführung\b)|^<!-- k-task-run: (?:(?:executed|ausgeführt|aborted|abgebrochen) <TASK_FILE>|(?:reopened|wieder geöffnet) <TASK_FILE> [0-9-]+) -->$|^ {0,3}(?:\x60{3,}|~{3,})
    ```
    Nur die exakt geschriebenen eigenen Laufkennzeilen können Grenzen bestätigen; das
    breitere Überschriftenmuster findet auch Grenzverdacht. Die Markerprüfung folgt
@@ -95,10 +95,10 @@ als Leseprüfung aus, nicht die Alt-Abschlussfrage.
    festgehaltenen Codeblöcke das Suchmuster für Marker-Kandidaten (Go-Regex) an:
 
    ```text
-   (?i)^[\s\p{Zs}<>!\x60-]*(?:k-[\pL\pN_-]+-run(?:[^\pL\pN_-]|$)|abschluss[\s\p{Zs}_-]*rahmen(?:[\s\p{Zs}:]|-->|$)|k-[\pL\pN_-]+[\s\p{Zs}]*:[\s\p{Zs}]*(?:abschluss[\s\p{Zs}_-]*rahmen\b|[\pL\pN_-]+[\s\p{Zs}]+(?:\{|[0-9]{3}-[^\s\p{Zs}]+\.md(?:[\s\p{Zs}]|-->|$)))|[\pL\pN_-]*[\s\p{Zs}]*:[\s\p{Zs}]*abschluss[\s\p{Zs}_-]*rahmen[\s\p{Zs}]+[0-9]{3,}-[^/\s\p{Zs}]+\.md[\s\p{Zs}]+\{|#{1,6}[\s\p{Zs}]*Ausführung\b)
+   (?i)^[\s\p{Zs}<>!\x60-]*(?:k-[\pL\pN_-]+-run(?:[^\pL\pN_-]|$)|(?:closing[\s\p{Zs}_-]*frame|abschluss[\s\p{Zs}_-]*rahmen)(?:[\s\p{Zs}:]|-->|$)|k-[\pL\pN_-]+[\s\p{Zs}]*:[\s\p{Zs}]*(?:(?:closing[\s\p{Zs}_-]*frame|abschluss[\s\p{Zs}_-]*rahmen)\b|[\pL\pN_-]+[\s\p{Zs}]+(?:\{|[0-9]{3}-[^\s\p{Zs}]+\.md(?:[\s\p{Zs}]|-->|$)))|[\pL\pN_-]*[\s\p{Zs}]*:[\s\p{Zs}]*(?:closing[\s\p{Zs}_-]*frame|abschluss[\s\p{Zs}_-]*rahmen)[\s\p{Zs}]+[0-9]{3,}-[^/\s\p{Zs}]+\.md[\s\p{Zs}]+\{|#{1,6}[\s\p{Zs}]*Ausführung\b)
    ```
    Reserviert sind führende Namensräume der Form `k-…-run` (auch ohne Doppelpunkt
-   oder mit unbekanntem Markernamen), das führende Rahmenwort `abschlussrahmen`
+   oder mit unbekanntem Markernamen), die führenden Rahmenwörter `closing-frame` und `abschlussrahmen`
    (auch getrennt geschrieben) und `k-…:` mit Rahmenwort oder einem Markernamen
    direkt vor `{` oder einem Task-Dateinamen. Auch ohne intakten Namensraum ist
    die Folge aus Doppelpunkt, Rahmenwort, Task-Dateiname und `{` am Zeilenanfang
@@ -109,7 +109,7 @@ als Leseprüfung aus, nicht die Alt-Abschlussfrage.
    sind neben dem Rahmen erlaubt (beim Snapshot muss der Dateiname stimmen). Jeden anderen
    Marker-Kandidaten als unbekannt oder beschädigt behandeln und den Abschluss blockieren.
    Der einzige erlaubte Rahmen steht unmittelbar nach `ZEILE`, exakt
-   `^<!-- k-task-run: abschlussrahmen <TASK_FILE> (.+) -->$` (Dateinamen als Literal maskieren)
+   `^<!-- k-task-run: (?:closing-frame|abschlussrahmen) <TASK_FILE> (.+) -->$` (Dateinamen als Literal maskieren)
    mit gültigen Feldern gemäß 5f, Schritt 2. Ein beschädigter, doppelter oder versetzter
    Rahmeneintrag blockiert den Abschluss. Gültig ist auch der ältere Rahmen mit Branch oder
    Commit und `snapshot: null`. Nicht den gerade ausgecheckten Branch oder eine ältere

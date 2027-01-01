@@ -301,6 +301,12 @@ func writeBriefingWorkList(b *strings.Builder, label string, order string, kind 
 		if doc.Problem != "" {
 			fmt.Fprintf(b, " — %s", doc.Problem)
 		}
+		if doc.Progress != "" {
+			fmt.Fprintf(b, " — %s", oneLine(doc.Progress))
+		}
+		if doc.WaitReason != "" {
+			fmt.Fprintf(b, " — %s", oneLine(doc.WaitReason))
+		}
 		b.WriteString("\n")
 	}
 	if rest := total - len(list); rest > 0 {
@@ -581,7 +587,7 @@ Gibt aus, was eine Sitzung zu Beginn wissen muss:
     (k-playbook:/docs/handbook/verweisschema.md), keine Pfade;
   - gleich danach die Umgebungsprüfung: Fehler und Warnungen über die
     Umgebung des Projekts (Bereiche kephalaion, baseTools, versionSources,
-    github, models, share, anchor, frontmatter, program), je Eintrag Stufe,
+    github, models, share, anchor, frontmatter, tasks, program), je Eintrag Stufe,
     Bereich, Satz und Abhilfe — dieselbe Liste wie k-playbook health; ohne
     Problem die eine Zeile „Umgebung: keine Probleme“;
   - die Anweisungen auf Abruf, Reviews und Leitlinien — lokal und

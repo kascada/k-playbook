@@ -3,9 +3,10 @@
 Legt aus dem laufenden Gespräch einen neuen Task an: ein Dokument in der Projekt-Collection
 unter `keph:/user/~/tasks/`. Der Entwurf wird gezeigt und erst nach Bestätigung geschrieben.
 Das Argument ist der Kurzname des Tasks; ohne Argument wird er aus dem Thema des Gesprächs
-abgeleitet. Ist das letzte Wort `light` oder verlangt das Gespräch ausdrücklich den schlanken
-Ablauf für diesen Task, bekommt er `rigor: light` und wird ohne Rückfrage zum Entwurf angelegt
-(„Anlegen leicht“, Schritt 2 und 4).
+abgeleitet. Ein abschließendes Wort `run` beauftragt zusätzlich die Ausführung. Davor kann
+`light` stehen; ohne `run` kann `light` am Ende stehen. Der ausdrückliche Wunsch nach dem
+schlanken Ablauf im Gespräch gilt ebenfalls: Der Task bekommt `rigor: light`, wird ohne
+Rückfrage zum Entwurf angelegt und im Hintergrund leicht geprüft.
 
 Produces:
 
@@ -13,7 +14,8 @@ Produces:
   `k_playbook_task_create`, erst nach Bestätigung; bei „Anlegen leicht“ direkt nach einem
   sauberen Trockenlauf, mit `rigor: light` im Frontmatter.
 
-Nichts sonst. Auf die Platte schreibt dieser Command nichts.
+Das Anlegen selbst schreibt nichts auf die Platte. Eine Prüfung oder Ausführung folgt nur
+nach den Regeln in Schritt 6.
 
 ## Schritt 1 — Briefing und Form
 
@@ -29,7 +31,11 @@ Steht `kephalaion.ok` nicht auf `true`, endet der Command hier, wie der Abschnit
 
 ## Schritt 2 — Kurzname und Modus bestimmen
 
-**Wort `light`.** Ist das letzte Wort des Arguments `light` (Groß- und Kleinschreibung
+**Wort `run`.** Nur wenn das letzte Wort des Arguments `run` ist (Groß- und
+Kleinschreibung gleich), nimm es ab und merke `RUN = ja`; sonst `RUN = nein`. Ein `run`
+im Gespräch oder an anderer Stelle im Argument beauftragt hier keinen Lauf.
+
+**Wort `light`.** Ist das letzte verbleibende Wort `light` (Groß- und Kleinschreibung
 gleich), nimm es ab und merke `LIGHT = ja`; der Rest ist das Argument, auch wenn er leer ist.
 Sonst `LIGHT = nein`.
 
@@ -44,6 +50,17 @@ Ablauf für diesen Task. Wörter wie „leicht“ oder „schlank“, die die L�
 leichte Änderung“, „schlank umsetzen“), reichen nicht. Im Zweifel bleibt `LIGHT = nein`; nie
 aus eigenem Ermessen. Was der Schalter bedeutet, steht in `tasks.md` unter „Kopf“, „Schalter
 `rigor`“.
+
+**Aufteilung als Alternative.** Nur bei `LIGHT = nein` vor dem Entwurf anhand des Gesprächs
+und der Regel „Zuschnitt eines Verbunds“ in `tasks.md` prüfen, ob eine Aufteilung sinnvoll
+ist. Nur bei geeignetem Zuschnitt die Aufteilung begründet als Alternative zum gewöhnlichen
+Task anbieten. Erst bei ausdrücklicher Zustimmung zum Vorschlag
+`k-playbook:/commands/k-task-split.md` lesen und dessen Ablauf für einen neuen Verbund mit
+dem ermittelten Kurznamen befolgen. `RUN = ja` nur aus dem ursprünglichen Aufruf übernehmen.
+Der Wechsel zum Split-Entwurf ist keine Zustimmung zum Anwenden: Die Entscheidung über
+den fertigen Verbund fällt erst in Block 1 des Split-Ablaufs. Bei `LIGHT = ja`, ungeeignetem
+Zuschnitt oder Ablehnung unverändert mit dem gewöhnlichen Create-Ablauf fortfahren. Ergibt
+der Split-Entwurf keinen geeigneten Verbund, hier mit Schritt 3 fortfahren.
 
 Die Nummer vergibt `k_playbook_task_create` beim Anlegen in Schritt 5; du zählst nichts und
 gibst keine vor. Im Entwurf steht an ihrer Stelle `<NNN>`.
@@ -85,9 +102,11 @@ die Verstöße gesammelt in der Meldung: arbeite sie ein und rufe erneut auf, be
 Nutzer etwas zeigst.
 
 **`LIGHT = nein`:** Den Entwurf zeigst du dem Nutzer als `rendered`; Warnungen nennst du dazu.
-Frage: „Passt das so, oder soll ich etwas anpassen?“ Warte auf Bestätigung oder Korrekturen,
-bevor du etwas anlegst. Korrekturen arbeitest du in den Rumpf ein und wiederholst den
-Trockenlauf.
+Frage einmal: „Passt das so? Ja / ja, mit Refine im Hintergrund / anpassen.“ Warte auf
+Bestätigung oder Korrekturen, bevor du etwas anlegst. Bei einem schlichten „ja“ startet Create
+kein Refine; die zweite Wahl startet es in Schritt 6. Die Wahl bestimmt nur den Zeitpunkt der
+Prüfung, nicht ob ein angeforderter Run prüft. Korrekturen arbeitest du in den Rumpf ein und
+wiederholst den Trockenlauf.
 
 **`LIGHT = ja` (Anlegen leicht):** keine Frage „Passt das so?“. Ist der Trockenlauf sauber —
 kein `invalid_input` mehr —, folgt direkt Schritt 5; Warnungen halten nicht an, du nennst sie
@@ -116,10 +135,27 @@ Fehlerfälle:
 - `kephalaion_unavailable`: wie Schritt 1 — nichts auf die Platte, Meldung mit
   `kephalaion.message`.
 - `outcome_unknown`: nicht noch einmal anlegen, sondern mit `k_playbook_doc_list` (Sorte
-  `tasks`, `name` = der Kurzname) nachsehen, ob der Task da ist; sonst den Nutzer fragen.
+  `tasks`, `name` = der Kurzname) nachsehen. Nur wenn der neue Task eindeutig zugeordnet
+  und sein aktueller Stand samt Revision gelesen wurde, mit diesem `ref` fortfahren;
+  sonst den Nutzer fragen, ohne Refine oder Run zu starten.
 
-Folge-Command: **`/k-task-refine`** — härtet den angelegten Task vor der Ausführung im
-Critic/Editor-Dialog; ohne Argument nimmt er die eigenen offenen Tasks, die noch kein
-Review-Log tragen — also auch diesen —, mit dem Verweis genau diesen; so liest du das
-Review-Log vor der Ausführung. Jeder Task kann auch direkt mit **`/k-task-run`** laufen: Er geht
-dort ohne Zutun durch das Refine, ein Task mit `rigor: light` durch das leichte.
+## Schritt 6 — Prüfung und gegebenenfalls Run übergeben
+
+Nur nach erfolgreichem Anlegen (oder eindeutig bestätigtem Schreibausgang) und nur für den
+neuen `ref`: Bei der Wahl „mit Refine im Hintergrund“ oder `LIGHT = ja` liest und befolgt der
+Hauptkontext `k-playbook:/commands/_task-create/hintergrund-refine.md`. Ohne diese Wahl und
+bei `LIGHT = nein` startet Create keine Prüfung.
+
+- **Ohne `RUN = ja`:** Nie an Run übergeben, egal wie das Refine ausgeht. Der Nutzer kann
+  später mit `/k-task-refine <ref>` prüfen oder mit `/k-task-run <ref>` ausführen lassen.
+- **Mit `RUN = ja`:** Falls das Hintergrund-Refine gestartet wurde, auf seinen Abschluss
+  und die Freigabe seiner Lease warten. Offene Refine-Rückfragen, ein ungeklärter Schreibstand
+  oder Lease-Verlust halten die Übergabe auf. Nach abgeschlossener Prüfung sowie nach einem
+  abgeschlossenen erfolglosen Hintergrundversuch **ohne offene Rückfragen** gilt derselbe
+  normale Run-Einstieg wie ohne vorgezogene Prüfung.
+
+Dazu als Hauptkontext `k-playbook:/commands/k-task-run.md` lesen und als `/k-task-run <ref>`
+von vorn befolgen, ohne `norefine` und ohne eine Prüfung oder einen Rahmen als bestätigt zu
+unterstellen. Run liest das Ziel neu: Ist es geprüft, prüft er es nicht erneut. Ist es ungeprüft,
+prüft er selbst und fragt erst nach Scheitern seines eigenen Versuchs nach einer Freigabe für
+die gezeigte Revision. Nötige Rahmenbestätigungen bleiben in jedem Fall Pflicht.

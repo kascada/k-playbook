@@ -50,6 +50,8 @@ func Run(ctx context.Context) error {
 	addFeedbackTools(server)
 	addPostTools(server)
 	addDocTools(server)
+	addTaskSplitTool(server)
+	addSplitTools(server)
 	addBriefingTool(server)
 	addHealthTool(server)
 	addGitHubTestTool(server)
@@ -58,6 +60,7 @@ func Run(ctx context.Context) error {
 	addNotifyTool(server)
 	addFindingsTool(server)
 	addLockTool(server)
+	addRefineLeaseTool(server)
 	addMaintainTool(server)
 	addChecksTools(server)
 

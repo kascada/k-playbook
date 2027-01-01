@@ -180,6 +180,10 @@ func TestDocCreateBleibendOffenIstOutcomeUnknown(t *testing.T) {
 func TestDocDoneWiederholungReplayed(t *testing.T) {
 	node := &kephNode{answer: func(n int, call kephCall, w http.ResponseWriter, id int) {
 		if n == 1 {
+			writeKephResult(w, id, false, `{"kind":"document","content":"Ein gewöhnlicher Task.","revision":3}`)
+			return
+		}
+		if n == 2 {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
@@ -190,7 +194,7 @@ func TestDocDoneWiederholungReplayed(t *testing.T) {
 		t.Fatalf("Done: %+v %v", moved, err)
 	}
 	calls := node.recorded()
-	if len(calls) != 2 || calls[0] != calls[1] || calls[0].requestID == "" {
+	if len(calls) != 3 || calls[1] != calls[2] || calls[1].requestID == "" {
 		t.Fatalf("Aufrufe: %+v", calls)
 	}
 }

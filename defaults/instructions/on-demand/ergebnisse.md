@@ -64,7 +64,7 @@ Verzeichnis gelistet wird.
   `Task <NNN>` mit Verweis, `[x] akzeptiert` oder `[x] verworfen`; offen bleibt `[ ]`.
   Die Handlung mit Verweis oder Grund steht zusätzlich im Detailabschnitt des Bündels.
   Die Restzeile `R` bleibt unverändert. Vor Taskanlagen reserviert `/k-remediation` die ganze
-  Ergebnisdatei mit `<!-- k-remediation: reserviert <lauf-id> -->` und einem am Hub bestätigten
+  Ergebnisdatei mit `<!-- k-remediation: reserved <lauf-id> -->` und einem am Hub bestätigten
   `write` mit `base_revision`. Nur dieser laufende Versuch darf Tasks anlegen. Die Zeile
   wird erst gemeinsam mit den Taskverweisen entfernt; bei Abbruch oder unklarem Ausgang
   bleibt sie ohne Ablaufdatum stehen. Ein neuer Lauf legt dann nichts an und entsperrt nicht

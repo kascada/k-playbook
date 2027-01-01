@@ -133,7 +133,7 @@ Reserviere das **ganze Ergebnis**, auch bei Sammeltasks, bevor irgendein Task oh
 angelegt wird. Die Reservierung steht als eigene Zeile am Dokumentende:
 
 ```text
-<!-- k-remediation: reserviert <lauf-id> -->
+<!-- k-remediation: reserved <lauf-id> -->
 ```
 
 Erzeuge für diesen Anlageversuch eine neue zufällige UUID als `lauf-id` (nicht nur User,
@@ -142,7 +142,9 @@ Datum oder Briefing-Sitzung). Merke sie ausschließlich für diesen laufenden Ve
 1. Lies das Ergebnis erneut vollständig. Prüfe Format, unveränderte Bündelinhalte und
    Freigaben sowie die noch offenen Zellen aller geplanten Tasks. Bereits abgehakte Bündel
    erzeugen keinen Task. Änderungen brauchen den erneuten Plan aus Schritt 4.
-2. Steht irgendeine Reservierungszeile im Ergebnis, lege **keinen** Task an, auch nicht bei
+2. Erkenne Reservierungen mit `^<!-- k-remediation: (reserved|reserviert) .+ -->$`:
+   neue englische und alte deutsche Zeilen sperren gleichermaßen; bestehende Dokumente
+   werden nicht umgeschrieben. Steht irgendeine Reservierungszeile im Ergebnis, lege **keinen** Task an, auch nicht bei
    gleichem User oder vermeintlich eigenem Lauf. Melde die Reservierung und beende den Lauf
    ohne Ergebnisänderung. Eine Reservierung läuft niemals automatisch ab; ein abgebrochener
    Lauf bleibt gesperrt. Nicht löschen, übernehmen oder mit einer neuen Kennung umgehen.

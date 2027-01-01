@@ -6,7 +6,7 @@ Advisors. Der Moderator routet zwischen ihnen, entscheidet Deadlocks, wendet akz
 Edits an und hängt ein Review-Log an. Ein finaler Alignment-Check prüft das Ergebnis gegen
 den angegebenen Intent. Für Tasks mit `rigor: light` gibt es einen leichten Modus (unten).
 
-- `/k-task-refine` — die eigenen offenen Tasks, die noch kein Review-Log tragen. Der
+- `/k-task-refine` — die eigenen offenen Tasks ohne subtasks, die noch kein Review-Log tragen. Der
   Hauptkontext teilt sie in Gruppen zusammenhängender Tasks; jede Gruppe prüft ein eigener
   Sub-Agent, alle parallel. Zum Schluss sucht ein Critic Überschneidungen zwischen den
   Gruppen und mit den schon geprüften offenen Tasks.
@@ -61,15 +61,28 @@ ohne Collection prüfen.
 `again` (Groß- und Kleinschreibung gleich), nimm es ab und merke `ERNEUT = ja`; der Rest ist
 das Ziel. Sonst `ERNEUT = nein`.
 
-**Geprüft** heißt allein: Eine Zeile, die mit `## Review-Log` beginnt, steht im Dokument.
-Gezählt wird bei einem Task mit `k_playbook_doc_grep` (`ref`, Muster `^## Review-Log`,
-`count_only`) — dasselbe Muster wie `/k-task-run` —, bei einer Datei auf der Platte
-mit dem Suchwerkzeug. Ob der Task danach geändert oder ausgeführt wurde, spielt keine Rolle.
-Die `revision` aus der Zählung eines Tasks merkst du dir als `REVISION` dieses Tasks.
+**Geprüft** heißt: Eine Zeile beginnt mit `## Review-Log`; bei Tasks muss sie nach dem
+letzten Marker `<!-- k-task-split: split <datei> -->` stehen, falls vorhanden (`<datei>` ist
+der eigene Dateiname). Ältere Review-Logs sind entwertet. Suche bei Tasks beide Muster mit
+`k_playbook_doc_grep` samt Zeilennummern, nicht durch eigene Verbundzählung; bei Dateien auf
+der Platte mit dem Suchwerkzeug. Andere Änderungen oder Ausführungen entwerten das Log
+nicht. Die `revision` der letzten Abfrage merkst du dir als `REVISION` dieses Tasks.
 
 Das Ziel entscheidet:
 
 include: _task/ziel-aufloesen.md
+
+**Verbund gemeinsam prüfen.** Bei `subtasks` im Frontmatter folgt der Hauptkontext
+`k-playbook:/commands/_task-refine/verbund.md` statt der Einzelziel-Prüfung; bei `subtask-of`
+verweist er auf die gemeinsame Prüfung am parent task. Der Verbund bleibt eine volle Gruppe.
+
+**Verbund abgleichen.** Vor dem Start jedes Task-Refine rufe `k_playbook_task_split` mit
+`projectDir: project.dir`, `mode: "check"`, `ref` des Ziels und `dryRun: true` auf. Das
+Programm gleicht `subtasks` und `subtask-of` ab; nicht selbst zählen oder die Zugehörigkeit
+rekonstruieren. Meldet es einen Widerspruch, startet nichts; nenne die betroffenen Dateien
+und den fehlenden Schritt aus der Antwort. Die argumentlose Auswahl (auch mit `ERNEUT = ja`)
+lässt subtasks aus; Nummer, Name und Verweis bleiben gezielt auflösbar. Für Instruction-Dateien
+auf der Platte ist kein Verbundabgleich nötig.
 
 - **Leer, zusätzlich:** Du zählst je Task wie oben und nimmst als Ziele nur die ungeprüften
   (Anzahl 0). Mit `ERNEUT = ja` nimmst du alle. Bleibt keiner übrig, gib aus:
@@ -111,6 +124,13 @@ dann gelten diese Rückfragen, jede mit der Fertig-Meldung vorher:
 Merke die Ziele als `REVIEW_TARGETS`: je Eintrag der `keph:`-Verweis oder der absolute Pfad,
 dazu die Anzeigeform (der Verweis bzw. der projektrelative Pfad), ob es ein Task in der
 Collection oder eine Datei ist, bei einem Task `REVISION` und der Modus.
+
+**Lease vor jedem Task-Refine.** Sobald `REVIEW_TARGETS` feststehen, lies
+`k-playbook:/commands/_task-refine/lease.md` und folge ihm: Der Hauptkontext nimmt für alle
+Task-Ziele gemeinsam die Lease, wartet auf einen laufenden Run oder Refine und liest nach dem
+Nehmen die Ziele neu. Inzwischen geprüfte oder erledigte Arbeit wird übersprungen; erst dann
+werden Modus und Gruppen bestimmt. Für reine Plattendateien entfällt die Lease. Halten,
+`check`, Freigabe und Abbruchwege regelt dasselbe Modul; kein Moderator startet davor.
 
 **Modus je Ziel.** Bevor Gruppen gebildet werden oder der Dialog beginnt, liest du je Task das
 Frontmatter — allein das, nie per Grep über das ganze Dokument: `k_playbook_doc_read` mit

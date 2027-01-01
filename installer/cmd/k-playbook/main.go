@@ -127,6 +127,8 @@ func run(args []string) error {
 		// Ohne Wirt-Pflege wie briefing: die Ausgabe ist
 		// maschinenlesbar und darf keine Meldungen der Startpflege tragen.
 		return runTodo(args[1:])
+	case "split":
+		return runSplit(args[1:], os.Stdin)
 	case "task":
 		// Ohne Wirt-Pflege wie todo: die Ausgabe ist JSON und sonst nichts.
 		return runTask(args[1:])
@@ -211,6 +213,8 @@ func run(args []string) error {
 		// gefragt wurde, und nichts daneben — und sie läuft später aus
 		// Hooks, deren Ausgabe niemand liest.
 		return runNotify(os.Stdout, args[1:])
+	case "refine-lease":
+		return runRefineLease(os.Stdout, args[1:])
 	case "lock":
 		// Ohne Wirt-Pflege wie health: die Ausgabe ist der Stand der Sperre,
 		// als Klartext oder JSON, und ein Skript liest den Exit-Code.
@@ -383,6 +387,9 @@ Unterkommandos:
             --title <titel> --name <kurzname> [--dry-run] [--no-intent],
             Rumpf von stdin. Prüft, nummeriert und schreibt in einem Zug;
             die Ausgabe ist JSON. Ohne Unterbefehl nur die Kurzhilfe.
+  split     Führt den Stand eines Task-Verbunds: k-playbook split status|event
+            [--dir ROOT], jeweils JSON von stdin und JSON auf stdout.
+            status liest; event prüft und protokolliert einen Übergang.
   read      Löst einen Verweis im Präfixschema auf und gibt aus, was
             dahinter steht: k-playbook read <verweis> [--raw] [--json].
             project: eine Datei des Projekts, keph: ein Dokument der
@@ -423,7 +430,7 @@ Unterkommandos:
   health    Nennt Fehler und Warnungen über die Umgebung des Projekts:
             k-playbook health [--json]. Je Eintrag Stufe (error, warning),
             Bereich (kephalaion, baseTools, versionSources, github, models, share,
-            anchor, frontmatter, program), ein Satz und die Abhilfe; alle
+            anchor, frontmatter, tasks, program), ein Satz und die Abhilfe; alle
             auf einmal, nichts wird repariert oder angelegt, kein Token
             oder Wert steht darin. Ohne Problem die eine Zeile
             „Umgebung: keine Probleme“ — derselbe Block wie im Briefing.
@@ -556,6 +563,9 @@ Unterkommandos:
             --force gibt eine Sperre frei, deren Sitzung ohne Freigabe
             endete. Exit-Code 3 bei belegt oder verloren. Dasselbe wie das
             MCP-Werkzeug k_playbook_lock.
+  refine-lease  Refine je Task oder Verbund absichern: acquire|wait mit
+            --target <ref> (wiederholbar); check|release mit --token; status.
+            Dieselben Wartefristen und Exit-Codes wie lock.
   help      Diese Übersicht.
 `)
 }

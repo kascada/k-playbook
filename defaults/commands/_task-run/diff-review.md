@@ -43,6 +43,42 @@ Der Hauptkontext übergibt:
 - entweder den Verweis des wirksamen Rezepts (etwa `k-playbook:/reviews/review-code.md`) —
   dann laufen Teil 1 und Teil 2 — oder die Anweisung „nur Teil 1“.
 
+## Verbundmodus: read-only Rückgabe
+
+Nur die ausdrückliche Eingabe `REVIEW_MODE=controller` aktiviert diesen Modus; ohne
+sie gelten alle folgenden Schritte und Rückgaben unverändert für den Einzel-Task.
+Der Controller übergibt zusätzlich die Verweise aller ursprünglichen und ersetzenden
+subtasks. Maßstab sind deren Beschreibungen zusammen mit dem parent task, jeweils ohne
+Lauf-Abschnitte. Dieser Modus unterstützt `Erstreview` mit Teil 1 und Teil 2; nach einer
+Korrektur prüft der Controller erneut den Gesamtdiff, nicht einen Fix-Diff.
+
+Die folgenden Abweichungen gelten **für das ganze Modul**, auch für Teil 1, Teil 2,
+„Rückgabe“ und „Abbruch“, und ersetzen dort die Schreib- und Rückgabeschritte:
+
+- Keine Dokumentoperation schreibt; insbesondere kein `k_playbook_doc_append`, kein Zählen
+  vor dem Anhängen und keine Revisionsfortschreibung. Allein der Controller schreibt über
+  `k_playbook_split_event` am parent task. Der Review-Sub-Agent ruft auch dieses Werkzeug
+  nicht auf und ändert weder Code noch Dateien.
+- Beide Teile wie beschrieben bilden und prüfen, ihre Abschnitte aber nur als Text für
+  `report` vorbereiten, nicht anhängen. Überschriften, Metadaten, Kürzungsregel, Rezept,
+  vollständiger Diff als Prüfgegenstand und Build-/Testbelege bleiben verbindlich.
+- Statt sämtlicher sonstiger Rückgabeformate genau ein JSON-Objekt ohne Codezaun liefern:
+
+```json
+{"status":"valid","type":"Erstreview","scope":"ab Task-Beginn","base":"<Tree>","head":"<Tree>","report":"<Diff-Abschnitte und Review: Befunde als Markdown>","critical":[],"important":[],"hints":[],"reason":""}
+```
+
+`type`, `scope`, `base` und `head` wiederholen den Auftrag (auch `nur seit Fortsetzung`
+ist als Umfang möglich). Jedes Element der drei Befundlisten ist ein Objekt mit genau
+`location` und `finding` als nichtleeren Strings; Reihenfolge und Inhalt stimmen mit der
+Befundtabelle in `report` überein. Leere Listen heißen keine Befunde. JSON-Zeichen im
+Bericht korrekt escapen. Keine zusätzliche `Revision:`- oder `Foreign-Change:`-Zeile.
+
+Bei jedem Abbruch stattdessen dasselbe Objekt mit `status: "aborted"`, nichtleerem
+`reason`, leerem `report` und leeren Befundlisten zurückgeben; die Auftragsmetadaten
+bleiben erhalten. Das gilt auch bei nicht unterstütztem Auftragstyp oder fehlendem Rezept.
+Ein abgebrochener Lauf ist niemals ein gültiges Review ohne Befunde.
+
 ## Grundsätze
 
 - **Keine Rückfragen.** Der Sub-Agent fragt den Nutzer nicht. Offenes kommt nur über die

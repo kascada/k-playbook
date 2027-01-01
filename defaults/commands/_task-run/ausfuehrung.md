@@ -36,7 +36,7 @@ der nächsten, nicht am Ende des Laufs — hängst du mit `k_playbook_doc_append
 `since_revision` die Fortschrittszeile an, Form nach `tasks.md`:
 
 ```text
-<!-- k-task-run: etappe <n> erledigt <datum> --> <beleg>
+<!-- k-task-run: stage <n> done <datum> --> <beleg>
 ```
 
 Nur so überlebt der Stand einen harten Abbruch: Bricht die Sitzung mitten in Etappe 4 ab,

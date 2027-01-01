@@ -26,16 +26,201 @@ In short:
 - **Header.** Frontmatter with `title`, the value in double quotes (a `"` inside as `\"`), so that every YAML reader gets exactly this text, also with `: ` or ` #` -- unquoted, `: ` makes the frontmatter unreadable and ` #` starts a comment that cuts the title off (task 136; the same rule holds for every free-text value, such as `thema` in findings or `anlass` in documentation orders). The briefing and `k_playbook_doc_list` show the title. A document whose frontmatter Kephalaion cannot read is listed with its file name as title and the node's reason under `problem`; a readable title that looks cut off at ` #` gets a hint there. Nothing is repaired. The state is the location (`done/`) and the marker lines in the body, not a frontmatter field. The only other field is the optional switch `rigor` (next point).
 - **Lean flow (`rigor: light`).** A task may carry `rigor: light` as the second frontmatter line (task 210). It is set only on the explicit wish for the lean flow of this task -- `/k-task-create <short-name> light`, a wish in the conversation such as "ja, mach das in light" in reply to the assistant's offer to create a task, or later `k_playbook_doc_set_field` with `key: rigor` --, never at an assistant's own discretion, and no other command sets or changes it; words like "light" or "lean" that describe the solution do not count. `k_playbook_task_create` (`rigor`, CLI `--rigor light`) accepts only `light` and rejects anything else as `invalid_input`. Without the field, with `full` or with an unknown value the full flow applies, exactly as before; the commands read the field only from the frontmatter, never by grepping the whole document. What the switch changes: `/k-task-create` creates without asking about the draft and shows the created text, `/k-task-refine` runs one Critic round without an Editor -- also when `/k-task-run` sends an unreviewed light task through the review on its own --, and `/k-task-run` skips the fix loop. The lock, the revision chain, the snapshot, the code review with its stop on critical findings, the questions before delegation and the documentation follow-up stay.
 - **Write path.** The whole document is written once, by `k_playbook_task_create`. Afterwards everything is appended with `k_playbook_doc_append`, changed with `k_playbook_doc_replace` or `k_playbook_doc_set_field`, read with `k_playbook_doc_read` (`section`, `lines`) and searched with `k_playbook_doc_grep` -- each with `since_revision`, the revision of the writer's own last write. A `foreign_change` answer means somebody else wrote in between: the command stops and asks the user who continues. The history of a task is its Kephalaion revisions, not Git.
-- **Progress.** A task with `### Etappe N` headings gets one appended line per completed stage, `<!-- k-task-run: etappe <n> erledigt <date> --> <evidence>`; a reset is a line `<!-- k-task-run: fortschritt zurückgesetzt <date> -->`. Per stage the last line after the last reset counts. There is no progress table (task 108).
+- **Marker compatibility.** New `k-task-run` comments use `stage N done`, `progress reset`, `executed`, `closing-frame`, `aborted` and `reopened`; `snapshot` stays unchanged. Readers also accept their old German forms (`etappe N erledigt`, `fortschritt zurückgesetzt`, `ausgeführt`, `abschlussrahmen`, `abgebrochen`, `wieder geöffnet`), including mixed histories, with the same anchoring, task-file binding and section boundaries. Existing documents are not migrated and German headings stay unchanged.
+- **Progress.** A task with `### Etappe N` headings gets one appended line per completed stage, `<!-- k-task-run: stage <n> done <date> --> <evidence>`; a reset is a line `<!-- k-task-run: progress reset <date> -->`. Per stage the last line after the last reset counts. There is no progress table (task 108).
 - **References.** Every reference in a task carries a prefix (`project:/`, `k-playbook:/`, `keph:/`), the intent included; relative links and bare paths are reported, not guessed. What counts as a reference and how an old one is brought up to date is `k-playbook:/instructions/on-demand/verweise-nachziehen.md`; `/k-task-refine` checks it (see [verweisschema.md](verweisschema.md#bringing-references-up-to-date)).
 - **Foreign and completed references.** A command that changes, appends to, moves or changes code on the strength of an existing task accepts only references whose user segment is `~` or the own user; a foreign one is rejected up front with `foreign_user`. Reading and searching (the `/k-remediation` comparison over all users) are exempt. A reference under `done/` leads to the same question as a number that only matches a completed task: `/k-task-run` offers to reopen it, `/k-task-refine` asks whether to review it anyway or stop.
 - **Replica lag.** The node reads from its replica, which trails the hub. The write operations wait for it; `k_playbook_doc_grep` and `k_playbook_doc_read` do not. A read or count right after one's own write that shows a revision **below** one's own last one is the replica lagging -- wait briefly and read again, a few times; only a higher revision, or one that still differs after the retries, counts as `foreign_change`. The same holds for `not_found` right after one's own `k_playbook_doc_done`/`_reopen` under the new reference. Every append whose arrival is later checked by a heading or marker is counted first, and every `outcome_unknown` has a fixed path per operation (re-read, take the revision from that answer, write again only when nothing arrived). The rule stands once, in `tasks.md`, section "Lesen und schreiben".
 
 The interface has no page for tasks: under Workflows it offers the pages Reviews and Todos, and the card "Tasks" of the overview explains the flow without a counter or a link. Tasks are read and worked on through `/k-task-create`, `/k-task-refine` and `/k-task-run` in the assistant.
 
+## Task Bundles (Program Support)
+
+### Runtime State And Completion
+
+`k_playbook_split_status` (`k-playbook split status`) reads the parent runtime
+without writing it. Both CLI operations take a JSON object on stdin; status
+requires `ref` and optionally the current lock `token`. The answer includes
+subtask states and attempts, the ready wave, running writers, path ownership,
+replacement budget and missing completion evidence. The parent document is the
+only runtime store; English `k-task-split: event` JSON comments are written by
+the program, never manually by the controller.
+
+`k_playbook_split_event` (`k-playbook split event`) takes `ref`, `token`,
+`since_revision` and `event`. Event `type` is `started`, `done`, `failed`, `retry`,
+`new-subtask`, `path-assigned`, `decision`, `user-answer`, `frame-confirmed`,
+`review`, `intent` or `accept-critical`. Task-specific events name `subtask`.
+Decisions, user answers and review/Intent evidence carry `message`; user answers
+use `answer: ended|running`. A new subtask supplies `replaces` and a `draft`
+(title, name, body, optional additional paths). Its predecessor edges are inherited.
+The lock token authorizes each write while the lock mutex keeps ownership stable;
+revision conflicts retain the normal document-operation errors. Event and validation
+responses read the refine-lease snapshot under that same mutex, without taking it
+again; ordinary status requests inspect the lease separately.
+
+A start records the lock holder. With the same holder it remains running; with
+a new holder only a proven-dead session process releases ownership without
+consuming an attempt. A live foreign holder blocks starts. An uncertain holder
+(including the shared OpenCode service) needs a recorded user answer. There is
+one retry per subtask; after its failure a repair replaces it (`superseded`),
+inherits its paths and predecessors and receives its successors. The replacement
+limit is the smaller of the original subtask count and five; exhausted budgets
+require the user. Assigned paths stay within the bundle's existing path union.
+A green path check and full validation admit all ready members of the next wave,
+not just its first start. A successor whose predecessor only finished during
+an active wave waits for a new green barrier. A failed subtask remains failed
+regardless of the check result; its successors still wait.
+
+Generic document completion refuses unfinished parents: all children must be
+done or superseded, the final path check and full validation must be green and
+current, the review current with no unaccepted critical findings, and Intent
+reached. Completion moves the listed subtasks (including superseded originals)
+to `done/` with their parent; reopening the parent restores them together.
+Children move first and the parent moves last. After a partial rename failure,
+repeat the same operation on the parent at its original reference: children
+already at the destination are checked and retained, and the remaining moves
+resume without rollback or content writes. Until this completes, the inventory
+continues to block ordinary split operations. Missing children, conflicting
+source and destination documents, invalid membership, or stale completion
+evidence stop the retry without overwriting documents or bypassing checks.
+Changes to specifications, children or the validated Git tree invalidate evidence.
+Validation and path-check event types cannot be submitted as model assertions.
+`refineRunning` reports a live refine lease for the parent. The briefing counts only
+parent tasks for a bundle and includes progress and the waiting reason; children do not
+consume the list limit. Health reports stale refine leases and orphaned subtasks without
+deleting them.
+
+### Wave Paths And Full Validation
+
+`k_playbook_split_validate` (`k-playbook split validate`, JSON on stdin) takes
+`ref`, `token` and `since_revision`. Call after every wave, after all writers have
+stopped, and again after repairs. It checks the confirmed frame checksum and all
+commands before executing any command. A changed frame requires a recorded user
+approval through `frame-confirmed` with `message`; it never silently reconfirms.
+The existing restricted command grammar rejects GitHub deny-pattern matches,
+including chained commands, absolute executable paths and uninspectable wrappers
+such as `env`. This same check runs during split dry runs.
+
+The first start captures a private-index Git tree including dirty and untracked
+files. A new wave starts from the previous green barrier, preserving the overall
+review snapshot. `done` and `failed` supply `changedPaths`, an exact list of changed
+repo-relative files (including deletions). The program compares these claims to
+the wave diff and current path assignments; it does not infer authorship from
+Git. Unclaimed changes, multiple claims, claims without changes and changes
+outside the claiming subtask's ownership make the path check red.
+
+Only a quiet wave with a green path check runs the full command list, in order,
+in `Target repo` resolved from the confirmed frame (the project root by default).
+The execution root must be a Git repository root. Exit codes and durations,
+root and tested tree are recorded in the event; full stdout/stderr stays in
+`.k-playbook/work/split-validation-*.log`. Runtime files in `.k-playbook/work/`
+are excluded from wave trees so logs and locks do not invalidate their own proof.
+Baseline trees are retained under `refs/k-task-split/` for deterministic resumption.
+The real Git index and overall review snapshot remain unchanged. Red commands,
+cancellation or changes during validation leave red evidence and block successors.
+`validationRequired: true` identifies a quiet wave missing current checks. The
+controller checks even the last repair attempt before asking about the budget.
+Retry and replacement require paired path and program evidence recorded after
+the preceding wave's last writer return, even after direct `failed`, with
+identical bytes or on resumption. An unexecuted or cancelled program check does
+not count. After an executed red validation, only wave participants (or their
+replacements) may repair; independent pending subtasks wait for green. Unquoted filename patterns
+(`*`, `?`, `[`) are rejected by the shared command precheck before any command in
+the list runs, including in the split dry run. Quoted and escaped literals remain
+allowed. Review and Intent evidence record the execution root and working-tree
+identifier: revalidation after a file change cannot refresh old evidence; both
+checks must be submitted again for the changed tree.
+Later changes invalidate completion and require validation again. Logs are local,
+not a second runtime state store and not copied into the parent document.
+
+### Creating And Detaching
+
+Use `/k-task-split <short-name>` to draft a new bundle, `/k-task-split <number|task-ref>`
+to convert an existing task, or append `detach` to turn a subtask into an ordinary task.
+A bundle needs at least two independently verifiable parts with separate paths that can
+run in the same wave. Complex or critical work stays in a single task.
+
+`/k-task-create` offers a split only for suitable work and switches to the bundle draft
+only if the user agrees. A declined offer, an unsuitable split or `light` leaves the
+ordinary flow unchanged. The command uses `k_playbook_task_split` (`k-playbook task split`,
+JSON on stdin) to check the draft without writes, then presents the finished proposal in
+Block 1. Agreeing to explore the split does not authorize applying it. After approval
+and a successful apply, group refinement starts in the background. Only a trailing `run`
+requests execution, and it waits for refinement and any outstanding confirmations.
+
+### Controller And Group Refine
+
+Only a `subtasks` frontmatter field selects the controller in `k-task-run`; ordinary
+tasks retain their existing sequential path. Direct child runs are rejected with a
+detach hint. The main context never builds: it takes one shared lock, preflight and
+snapshot, and delegates disjoint ready members in parallel. Each worker reports its
+complete changed paths and runs only confirmed narrow tests. Shared files and resources
+belong to a final child depending on all others.
+
+The parent and its children are refined together under one lease. Only review logs after
+the split count. The group checks overall intent coverage, dependencies, frame and whether
+every wave can pass full validation without future integration work. All questions are
+collected into one numbered Block 2; unresolved questions or a changed frame block execution.
+
+The controller refreshes `k_playbook_split_status` at entry, after every return, after an
+abort and after context compaction before making decisions. New lock ownership is not
+proof that old workers stopped. An unclear previous writer triggers one user question per
+resumption and a `user-answer` event; no starts or full validation until reconciled.
+
+Only the controller writes the parent, through program events. After each quiet wave,
+`k_playbook_split_validate` performs path checks and actual full validation. Red blocks
+later waves. A completed participant of a red wave can be marked failed for budgeted retry;
+a completed member can also be reopened with a reason after a current review. Attempts are
+not reset. Exhausted retries lead to a critic-checked replacement describing all remaining
+work; the original is superseded. Budget exhaustion, uncertain scope, foreign writes,
+lock loss, blocked commands and changed frames require the user.
+
+One common diff and the existing task review cover the whole group. Invalid review is
+repeated; important/critical findings and intent gaps are delegated, then fully revalidated.
+The intent critic runs before completion. Only a fresh finished program status permits
+closing the parent. Task 241 enabled the split entry after all five acceptance cases
+passed in fresh CLI main sessions in both Claude Code and OpenCode; see
+`keph:/docs/manual/measuring-assistant-behaviour.md`.
+
+### Draft Inputs
+
+- `mode: new` takes `title`, `name`, `body` and `subtasks`; each subtask draft has a
+  local `key`, `title`, `name`, `body`, `paths` and `after` (other draft keys).
+- `mode: convert` takes an own open task `ref` and `since_revision`; its identity,
+  Intent, references, completed stages and run history remain. `body` supplies the
+  new `Zu bauen` and `Ausführungskontext` sections. Removing `rigor: light` requires
+  `allowFull: true` after user confirmation.
+- `mode: detach` takes the subtask `ref`, `since_revision` and its confirmed own
+  `intent`. The number and document ID remain; `subtask-` disappears from the name.
+  Dependencies on it are removed, or `detachDependents: true` also detaches its
+  transitive dependents. The remaining parent stays, even with one child.
+- `dryRun: true` returns the complete write plan and dependency waves without
+  writing documents or taking the work-tree lock. `mode: check` only reconciles
+  the own open tasks' parent lists and child pointers.
+
+A parent has a `subtasks` list of file names; children have `subtask-of`, `after`
+and `paths`, all within the same user's task directory. Cycles, foreign
+predecessors and unordered overlapping paths are rejected. Subtasks are omitted
+from unfiltered lists and the briefing, but remain resolvable by number or name.
+They cannot be executed as ordinary tasks; detach them first.
+
+The parent execution frame uses the English keys documented in
+`k-playbook:/commands/_task-run/ausfuehrungskontext.md`. Full validation commands
+are mandatory. Applying a split records the frame checksum and an English split
+marker; review logs before that marker no longer establish a reviewed bundle.
+Appending a review log or runtime section, including its separating blank lines
+and `---`, does not change the confirmed frame. Changes within the frame still
+block starts and validation until explicitly confirmed again.
+
+Applying holds the work-tree lock and writes children before the parent. Detach
+writes the parent first, remaining children next, then renames and updates the
+detached children. No rollback or per-document locks are used. An interrupted
+write may leave a remainder; reconciliation blocks starts and health reports it.
+An uncertain write is read back, never blindly retried.
+
 ## /k-task-create
 
-`/k-task-create [short-name] [light]` creates a task from the current conversation. The command is a hull with the assistant and a text under `k-playbook:/commands/k-task-create.md`.
+`/k-task-create [short-name] [light] [run]` creates a task from the current conversation. The command is a hull with the assistant and a text under `k-playbook:/commands/k-task-create.md`. Only a final `run` requests execution; it is stripped before checking for `light`.
 
 The command:
 
@@ -45,15 +230,49 @@ The command:
 - writes the body, renders the draft with `k_playbook_task_create` and `dryRun: true` (violations of the structure come back at once and are worked in before the user sees anything), shows it with the warnings, and only after confirmation creates the task with the same call without `dryRun`; the answer names the `keph:` reference. There is no empty intermediate document and no second write.
 - creates the task "light" when the last word of the argument is `light` (any case; it is taken off like `norefine` in `/k-task-run`) or the conversation explicitly asks for the lean flow of this task -- the common case is the user answering "ja, mach das in light" to the assistant's offer to create a task. Then it passes `rigor: "light"`, skips the question about the draft and creates the task right after a clean dry run (no `invalid_input` left); afterwards it shows the created text and the warnings, and a later correction goes through `k_playbook_doc_replace`, not a second create. Questions needed before the draft -- an ambiguous reference prefix, whether a task is the last of a series -- are still asked.
 
+The existing draft confirmation offers plain yes, yes with background Refine, or revision of the draft. There is no separate question. A light task starts lean background Refine automatically. Create holds the task's Refine lease from before dispatch until no reviewer can still write; open Refine questions prevent handoff.
+
+With `run`, Create waits for any background review to finish and release the lease, then hands the exact task to the normal Run entry point. Run reads the task again: it skips a completed review and reviews an unreviewed task itself, including after a completed but unsuccessful background attempt with no outstanding question. Only if Run's own review fails does it ask whether to proceed without it. Consent applies to the revision shown and this run only, even if the lock is reacquired; it does not carry over to another revision or replace required execution-context confirmations. Without `run`, no execution starts.
+
 Tasks should be written so that `/k-task-run` can execute them without further chat context.
 
 Substantial work is not split into many small tasks, but structured in one document under `## Zu bauen` as `### Etappe N — Titel`. Split only what is substantively separate: different context, meaningful on its own, verifiable on its own. The reason to split solely because of size does not apply because `/k-task-run` tracks progress per stage.
+
+### Refine And Run Exclusion
+
+Every task refine, ordinary or bundled, takes `k_playbook_refine_lease` before any writer
+or group starts. The initiating main context reserves all targets atomically as one set;
+the program canonicalizes a subtask to its parent. Groups never take their own lease.
+A competing refine or run waits, whichever started first. Run acquisition and lease
+acquisition share atomic arbitration; a separate status check is not sufficient.
+
+After acquisition, including immediate acquisition, the main context reads the targets
+again and skips work completed or newly reviewed in the meantime. An explicit repeat
+applies to the previously seen state, not a review another holder just completed. Rebuild
+groups and modes from the new state, without adding work. Hold the lease through all group
+returns, questions and continuations, check before delegating and after user answers, and
+release on every exit only when all writers have returned. Lost or unknown tokens stop new
+writes and require a user decision, never silent reacquisition. The same rule applies to
+refine invoked by a run; release its lease before acquiring the run lock. This does not
+start background work or a run automatically.
+
+A run only records the user's permission to reopen a completed task during collection.
+It acquires the run lock before moving the document or appending the reopening marker,
+then re-reads the target, including after waiting for a refine. A changed completed target
+needs renewed reopening approval. If the reopened task still needs refine, the run releases
+its lock and clears its token before taking the refine lease; it reacquires and rechecks
+before execution. Its own revision chain continues through reopening and refine.
+
+Approval to execute after a refine fallback is per task and per confirmed document revision,
+not a global `norefine` switch. Lock reacquisition does not repeat refine or the same question
+for that unchanged revision. A different revision invalidates this approval and requires a
+fresh assessment. Explicit `norefine` still skips refine, never exclusion or re-reading.
 
 ## /k-task-refine
 
 `/k-task-refine [ref-or-path] [nochmal]` hardens tasks or instruction files before execution. Without an argument it takes only the own open tasks from the collection (`k_playbook_doc_list` with `compact`, paged by `next.after` when the answer is `truncated`) that carry no review log yet -- a line starting with `## Review-Log`, the same check `/k-task-run` uses. If there are open tasks but none unreviewed, it says so and ends without writing anything. With an argument it takes a `keph:` reference, a task number or -- as before -- an instruction file or directory on disk; if that target already carries a review log, it asks first whether to review it again, unless the call ends in `nochmal`, `erneut` or `again`. The word alone, without a target, takes all own open tasks, reviewed ones included.
 
-Without a target the main context splits the tasks into groups on every run. Two tasks belong together when one names the other as prerequisite, dependency or shared goal, or when both change the same file; a file a task only reads or names as a model does not count, and in doubt tasks count as related. The relation is transitive. The start overview shows the groups with the reason for each group of more than one task. Each group is reviewed by its own subagent, all in parallel; the subagent is the moderator for its tasks, starts Critic and Editor itself and appends the review logs. It never asks the user: it stops and returns the question with its intermediate state, and the main context asks and starts a new subagent that continues from there. Where a subagent cannot start subagents -- OpenCode v2.3.0 with its default settings, measured -- the main context forms the same groups and reviews them itself one after another. When all groups are done, a lean Critic checks once for overlaps between groups and with the already reviewed open tasks (same file, same contract, a required order); its hits appear in the final summary with a one-line recommendation each, without a further review log and without a question.
+Without a target the main context splits the tasks into groups on every run. Two tasks belong together when one names the other as prerequisite, dependency or shared goal, or when both change the same file; a file a task only reads or names as a model does not count, and in doubt tasks count as related. The relation is transitive. The start overview shows the groups with the reason for each group of more than one task. Each group is reviewed by its own subagent, all in parallel; the subagent is the moderator for its tasks, starts Critic and Editor itself and appends the review logs. It never asks the user: it stops and returns the question with its intermediate state, and the main context asks and starts a new subagent that continues from there. Claude Code and OpenCode use this same flow (two levels including MCP verified in Claude Code 2.1.358 and OpenCode v2.7.0, M1, 2026-12-30). Where a client cannot start nested subagents, the general `keine-subagenten` fallback remains: the main context forms the same groups and reviews them itself one after another. When all groups are done, a lean Critic checks once for overlaps between groups and with the already reviewed open tasks (same file, same contract, a required order); its hits appear in the final summary with a one-line recommendation each, without a further review log and without a question.
 
 The command uses a structured Critic/Editor dialogue:
 
@@ -87,6 +306,13 @@ If a task contains `### Etappe` headings, the execution subagent appends a progr
 If a task contains `## Ausführungskontext`, `/k-task-run` evaluates `Target repo`, `Base branch`, `Work branch`, and `PR required`, among other values. The branch/dirty-worktree preflight and, where applicable, PR handoff are then part of the flow.
 
 ### The working-tree lock
+
+Every `acquire` and `wait` supplies `targets`, the run's task references (CLI: repeated
+`--target`), including with `norefine`. A live lease returns `busy`, `reason: refine_running`,
+`target` and `holder`; wait rather than bypassing it or forcing the work-tree lock free.
+After taking the lock, re-read membership, completion and review state before execution.
+If another refine is still needed, release the lock and return to refine first; never
+refine under the run lock. Revision protection still applies once own writing has begun.
 
 At any time at most one `/k-task-run` changes the working tree of a project; a second one
 waits instead of writing in between (task 171). The lock is held and granted by k-playbook
@@ -122,7 +348,8 @@ assistant: what the tool says holds, even against what a session believes about 
   without releasing it, the user frees it with `k-playbook lock release --force`.
 
 The lock protects only the project's own working tree: a task whose `Target repo` lies
-outside the project is not covered. `/k-task-refine`, the release, `/k-docs-code` and a
+outside the project is not covered. Task refine uses its own per-target lease and mutually
+excludes a run on those targets, but does not take this working-tree lock. The release, `/k-docs-code` and a
 briefing line are not part of it yet.
 
 ### Mode refine
@@ -147,14 +374,13 @@ stay.
   `foreign_change` is asked and continued as in `/k-task-refine`. `keine-subagenten`,
   `abgebrochen`, or a missing or malformed return lets that task fall back to the question of
   step 3, with the reason.
-- In OpenCode, `/k-task-run` uses one independent moderator session per group, sequentially,
-  also for the lean mode. The main context keeps waiting while the session makes
-  observable progress; there is no total time or poll-count cap. Ten minutes of active waiting
-  without new progress, or a pending permission request, pauses the run without cancelling the
-  review. To resume, check the same session rather than starting another. A valid `geprüft`
-  result continues the run automatically only after the moderator and its children have finished,
-  write ownership has been returned and the task revisions have been checked. See
-  `k-playbook:/commands/_task-refine/opencode-session.md`.
+- Claude Code and OpenCode use the same group moderator subagent, which starts its own
+  Critic and Editor subagents. Two levels including MCP access were verified in Claude Code
+  2.1.358 and OpenCode v2.7.0 (M1, 2026-12-30; see
+  `keph:/docs/manual/measuring-assistant-behaviour.md`). No independent OpenCode moderator
+  session is created. If a client cannot nest subagents, the general `keine-subagenten`
+  fallback remains: `/k-task-refine` moderates in the main context; `/k-task-run` asks
+  "Ohne Task-Refine" instead of executing an unreviewed task silently.
 - Afterwards the main context reads the intent and the tools again and names a changed tool
   list; the final summary carries one line per reviewed task and a line on the lock.
 
@@ -338,7 +564,7 @@ findings are not always right, and unchecked todos fill the briefing with noise.
 ### Executed but not completed
 
 Together with the success note, the run appends a marker line
-`<!-- k-task-run: ausgeführt <file> -->` carrying the task's own file name. A task with
+`<!-- k-task-run: executed <file> -->` carrying the task's own file name. A task with
 this marker has been executed but not completed: it was stopped at the review question, or a
 session ended between the note and the move to `done/`. A later `/k-task-run` recognizes the
 marker before reading the task, neither reads nor executes it again, and asks:
@@ -364,11 +590,11 @@ executed. All marker lines are listed in `on-demand/tasks.md`, section "Kennzeil
 
 Since task 108 two more marker lines exist:
 
-- `<!-- k-task-run: wieder geöffnet <file> <date> -->` -- appended by the main context after
+- `<!-- k-task-run: reopened <file> <date> -->` -- appended by the main context after
   `k_playbook_doc_reopen`, when a completed task is run again. The marker "ausgeführt" only
   counts after the last such line, so a reopened task is executed again instead of being
   offered for completion.
-- `<!-- k-task-run: abgebrochen <file> -->` -- the head of an aborted run (5e), written like
+- `<!-- k-task-run: aborted <file> -->` -- the head of an aborted run (5e), written like
   "ausgeführt" as the first line after `## Ausführung` and the blank line.
 
 A reader that wants the task without the sections of earlier runs cuts at the last

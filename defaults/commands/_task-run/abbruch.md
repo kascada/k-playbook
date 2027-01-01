@@ -16,7 +16,7 @@ Mit `k_playbook_doc_append` und
 ```text
 ## Ausführung
 
-<!-- k-task-run: abgebrochen <TASK_FILE> -->
+<!-- k-task-run: aborted <TASK_FILE> -->
 **Status:** Teilweise ausgeführt - abgebrochen  
 **Datum:** <now.date>  
 **Abgebrochen bei:** <Schritt oder Etappe aus der Rückgabe>  

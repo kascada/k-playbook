@@ -1,8 +1,8 @@
 ---
-description: Legt aus dem laufenden Gespräch einen neuen Task als Dokument in der Projekt-Collection an (keph:/user/~/tasks/), zeigt den Entwurf vorher und schreibt ihn erst nach Bestätigung; das Argument ist der Kurzname. Mit light als letztem Wort oder auf den ausdrücklichen Wunsch im Gespräch (etwa „ja, mach das in light“) bekommt der Task im Frontmatter rigor = light und wird ohne Rückfrage angelegt, der angelegte Text kommt danach. Dünne Hülle über dem Text k-playbook:/commands/k-task-create.md.
-argument-hint: "[short-name] [light]"
+description: Legt aus dem laufenden Gespräch einen Task an und bietet in der Entwurfsbestätigung Refine im Hintergrund an. Mit light oder auf ausdrücklichen Wunsch wird der Entwurf nicht erfragt und das leichte Refine startet im Hintergrund. Nur ein abschließendes Wort run beauftragt die Ausführung. Dünne Hülle über dem Text k-playbook:/commands/k-task-create.md.
+argument-hint: "[short-name] [light] [run]"
 # model: github-copilot/gpt-5.5
-allowed-tools: [Read, Bash, Glob, Grep, mcp__k-playbook__k_playbook_briefing, mcp__k-playbook__k_playbook_doc_read, mcp__k-playbook__k_playbook_task_create, mcp__k-playbook__k_playbook_doc_list, mcp__k-playbook__k_playbook_doc_replace, mcp__k-playbook__k_playbook_doc_set_field, mcp__kephalaion__read]
+allowed-tools: [Read, Bash, Glob, Grep, Task, Agent, mcp__k-playbook__k_playbook_briefing, mcp__k-playbook__k_playbook_doc_read, mcp__k-playbook__k_playbook_task_create, mcp__k-playbook__k_playbook_task_split, mcp__k-playbook__k_playbook_split_status, mcp__k-playbook__k_playbook_doc_list, mcp__k-playbook__k_playbook_doc_grep, mcp__k-playbook__k_playbook_doc_replace, mcp__k-playbook__k_playbook_doc_set_field, mcp__k-playbook__k_playbook_refine_lease, mcp__k-playbook__k_playbook_notify, mcp__kephalaion__read]
 ---
 
 # k-task-create

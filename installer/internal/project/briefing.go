@@ -342,7 +342,9 @@ type BriefingDoc struct {
 	Updated string `json:"updated,omitempty"`
 	// Problem ist DocListItem.Problem: unlesbares Frontmatter oder ein
 	// vermutlich abgeschnittener Titel; leer, wenn nichts auffiel.
-	Problem string `json:"problem,omitempty"`
+	Problem    string `json:"problem,omitempty"`
+	Progress   string `json:"progress,omitempty"`
+	WaitReason string `json:"waitReason,omitempty"`
 }
 
 // OpenBriefingDocs ist der Zugang zur Collection; austauschbar, damit Tests
@@ -764,7 +766,11 @@ func briefingDocs(ctx context.Context, docs *UserDocs, kind string) ([]BriefingD
 	}
 	items := make([]BriefingDoc, 0, len(list.Items))
 	for _, item := range list.Items {
-		items = append(items, BriefingDoc{Ref: item.Ref, Title: item.Title, Updated: item.Updated, Problem: item.Problem})
+		doc := BriefingDoc{Ref: item.Ref, Title: item.Title, Updated: item.Updated, Problem: item.Problem}
+		if kind == "tasks" {
+			docs.briefingTaskProgress(ctx, &doc)
+		}
+		items = append(items, doc)
 	}
 	return items, nil
 }

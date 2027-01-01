@@ -125,6 +125,16 @@ func TestHilfenNennenDieBereicheDerUmgebungspruefung(t *testing.T) {
 	}
 }
 
+func TestHealthHilfeNenntTaskVerbuendeAlsWarnung(t *testing.T) {
+	var help bytes.Buffer
+	printHealthUsage(&help)
+	text := strings.Join(strings.Fields(help.String()), " ")
+	want := "tasks verwaiste oder inkonsistente subtasks oder nicht prüfbare Task-Verbünde: warning; eine nicht bereite Collection meldet schon kephalaion"
+	if !strings.Contains(text, want) {
+		t.Errorf("health --help beschreibt die Task-Warnung nicht: %s", text)
+	}
+}
+
 // Eine nicht eingetragene Anbindung meldet health als error
 // (healthKephalaion); die Hilfe nannte dafür warning.
 func TestHealthHilfeNenntNichtEingetrageneAnbindungAlsError(t *testing.T) {

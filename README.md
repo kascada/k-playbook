@@ -37,6 +37,11 @@
   and catalogs, plus the tools for review runs. It is registered for
   Claude Code and OpenCode.
 
+Use `/k-task-split` to create a task bundle, split an existing task or detach a subtask.
+`/k-task-create` offers a split only when work can be divided into suitable parallel parts;
+it switches to the bundle draft only if you agree. Ordinary single tasks keep their existing
+workflow. See the [task-flow handbook](defaults/docs/handbook/task-flow.md) for details.
+
 ## Installation
 
 The installation is the binary alone: one `k-playbook` per machine, once on the host and
@@ -173,7 +178,8 @@ read), merges them, writes a checklist `review-triage.md` sorted by priority and
 the project collection under `keph:/results/review/`. It hands off the stored file to
 `/k-remediation`, which checks the bundles against the code, creates tasks after approval,
 and ticks off the result without changing the code. Refine and run new tasks with
-`/k-task-refine` and `/k-task-run`. The legacy completion path requires a verified execution
+`/k-task-refine` and `/k-task-run`, or add `run` at the end of `/k-task-create` to request
+execution after creation. Run reviews unreviewed tasks by default. The legacy completion path requires a verified execution
 section with neither an execution frame nor unknown or malformed run markers. The frame
 signature is recognized even if its namespace is damaged; ordinary HTML notes are allowed.
 Completion then requires explicit consent to use only the recorded review

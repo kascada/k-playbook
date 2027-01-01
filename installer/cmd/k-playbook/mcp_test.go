@@ -326,8 +326,8 @@ func TestStdoutTraegtNurProtokoll(t *testing.T) {
 	responses := decodeResponses(t, stdout, 1, 2, 3)
 
 	tools, ok := result(t, responses[1])["tools"].([]any)
-	if !ok || len(tools) != 52 {
-		t.Fatalf("tools/list meldet nicht genau 52 Werkzeuge: %v", responses[1])
+	if !ok || len(tools) != 57 {
+		t.Fatalf("tools/list meldet nicht genau 57 Werkzeuge: %v", responses[1])
 	}
 	found := map[string]bool{}
 	for _, item := range tools {
@@ -362,6 +362,10 @@ func TestStdoutTraegtNurProtokoll(t *testing.T) {
 		"k_playbook_doc_read",
 		"k_playbook_doc_create",
 		"k_playbook_task_create",
+		"k_playbook_task_split",
+		"k_playbook_split_validate",
+		"k_playbook_split_status",
+		"k_playbook_split_event",
 		"k_playbook_doc_list",
 		"k_playbook_doc_done",
 		"k_playbook_doc_reopen",
@@ -385,6 +389,7 @@ func TestStdoutTraegtNurProtokoll(t *testing.T) {
 		"k_playbook_notify",
 		"k_playbook_findings_check",
 		"k_playbook_lock",
+		"k_playbook_refine_lease",
 		"k_playbook_maintain",
 	} {
 		if !found[name] {
@@ -422,8 +427,8 @@ func TestReviewWerkzeugeUeberMCPProtokoll(t *testing.T) {
 	responses := decodeResponses(t, stdout, 1, 2)
 
 	tools, ok := result(t, responses[1])["tools"].([]any)
-	if !ok || len(tools) != 52 {
-		t.Fatalf("tools/list meldet nicht genau 52 Werkzeuge: %v", responses[1])
+	if !ok || len(tools) != 57 {
+		t.Fatalf("tools/list meldet nicht genau 57 Werkzeuge: %v", responses[1])
 	}
 
 	resultsDir := mcpReviewResultsDir(root)
@@ -579,8 +584,8 @@ func TestProjectDirIstImSchemaOptional(t *testing.T) {
 			t.Errorf("%s: Beschreibung von projectDir beginnt nicht mit „Pflicht.“: %q", name, description)
 		}
 	}
-	if withProjectDir != 52 {
-		t.Errorf("%d Werkzeuge mit projectDir, erwartet 52", withProjectDir)
+	if withProjectDir != 57 {
+		t.Errorf("%d Werkzeuge mit projectDir, erwartet 57", withProjectDir)
 	}
 }
 
@@ -631,8 +636,13 @@ var projectDirCalls = []struct {
 	{name: "k_playbook_doc_read", args: map[string]any{"ref": "k-playbook:/instructions/always/"}},
 	{name: "k_playbook_doc_create", args: map[string]any{"kind": "tasks", "name": "ohne-projectdir"}},
 	{name: "k_playbook_task_create", args: map[string]any{"title": "T", "name": "ohne-projectdir", "body": "Ein Satz.\n"}},
+	{name: "k_playbook_task_split", args: map[string]any{"mode": "check", "dryRun": true}},
+	{name: "k_playbook_split_validate", args: map[string]any{"ref": "keph:/user/~/tasks/001-parent.md", "token": "test-token", "since_revision": 1}},
+	{name: "k_playbook_split_status", args: map[string]any{"ref": "keph:/user/~/tasks/001-parent.md"}},
+	{name: "k_playbook_split_event", args: map[string]any{"ref": "keph:/user/~/tasks/001-parent.md", "token": "test-token", "since_revision": 1, "event": map[string]any{"type": "decision"}}},
 	{name: "k_playbook_findings_check", args: map[string]any{}},
 	{name: "k_playbook_lock", args: map[string]any{"action": "status"}},
+	{name: "k_playbook_refine_lease", args: map[string]any{"action": "status"}},
 	{name: "k_playbook_maintain", args: map[string]any{}},
 }
 

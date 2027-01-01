@@ -340,7 +340,8 @@ then nothing is written and the interface says so.
 | `k_playbook_gui_status` | report the state and the address of the project's interface without changing anything, like `k-playbook gui status` |
 | `k_playbook_findings_check` | the preflight of the finding queue before `/k-befunde-einordnen`: sync the replica, check the rights `read`, `write`, `supersede`, every entry under `queue/findings/` and every finding; under `check` the result `ready`, `problems`, `sync`, `rights`, `total`, `byUser`, `skipped`, `findings`; like `k-playbook findings check --json` ([below](#findings-preflight)) |
 | `k_playbook_notify` | show the user a desktop notification (`title`, `body`, optional `sound`) on the machine the server runs on; `no_channel` when that machine has no way to the user, like `k-playbook notify` |
-| `k_playbook_lock` | the lock of the project's working tree held by `/k-task-run`: `action` `acquire`, `wait`, `check`, `release` or `status`; a token on taking, the holder when busy, `held` or `lost` with a reason on `check`; like `k-playbook lock` ([below](#working-tree-lock)) (task 171) |
+| `k_playbook_refine_lease` | per-target refine reservation: `action` `acquire`, `wait`, `check`, `release` or `status`, `targets` (task references), `token`, `seconds`, `session`, `purpose`, `projectDir`; all targets taken atomically, subtasks canonicalized to their parent; shares holder and token semantics with the working-tree lock and excludes runs on the same targets; like `k-playbook refine-lease` ([below](#refine-leases)) |
+| `k_playbook_lock` | the lock of the project's working tree held by `/k-task-run`: `targets` supplies the run's task references on acquisition and waiting; a live refine lease returns `busy` with `reason: refine_running`, `target` and `holder`; `action` `acquire`, `wait`, `check`, `release` or `status`; a token on taking, the holder when busy, `held` or `lost` with a reason on `check`; like `k-playbook lock` ([below](#working-tree-lock)) (task 171) |
 | `k_playbook_maintain` | the maintenance run of the project without AI, the same function as `k-playbook maintain` (task 207): without `only` the daily program from `maintenance.daily`, `only` picks steps (an empty list is `invalid_input`, an unknown step `invalid_selection`), `dryRun` and `commit` as `--dry-run` and `--commit`; answer `selection`, `steps` (each `step`, `status`, `reason`, `notes`), `failed` and `log` with the progress and the export's output ([below](#maintenance-run)) |
 
 There is deliberately no `k_playbook_review_next_steps` tool yet. The orchestrating command
@@ -2076,7 +2077,8 @@ on a neighbouring `arbeitsbaum.mutex`. One lock per project directory; a run in 
 project does not wait. The file format already carries subject (`arbeitsbaum`), kind
 (`k-task-run`), purpose, holder and token, so later kinds of occupation can build on it.
 
-Input: `projectDir`, `action`, and depending on the action `token`, `seconds` (only `wait`,
+Input: `projectDir`, `action`, `targets` (task references for run `acquire` and `wait`),
+and depending on the action `token`, `seconds` (only `wait`,
 1 to 100, default 90), `force` and `expect` (only `release`), `purpose` and `session` (only
 for display, on `acquire` and `wait`).
 
@@ -2125,10 +2127,38 @@ Error codes: `invalid_input` (missing `projectDir`, unknown `action`, `check` wi
 `project_not_found`, `cancelled` (the client cancelled a running `wait`) and `failed`.
 
 The subcommand `k-playbook lock <action> [--token …] [--seconds …] [--force] [--expect …]
-[--purpose …] [--session …] [--dir …] [--json]` calls the same functions. It has no
+[--target <ref> …] [--purpose …] [--session …] [--dir …] [--json]` calls the same functions.
+Repeat `--target` for each run target. It has no
 long-lived holder process; a lock it takes is always `uncertain`. Exit code 3 for `busy` and
 `lost`. When a session ended without releasing, the user frees the lock with
 `k-playbook lock release --force`.
+
+### Refine Leases
+
+`k_playbook_refine_lease` takes `projectDir`, `action` (`acquire`, `wait`, `check`,
+`release`, `status`), `targets` (a list of `keph:` task references), `token`, `seconds`,
+`session` and `purpose`. The main context takes one reservation for all targets before
+starting any refine group, including for ordinary tasks and refine invoked by a run.
+The program canonicalizes subtasks to their parent and acquires the set atomically.
+Run locks and refine leases arbitrate atomically against each other: whichever gets its
+reservation first works; the other waits. Busy responses name `reason` (`refine_running`
+or `run_running`), `target` and `holder`. Do not emulate this with status then acquire.
+
+Acquisition returns `acquired` and a `token`; `check` returns `held` or `lost`, `release`
+requires the held token, and `status` observes without granting ownership. Holder process,
+orphan detection, safe takeover and token semantics follow the working-tree lock: a living
+holder is protected, certainly orphaned holders may be taken over, uncertain ones are not
+automatically cleared. A document line alone is never proof of a living refine.
+
+After taking, re-read targets and skip newly reviewed or completed work. Keep the token
+through all groups and continuations, check before delegation and after user answers,
+and release on every exit only after all possible writers have returned. Release before
+a subsequent run takes the work-tree lock. Unknown or lost tokens stop writing.
+
+CLI: `k-playbook refine-lease <action> --target <ref> [--target <ref> …] [--token …]
+[--seconds …] [--session …] [--purpose …] [--dir …] [--json]`. The same holder limitations
+as the lock CLI apply. Briefing shows only bundle parents with progress and waiting reason;
+health reports stale leases and orphaned subtasks without deleting them.
 
 ### Project checks
 

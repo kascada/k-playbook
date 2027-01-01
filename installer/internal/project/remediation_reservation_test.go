@@ -30,7 +30,7 @@ func TestRemediationReservationConcurrent(t *testing.T) {
 		go func(id int) {
 			defer wg.Done()
 			<-start
-			content := *before.Content + fmt.Sprintf("<!-- k-remediation: reserviert lauf-%d -->\n", id)
+			content := *before.Content + fmt.Sprintf("<!-- k-remediation: %s lauf-%d -->\n", []string{"reserved", "reserviert"}[id%2], id)
 			if _, err := store.Write(ctx, name, content, before.Revision); err == nil {
 				winners <- id
 			}
@@ -48,7 +48,7 @@ func TestRemediationReservationConcurrent(t *testing.T) {
 	}
 	// Ein abgebrochener Gewinner hält die Sperre; auch frische Leser dürfen
 	// sie nicht ersetzen. Ein alter Leser erhält weiterhin stale_revision.
-	if !strings.Contains(*reserved.Content, "<!-- k-remediation: reserviert ") {
+	if !strings.Contains(*reserved.Content, "<!-- k-remediation: reserved ") && !strings.Contains(*reserved.Content, "<!-- k-remediation: reserviert ") {
 		t.Fatal("Reservierung fehlt nach Abbruch")
 	}
 	if _, err := store.Write(ctx, name, "zweite Reservierung", before.Revision); err == nil {
@@ -63,7 +63,7 @@ func TestRemediationReservationConcurrent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(*after.Content, "[ ]") || strings.Contains(*after.Content, "reserviert") {
+	if strings.Contains(*after.Content, "[ ]") || strings.Contains(*after.Content, "k-remediation:") {
 		t.Fatalf("Freigabe ohne vollständiges Abhaken: %s", *after.Content)
 	}
 }
@@ -71,7 +71,7 @@ func TestRemediationReservationConcurrent(t *testing.T) {
 func TestRemediationReservationCommandContract(t *testing.T) {
 	text := readRepoDefault(t, "commands/k-remediation.md")
 	for _, needle := range []string{
-		"<!-- k-remediation: reserviert <lauf-id> -->",
+		"<!-- k-remediation: reserved <lauf-id> -->",
 		"das **ganze Ergebnis**", "neue zufällige UUID", "base_revision",
 		"Erst die bestätigte erfolgreiche Antwort des Hubs",
 		"Bei `stale_revision` keine", "läuft niemals automatisch ab",

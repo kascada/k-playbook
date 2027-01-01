@@ -1,17 +1,11 @@
 # k-task-run
 
-Führt Tasks aus der Projekt-Collection aus. Ohne Argument die eigenen offenen Tasks in
-Nummernreihenfolge; mit Argument einen `keph:`-Verweis oder eine Tasknummer. Ungeprüfte Tasks
-gehen vorher ungefragt durch `/k-task-refine` (Schritt 3), außer das Wort `norefine` steht
-dahinter oder allein; ein Task mit `rigor: light` wird leicht geprüft und läuft ohne
-Nachbessern (4a).
+Führt eigene offene Tasks ohne subtasks in Nummernreihenfolge aus; mit Argument einen
+`keph:`-Verweis oder eine Tasknummer. Ungeprüfte gehen vorher durch `/k-task-refine` (3),
+außer mit `norefine`; `rigor: light` läuft leicht und ohne Nachbessern (4a).
 
-In einem Projekt ändert zu einer Zeit höchstens ein `/k-task-run` den Arbeitsbaum: Der Lauf
-nimmt vor der ersten Änderung die Sperre bei k-playbook und prüft an festen Stellen nach, ob er
-sie noch hält („Sperre des Arbeitsbaums“).
-
-Der Hauptkontext steuert und fragt; Ausführung, Diff und Code-Review laufen je Task in
-Sub-Agenten, die selbst an den Task anhängen und ein knappes Format zurückgeben.
+Die Arbeitsbaumsperre schützt den Lauf vor parallelen Änderungen anderer Runs.
+Der Hauptkontext steuert; Sub-Agenten führen aus, prüfen Diff und Code und hängen an den Task an.
 
 Produces:
 
@@ -26,12 +20,11 @@ Produces:
 - An jedem ungeprüften Task das `## Review-Log` von `/k-task-refine` (Schritt 3), außer mit
   `norefine`.
 
-**Module.** Sonderfälle und Aufträge an Sub-Agenten stehen in Modulen, Verweisen
-`k-playbook:/commands/_task-run/<datei>.md`, `_task/…` und `_task-refine/…`. Der Hauptkontext
-liest ein Modul mit `k_playbook_doc_read` (`projectDir` = `project.dir`) erst, wenn der
-Fall eintritt — nie vorsorglich —; einem Sub-Agenten, der ein Modul selbst liest, gibt er den Verweis, die Werte
-des Moduls und `_task/sub-agenten.md` (Briefing-Zeile, Lesewege). Eine gleichnamige Datei unter
-`<project.dir>/.k-playbook/commands/` ersetzt ein Modul (Überlagerung nach Dateipfad).
+**Module.** Sonderfälle stehen unter `k-playbook:/commands/_task-run/<datei>.md`,
+`_task/…` und `_task-refine/…`. Nur bei Bedarf mit `k_playbook_doc_read` lesen
+(`projectDir` = `project.dir`). Sub-Agenten erhalten Verweis, Werte und
+`_task/sub-agenten.md` (Briefing, Lesewege). Lokale Module unter `.k-playbook/commands/`
+ersetzen gleichnamige.
 
 ## Schritt 1 — Briefing und Form
 
@@ -78,13 +71,15 @@ außerhalb des Projekts ist durch sie nicht geschützt.
 - **Prüfen.** `check` mit `LOCK_TOKEN` steht an jeder Stelle, die den Arbeitsbaum ändert,
   dort genannt; dazu nach jeder Antwort des Nutzers während Schritt 5, auch nach einer, mit der
   eine unterbrochene Sitzung fortgesetzt wird. `state: held` heißt weiter.
-- **Freigeben** mit `release` und `LOCK_TOKEN` an genau einer Stelle: wenn der Lauf Schritt 5
+- **Freigeben** mit `release` und `LOCK_TOKEN` regulär, wenn der Lauf Schritt 5
   verlässt (5g), also nach 5f.1 des letzten Tasks und vor Schritt 6 — auch nach einem
   Anhalten, Abbruch oder `foreign_change` — und auf jedem Abbruchweg davor, sobald die Sperre
   genommen ist. Bis dahin trägt jeder ausgeführte Task seine Kennzeile „ausgeführt“ oder
   „abgebrochen“ oder liegt unter `done/`. Während einer Rückfrage in Schritt 5 bleibt die
   Sperre gehalten; Schritt 6 und 7 laufen ohne Sperre und ohne `check`. Meldet `release`
-  `lost`, wird das in Schritt 7 genannt, nicht gefragt.
+  `lost`, in Schritt 7 nennen. Ausnahme: „Liste neu prüfen“ gibt vor nötigem Refine frei
+  und löscht `LOCK_TOKEN`; danach neu nehmen und prüfen.
+  Niemals mit eigener Run-Sperre auf Refine warten.
 
 ## Schritt 2 — Tasks sammeln
 
@@ -96,11 +91,17 @@ Das Argument entscheidet:
 
 include: _task/ziel-aufloesen.md
 
-- **Erledigt, zusätzlich:** Sag das und frage, ob er mit `k_playbook_doc_reopen` wieder
-  geöffnet werden soll; sonst Schluss. Bei „ja“ liest der Hauptkontext
-  `k-playbook:/commands/_task-run/wieder-oeffnen.md` und folgt ihm.
-- Verzeichnisse und Dateipfade gibt es als Argument nicht; ein solches Argument ist ein
-  Fehler.
+Vor Refine oder Start: `k_playbook_task_split` (`projectDir: project.dir`, `mode: "check"`,
+`ref` des Ziels, `dryRun: true`). Widerspruch: Stopp, Dateien und fehlenden Schritt melden.
+Nicht selbst zählen. Subtasks sind gezielt auflösbar, laufen einzeln aber erst nach `detach`.
+**Nur `subtasks` im Frontmatter** aktiviert `k-playbook:/commands/_task-run/controller.md`
+statt Schritt 3–6, auch mit `norefine`; `subtask-of` weist direkten Run mit
+`/k-task-split <subtask-ref> detach` ab. Kein Feld: unverändert einzeln weiter.
+
+- **Erledigt:** Wiederöffnen anbieten, sonst Schluss. Bei „ja“ nur `WIEDER_OEFFNEN = ja`
+  und `WIEDER_OEFFNEN_REVISION` vormerken (keine eigene Schreibkette);
+  noch nichts verschieben oder anhängen. Erst „Liste neu prüfen“ in Schritt 5 öffnet geschützt.
+- Verzeichnisse und Dateipfade als Argument sind Fehler.
 
 Je Task merkst du dir `TASK_REF` (der Verweis), `TASK_FILE` (der letzte Pfadteil, etwa
 `014-setup-tts.md`) und `TASK_STEM` (ohne `.md`). Dazu merkst du dir je Task
@@ -132,11 +133,15 @@ Hauptkontext sie erneut.
 
 ## Schritt 3 — Task-Refine-Status prüfen
 
-Prüfe für jeden gesammelten Task mit `k_playbook_doc_grep` (`^## Review-Log`, `count_only`), ob er ein
-`## Review-Log` trägt, und lies seinen `MODUS` (`light` oder `voll`) allein aus dem Frontmatter
-nach `tasks.md`, „Schalter `rigor`“; mehr wird nicht gelesen. Tragen **alle** Tasks eins: weiter.
+Suche mit `k_playbook_doc_grep` nach `^## Review-Log` und dem letzten
+`<!-- k-task-split: split <datei> -->` (eigener Dateiname), mit Zeilennummern. Nur ein Log
+nach diesem Marker gilt als geprüft. Lies `MODUS` (`light` oder `voll`) aus dem Frontmatter
+nach `tasks.md`, „Schalter `rigor`“. Vorgemerkte Ziele unter `done/` bleiben bis Schritt 5
+zurückgestellt; für sie startet hier kein Refine. Sind alle übrigen geprüft oder mit
+passender `OHNE_REFINE_REVISION` freigegeben: weiter.
 
-**Refine.** Mit `REFINE = ja` gehen alle ungeprüften Tasks ungefragt zuerst durch die
+**Refine.** Mit `REFINE = ja` gehen alle ungeprüften, nicht zurückgestellten Tasks ohne
+passende `OHNE_REFINE_REVISION` ungefragt zuerst durch die
 Gruppenprüfung `k-playbook:/commands/_task-refine/gruppen.md`, vor dem Nehmen der Sperre. Der Hauptkontext liest dafür `k-playbook:/commands/_task-run/refine-modus.md` und
 folgt ihm (Fälle, Modus der Gruppe, Zeilen `Refine: …` auch für Schritt 7, erneutes „Intent und
 Tools lesen“); er moderiert nicht selbst.
@@ -144,7 +149,8 @@ Tools lesen“); er moderiert nicht selbst.
 **Mit `norefine`** (`REFINE = nein`) entfällt das Refine ganz, auch die Rückfrage „Ohne
 Task-Refine“; weiter mit Schritt 4.
 
-Fehlt danach einem Task das Review-Log: erst die Fertig-Meldung (`Rückfrage: ohne Task-Refine`),
+Fehlt danach einem nicht zurückgestellten Task ohne passende `OHNE_REFINE_REVISION` das
+Review-Log: erst die Fertig-Meldung (`Rückfrage: ohne Task-Refine`),
 dann liest der Hauptkontext `k-playbook:/commands/_task-run/ohne-refine.md` und fragt einmal wie
 dort, Zurückgefallene mit Grund (`ja`: weiter mit Schritt 4, `nein`: abbrechen,
 `zuerst reviewen`: abbrechen und wörtlich `/k-task-refine <TASK_REF>` je Task nennen).
@@ -172,39 +178,32 @@ Task-Dokument ist nie Teil des Diffs.
 
 ### Sperre nehmen
 
-Vor dem ersten Task, vor der ersten Änderung am Arbeitsbaum — nach Schritt 3, also nach einem
-Refine —, nimmt der Hauptkontext die Sperre: `k_playbook_lock` mit
-`action: acquire`, `purpose` = `/k-task-run <TASK_FILE> [, <TASK_FILE> …]` und `session` = die
-Kennung aus der Zeile `Sitzung:` des Briefings.
+Vor dem ersten Run-Schreiben, auch vor `doc_reopen` und `doc_append`: nach Schritt 3
+`k-playbook:/commands/_task-run/sperre.md`, „Nehmen“, lesen und folgen.
+Bei jedem `acquire` und `wait`: `targets` = alle `TASK_REF` (auch mit `norefine`).
+Die eigene Refine-Lease muss vorher freigegeben sein.
 
-- `acquired`: `LOCK_TOKEN` merken. Nennt die Antwort `takenOver`, sagt der Hauptkontext in
-  einer Zeile, wessen verwaiste Sperre übernommen wurde.
-- Sonst (`busy`): `sperre.md`, Abschnitt „Acquire meldet busy“. Die Wartezeit merkt sich der
-  Hauptkontext für Schritt 7.
-
-**Liste neu prüfen.** Direkt nach dem Nehmen, auch nach dem Warten, liest der Hauptkontext
-`k-playbook:/commands/_task-run/liste-neu-pruefen.md` und folgt ihm: Ein inzwischen erledigter
-oder ausgeführter Task fällt ohne Rückfrage heraus, alles andere bleibt; bei Abweichung der
-eigenen `REVISION` gilt `foreign_change`; eine leere Liste gibt die Sperre frei und endet mit
-der Fertig-Meldung `fertig`.
+**Liste neu prüfen.** Nach jedem Nehmen, auch nach Warten:
+`k-playbook:/commands/_task-run/liste-neu-pruefen.md` lesen und folgen — vorgemerkte
+Wiederöffnung, Auslassen inzwischen erledigter Arbeit, Revisions- und Refine-Prüfung;
+leere Liste: freigeben, Fertig-Meldung `fertig`.
 
 ### Die Tasks
 
-Für jeden Task, **streng nacheinander** (nie parallel — zwei Agenten dürfen nicht zugleich
-Code ändern):
+Je Task **streng nacheinander**, nie gleichzeitig Code ändern:
 
 ### 5a — Lesen und verstehen
 
 Zuerst mit `k_playbook_doc_grep` (mit Zeilennummern, ohne `count_only`) die Kennzeilen
 „ausgeführt“ und „wieder geöffnet“ dieses Tasks samt Codezäunen suchen:
-`^<!-- k-task-run: (ausgeführt <TASK_FILE>|wieder geöffnet <TASK_FILE> [0-9-]+) -->$|^ {0,3}(?:\x60{3,}|~{3,})`,
+`^<!-- k-task-run: ((?:executed|ausgeführt) <TASK_FILE>|(?:reopened|wieder geöffnet) <TASK_FILE> [0-9-]+) -->$|^ {0,3}(?:\x60{3,}|~{3,})`,
 Dateinamen als Literal maskieren. Die Revision der fehlerfreien Antwort ist `REVISION`
-(nach Wieder-Öffnen in Schritt 2 muss sie übereinstimmen). Nur eine vollständige Trefferliste
+(nach Wiederöffnen unter der Sperre muss sie übereinstimmen). Nur eine vollständige Trefferliste
 (`truncated` nicht `true`, `count` entspricht der Zahl gelieferter Treffer) auswerten.
 Bei bestätigter Truncation: Rohlesen und lokale Suche mit dem 5a-Muster nach
 `nicht-abgeschlossen.md`, „Abschnitt und Rahmen nachweisen“, Schritt 2. Paare Zäune wie dort.
 Bei unvollständigen Daten, Widerspruch oder unklarem Zaun weder ausführen noch abschließen.
-Nur Kennzeilen außerhalb der Zäune zählen.
+Nur Kennzeilen außerhalb zählen.
 Die Kennzeile „ausgeführt“ **trifft**, wenn
 eine solche Zeile nach der letzten Zeile „wieder geöffnet“ steht; gibt es keine Zeile
 „wieder geöffnet“, trifft jede.
@@ -219,7 +218,7 @@ Abschluss läuft, beschreibt `abschluss.md`.
 **Trifft sie nicht**, lies den Task bis vor seine ersten Lauf-Abschnitte, geschnitten nach
 `k-playbook:/instructions/on-demand/tasks.md`, „Rumpf und Lauf-Abschnitte“: mit
 `k_playbook_doc_grep` (mit Zeilennummern) `^## Ausführung$` und
-`^<!-- k-task-run: (ausgeführt|abgebrochen) <TASK_FILE> -->$` suchen; der Schnitt ist die
+`^<!-- k-task-run: (executed|ausgeführt|aborted|abgebrochen) <TASK_FILE> -->$` suchen; der Schnitt ist die
 letzte Zeile `## Ausführung` vor der ersten Kennzeile, ohne Kennzeile die erste Zeile
 `## Ausführung`. Dann `k_playbook_doc_read` mit `lines: "1-<zeile vor dem Schnitt>"`, ohne
 Schnitt `lines: "1-"`. Das `## Review-Log` kann übersprungene Punkte und Deadlocks tragen, die
@@ -273,7 +272,7 @@ Nutzer den Task ohne Snapshot aus, läuft er ohne Diff und Review, und Schritt 7
 ### 5c — An den Sub-Agenten delegieren
 
 Vorher `check` der Sperre, dann die Fortschrittszeilen zählen (`k_playbook_doc_grep`,
-`^<!-- k-task-run: etappe [0-9]+ erledigt `, `count_only`) und Anzahl und Revision merken;
+`^<!-- k-task-run: (stage [0-9]+ done|etappe [0-9]+ erledigt) `, `count_only`) und Anzahl und Revision merken;
 die Revision muss `REVISION` sein (Revisionskette, Schritt 1).
 
 Erfasse den Ausgangsrahmen nach `k-playbook:/commands/_task-run/abschluss.md`, Abschnitt
@@ -340,8 +339,8 @@ anhängen:
 ```text
 ## Ausführung
 
-<!-- k-task-run: ausgeführt <TASK_FILE> -->
-<!-- k-task-run: abschlussrahmen <TASK_FILE> <RAHMEN_JSON> -->
+<!-- k-task-run: executed <TASK_FILE> -->
+<!-- k-task-run: closing-frame <TASK_FILE> <RAHMEN_JSON> -->
 **Status:** Erfolgreich ausgeführt  
 **Datum:** <now.date>  
 **Zusammenfassung:** <Zusammenfassung aus der Rückgabe>

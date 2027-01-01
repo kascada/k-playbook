@@ -117,6 +117,7 @@ var ErrInvalidInput = errors.New("ungültige Eingabe")
 // Holder beschreibt, wer die Sperre hält. Session, Client, ClientSession und
 // Purpose sind reine Anzeige; Process entscheidet über „verwaist“.
 type Holder struct {
+	Targets []string `json:"targets,omitempty"`
 	// Session ist die Sitzungskennung aus dem Briefing. Sie wechselt mit
 	// jedem neuen Briefing und taugt deshalb nicht zum Wiedererkennen.
 	Session string `json:"session,omitempty"`
@@ -146,9 +147,11 @@ type event struct {
 // stehen: der Zähler muss weiterlaufen, und die Enden früherer Marken nennen
 // einer Sitzung den Grund ihres Verlusts.
 type fileState struct {
-	Version int    `json:"version"`
-	Subject string `json:"subject"`
-	Kind    string `json:"kind"`
+	Leases  map[string]*fileState `json:"leases,omitempty"`
+	Targets []string              `json:"targets,omitempty"`
+	Version int                   `json:"version"`
+	Subject string                `json:"subject"`
+	Kind    string                `json:"kind"`
 	// Counter ist die Zählnummer der letzten vergebenen Marke.
 	Counter int64 `json:"counter"`
 	// Token ist die gültige Marke; leer heißt frei.
@@ -172,7 +175,8 @@ type HolderView struct {
 
 // Result ist die Antwort aller Aktionen.
 type Result struct {
-	State string `json:"state"`
+	Target string `json:"target,omitempty"`
+	State  string `json:"state"`
 	// Token ist die eigene Marke bei acquired und held.
 	Token  string `json:"token,omitempty"`
 	Number int64  `json:"number,omitempty"`
@@ -231,6 +235,21 @@ func (lock *Lock) mutexPath() string { return filepath.Join(lock.Dir(), SubjectW
 func (lock *Lock) Acquire(token string, holder Holder) (Result, error) {
 	var result Result
 	err := lock.update(true, func(state *fileState, exists bool) (bool, error) {
+		if state.Token == token && token != "" && len(holder.Targets) == 0 && state.Holder != nil {
+			holder.Targets = state.Holder.Targets
+		}
+		for _, lease := range state.Leases {
+			if lease.Token != "" && (len(holder.Targets) == 0 || targetsOverlap(holder.Targets, lease.Targets)) {
+				view := lock.view(lease)
+				if view.Orphaned != OrphanedYes {
+					result = Result{State: StateBusy, Reason: "refine_running", Target: firstOverlap(holder.Targets, lease.Targets), Holder: &view}
+					if result.Target == "" && len(lease.Targets) > 0 {
+						result.Target = lease.Targets[0]
+					}
+					return false, nil
+				}
+			}
+		}
 		if state.Token != "" {
 			if token != "" && token == state.Token {
 				state.Holder = mergeHolder(state.Holder, holder)
@@ -244,6 +263,11 @@ func (lock *Lock) Acquire(token string, holder Holder) (Result, error) {
 			}
 			result.TakenOver = &view
 			lock.end(state, ReasonTakenOver, &holder)
+		}
+		for _, lease := range state.Leases {
+			if lease.Token != "" && (len(holder.Targets) == 0 || targetsOverlap(holder.Targets, lease.Targets)) {
+				lock.end(lease, ReasonTakenOver, &holder)
+			}
 		}
 		newToken, err := lock.issue(state, holder)
 		if err != nil {
@@ -436,6 +460,9 @@ func (lock *Lock) view(state *fileState) HolderView {
 func mergeHolder(old *Holder, next Holder) *Holder {
 	merged := next
 	if old != nil {
+		if len(merged.Targets) == 0 {
+			merged.Targets = append([]string(nil), old.Targets...)
+		}
 		if merged.Session == "" {
 			merged.Session = old.Session
 		}

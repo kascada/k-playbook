@@ -152,6 +152,9 @@ Die Bereiche heute:
                   und ist weder versioniert noch ignoriert: warning
   frontmatter     je Command oder Skill, dessen Frontmatter kein gültiges
                   YAML ist: error
+  tasks           verwaiste oder inkonsistente subtasks oder nicht prüfbare
+                  Task-Verbünde: warning; eine nicht bereite Collection
+                  meldet schon kephalaion
   program         das Programm ist älter als das neueste Release: warning
 
 Ohne --json der Klartext: ohne Problem die Zeile „Umgebung: keine Probleme“,

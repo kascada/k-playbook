@@ -41,9 +41,9 @@ The four docs commands are each one core plus modules (task 180), every resolved
 | `/k-audit` | Create or continue a complete audit sweep through MCP and triage after the merge — **temporarily unavailable** while the results storage moves; the command only says so | [`review-runs.md`](./review-runs.md) |
 | `/k-remediation` | Go through one report under `keph:/results/review/`, create tasks after approval, and tick off the bundles without editing code | [`code-review.md`](./code-review.md) |
 | **Task flow** | | |
-| `/k-task-create` | Create a task from the conversation context in one step with `k_playbook_task_create` (dry run for the draft, then the real call); `/k-task-create [short-name] light` -- or an explicit wish in the conversation, such as answering "ja, mach das in light" to the assistant's offer to create a task -- creates it with `rigor: light` without asking about the draft and shows the created text afterwards | [`task-flow.md`](./task-flow.md) |
-| `/k-task-refine` | Harden task files before execution through a Critic/Editor dialogue; without an argument only unreviewed tasks, in groups of related tasks reviewed in parallel subagents, followed by an overlap check; asks before reviewing an already reviewed target unless `nochmal` follows; a task with `rigor: light` is reviewed in the lean mode (one Critic round, no Editor, no alignment check, short review log) | [`task-flow.md`](./task-flow.md) |
-| `/k-task-run` | Execute task files sequentially; execution and code review run in subagents, a critical finding stops the run, unfixed findings are offered as todos at the end. Takes the working-tree lock of the project before the first change and waits while another run holds it; unreviewed tasks go through `/k-task-refine` first without a question, a task with `rigor: light` in the lean mode, and the word `norefine` turns that off (the old word `refine` is accepted and changes nothing); a light task skips the fix loop, and the intent check is skipped only when every task of the run is light | [`task-flow.md`](./task-flow.md) |
+| `/k-task-create` | Create a task from the conversation (`[short-name] [light] [run]`). The draft confirmation offers background review; `light` skips draft confirmation and starts a lean background review automatically. Only a final `run` requests execution, after any background review has ended and its lease has been released | [`task-flow.md`](./task-flow.md) |
+| `/k-task-refine` | Harden task files before execution through a Critic/Editor dialogue; the main context holds a per-target refine lease, waits for a competing run/refine and re-reads targets before starting, skipping newly reviewed or completed work; without an argument only unreviewed tasks, in groups of related tasks reviewed in parallel moderator subagents in both Claude Code and OpenCode, followed by an overlap check (general fallback when nesting is unavailable); asks before reviewing an already reviewed target unless `nochmal` follows; a task with `rigor: light` is reviewed in the lean mode (one Critic round, no Editor, no alignment check, short review log) | [`task-flow.md`](./task-flow.md) |
+| `/k-task-run` | Execute task files sequentially; execution and code review run in subagents, a critical finding stops the run, unfixed findings are offered as todos at the end. Takes the working-tree lock of the project before the first change and supplies its task targets and waits while another run holds it or a target has a live refine lease, then re-reads current state; unreviewed tasks go through `/k-task-refine` first without a question, a task with `rigor: light` in the lean mode, and the word `norefine` turns that off (the old word `refine` is accepted and changes nothing); a light task skips the fix loop, and the intent check is skipped only when every task of the run is light | [`task-flow.md`](./task-flow.md) |
 | `/k-todo` | List, add, edit, complete, and delete the project todos through `k-playbook todo` | |
 | `/k-feedback` | Show the reports of the own collection -- bugs and wishes someone else is to handle -- sorted by urgency, with the count of open reports per other readable collection below; with a text send a report after confirmation to the target collection of the project that is to handle it -- given as `<hub>:<collection>` before the text or asked for (readable collections from `whoami`, the own one, free input; no silent default) --, to the own collection directly, to another through the outbox; with `done`, `ablehnen`, `annehmen` or `offen` and a number change its status | through `k_playbook_feedback_*` or `k-playbook feedback`, never by reading `feedback/` directly; hull in `share/commands/`, text read as `k-playbook:/commands/k-feedback.md` (task 198, target collection since task 222); contract in [`mcp.md`](./mcp.md#feedback-contract) |
 | `/k-post` | Show the own post: name the number of new messages, show them only on request, then ask per message whether to file or delete it; `alle` adds the filed ones, `ausgang` shows what waits in the own outbox; `<user> [<hub>:<collection>] [text]` sends a message after confirmation -- to the own collection directly into the recipient's inbox, to another through the outbox `keph:/queue/post/` | through `k_playbook_post_*` or `k-playbook post`, never by reading inbox or outbox directly; an inbox is visible to everyone who may read the collection; filing or deleting a delivered message needs `read` and `supersede`, sending into another user's inbox `read` and `write`; hull in `share/commands/`, text read as `k-playbook:/commands/k-post.md` (task 222); contract in [`mcp.md`](./mcp.md#post-contract) |
@@ -83,10 +83,49 @@ When `/k-remediation` creates tasks, they belong in the normal task flow: first 
 ```
 
 Tasks arise directly from the conversation or from `/k-remediation`. In both cases, they are reviewed before execution.
+Run comments and remediation reservations are now written in English; readers retain German-marker compatibility, including mixed histories, without migrating stored documents. Headings remain unchanged; see the marker contract in [`task-flow.md`](./task-flow.md).
 
 ## Where commands find their targets
 
 No command reads or guesses a path. Every target is a `keph:` reference into the project collection or lies under `.k-playbook/` in the project root, the directory holding `.k-playbook/K-PLAYBOOK.yaml`:
+
+The runtime tools `k_playbook_split_status` and `k_playbook_split_event` (CLI
+`k-playbook split status|event`, JSON on stdin) read and advance a parent's
+program-owned event log. Status reports states, attempts, ready/running tasks,
+path ownership, replacement budget and missing completion evidence; events
+require the work-tree lock token and `since_revision`. A new holder cannot
+assume that previous writers ended. Completion of a parent is blocked until
+current validation, review and Intent evidence are present; validation cannot
+be claimed through a free-form event. See [task-flow.md](task-flow.md#runtime-state-and-completion)
+for the event payloads and staged lease support.
+`k_playbook_split_validate` (`k-playbook split validate`) takes `ref`, `token` and
+`since_revision`, checks each quiet wave against `changedPaths` from subtask
+returns and runs the confirmed full validation commands itself. The event records
+exit codes, duration, tested Git tree and a local log path under `.k-playbook/work/`.
+Changed frames require recorded user confirmation. Status reports `validationRequired`
+when a quiet wave needs a fresh check, even after direct `failed` with unchanged
+bytes. Retry and replacement require the preceding wave's path check and executed
+program validation; a current red result permits targeted repair, not another
+regular wave. Green does not mark a failed subtask done or release its successors. The shared dry-run/execution precheck rejects unquoted
+filename expansion before running any command. Review and Intent evidence are tied
+to the working tree, so revalidation after changes requires fresh checks.
+See [wave validation](task-flow.md#wave-paths-and-full-validation).
+
+`/k-task-split <short-name>` drafts a new bundle, `/k-task-split <number|task-ref>`
+converts an existing task, and `/k-task-split <number|task-ref> detach` turns a subtask
+into an ordinary task. The shipped hull reads `k-playbook:/commands/k-task-split.md`.
+`/k-task-create` offers a split only for suitable work and switches to the bundle draft
+only if the user agrees. That agreement does not replace confirmation of the finished
+bundle in Block 1. Without a suitable split, after a declined offer, or with `light`,
+Create follows its existing single-task path.
+
+The program tool `k_playbook_task_split` (CLI `k-playbook task split`, JSON on stdin)
+also supports read-only reconciliation (`mode: check`). `dryRun: true` plans without
+writes; apply holds the work-tree lock. Only `subtasks` selects the controller; direct
+child runs are rejected, and ordinary tasks keep their existing path. The controller
+refreshes program status after returns and compaction, delegates ready waves, validates
+each through the program and performs one common review plus an intent check before
+closing. See [task bundles](./task-flow.md#task-bundles-program-support).
 
 | Command | writes to |
 |---|---|

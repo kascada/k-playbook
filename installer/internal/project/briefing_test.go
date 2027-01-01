@@ -971,6 +971,7 @@ func briefingRefs(entries []BriefingEntry) []string {
 // Einträge sortiert; ein Fehler macht ok falsch. health bewertet und nennt
 // Abhilfen; die Rohwerte dazu liefert der Teilabruf environment.
 func TestBriefingTraegtHealth(t *testing.T) {
+	stubHealthTaskSplit(t, func(context.Context, string) error { return nil })
 	root := newBriefingProject(t)
 	stubBriefingDocs(t, unavailableDocs)
 	t.Setenv("GH_TOKEN", "")

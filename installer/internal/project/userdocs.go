@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/kascada/k-playbook/installer/internal/inventory"
 	"github.com/kascada/k-playbook/installer/internal/kephalaion"
 )
@@ -333,9 +335,11 @@ type UserDocs struct {
 	kinds []DocKind
 	// areas sind die Bereiche außerhalb der Sorten, die die
 	// Änderungsoperationen erreichen (docedit.go); immer DocEditAreas.
-	areas []DocEditArea
-	store DocStore
-	user  string
+	areas              []DocEditArea
+	store              DocStore
+	user               string
+	splitProjectDir    string
+	splitRefineRunning *bool // Lease-Snapshot nur innerhalb von WithHeldRefine.
 }
 
 // NewUserDocs baut den Zugang. user ist kephalaion.user, nicht der Account.
@@ -363,7 +367,11 @@ func OpenUserDocs(projectDir string) (*UserDocs, error) {
 	if err != nil {
 		return nil, err
 	}
-	return NewUserDocs(DocKinds, client, user)
+	docs, err := NewUserDocs(DocKinds, client, user)
+	if err == nil {
+		docs.splitProjectDir = projectDir
+	}
+	return docs, err
 }
 
 // KephDocStore sind die Aufrufe an Kephalaion, die keph:-Verweise brauchen.
@@ -890,6 +898,27 @@ func (u *UserDocs) List(ctx context.Context, opts DocListOptions) (DocList, erro
 		if nameFilter != "" && !strings.Contains(strings.ToLower(m.file), nameFilter) {
 			continue
 		}
+		if kind.Kind == "tasks" && opts.Number == 0 && opts.Name == "" {
+			_, subtask := entry.Frontmatter["subtask-of"]
+			if !subtask && entry.FrontmatterError == "" {
+				// Manche Stores liefern im List-Ergebnis nur den Titel.
+				read, err := u.store.Read(ctx, entry.Name)
+				if err != nil {
+					return DocList{}, kephError(err)
+				}
+				if read.Content != nil {
+					if block, ok := inventory.FrontmatterBlock([]byte(*read.Content)); ok {
+						var header map[string]any
+						if yaml.Unmarshal([]byte(block), &header) == nil {
+							_, subtask = header["subtask-of"]
+						}
+					}
+				}
+			}
+			if subtask {
+				continue
+			}
+		}
 		item := DocListItem{Ref: DocSchemeKeph + ":/" + entry.Name, Title: m.file, User: m.user, Done: m.done, compact: opts.Compact}
 		titled := false
 		if title, ok := entry.Frontmatter["title"].(string); ok && strings.TrimSpace(title) != "" {
@@ -1004,6 +1033,7 @@ type DocMoved struct {
 
 // Done verschiebt ein eigenes Dokument aus der Ablage nach done/.
 func (u *UserDocs) Done(ctx context.Context, ref string) (DocMoved, error) {
+
 	return u.move(ctx, ref, true)
 }
 
@@ -1050,6 +1080,24 @@ func (u *UserDocs) move(ctx context.Context, raw string, toDone bool) (DocMoved,
 		from, to = dir+"/"+m.file, dir+"/"+docDoneDir+"/"+m.file
 	default:
 		from, to = dir+"/"+docDoneDir+"/"+m.file, dir+"/"+m.file
+	}
+	if kind.Kind == TaskKindName {
+		read, readErr := u.store.Read(ctx, from)
+		if readErr != nil {
+			return DocMoved{}, kephError(readErr)
+		}
+		if read.Content != nil && (strings.HasPrefix(*read.Content, "---\n") || strings.HasPrefix(*read.Content, "---\r\n")) {
+			header, headerErr := ParseSplitTaskHeader(*read.Content)
+			if headerErr != nil {
+				return DocMoved{}, headerErr
+			}
+			if header.HasSubtasks {
+				parent := splitStored{content: *read.Content, revision: read.Revision, header: header}
+				if err := u.moveSplitChildren(ctx, dir, m.file, parent, toDone); err != nil {
+					return DocMoved{}, err
+				}
+			}
+		}
 	}
 	doc, err := u.store.Rename(ctx, from, to)
 	if err != nil {

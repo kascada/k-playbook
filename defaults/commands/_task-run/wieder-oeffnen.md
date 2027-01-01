@@ -1,19 +1,22 @@
 ---
 title: Erledigten Task wieder öffnen
-description: Modul für /k-task-run, vom Hauptkontext gelesen in Schritt 2, wenn der Nutzer einen Task unter done/ wieder öffnen lässt — k_playbook_doc_reopen, die Kennzeile „wieder geöffnet“ und der Umgang mit dem Replica-Nachlauf.
+description: Modul für /k-task-run, vom Hauptkontext unter der Run-Sperre gelesen, wenn ein in Schritt 2 vorgemerktes Wiederöffnen nach der Neuprüfung noch ansteht — k_playbook_doc_reopen, die Kennzeile „wieder geöffnet“ und Replica-Nachlauf.
 ---
 
 # Erledigten Task wieder öffnen
 
-Dieses Modul liest der Hauptkontext von `/k-task-run` in Schritt 2, nachdem der Nutzer das
-Wieder-Öffnen eines Tasks unter `done/` bejaht hat.
+Dieses Modul liest der Hauptkontext von `/k-task-run` erst bei „Liste neu prüfen“ in
+Schritt 5 unter der Run-Sperre: Der Nutzer hat das Wiederöffnen bejaht und der aktuelle
+Zustand wurde nach dem Nehmen, auch nach dem Warten, erneut bewertet. Schritt 2 merkt nur vor.
 
+Vor `k_playbook_doc_reopen` und vor dem anschließenden Anhängen jeweils `check` mit
+`LOCK_TOKEN`; nur `held` erlaubt das Schreiben. Bei Verlust gilt `sperre.md`, nichts schreiben.
 Rufe `k_playbook_doc_reopen`. Nach dem Wieder-Öffnen gelten der Verweis und die `revision` aus
 der Antwort als `TASK_REF` und `REVISION`. Dann mit `k_playbook_doc_append` und
 `since_revision: REVISION` die Kennzeile anhängen (vorher gezählt, Revisionskette im Command):
 
 ```text
-<!-- k-task-run: wieder geöffnet <TASK_FILE> <now.date> -->
+<!-- k-task-run: reopened <TASK_FILE> <now.date> -->
 ```
 
 Ihre Revision ist das neue `REVISION`. Ab dieser Zeile zählt eine frühere Kennzeile

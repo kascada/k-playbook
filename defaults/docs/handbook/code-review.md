@@ -234,7 +234,8 @@ target, branches and PR requirement under `## Ausführungskontext`. See
 [`k-playbook-format.md`](./k-playbook-format.md#remediation) for the settings it reads.
 
 Anchor lookup alone cannot prevent concurrent creation. Before creating tasks, the command
-reserves the entire report with `<!-- k-remediation: reserviert <run-id> -->`, using a fresh
+reserves the entire report with `<!-- k-remediation: reserved <run-id> -->`. Readers treat
+both `reserved` and the old `reserviert` form as reservations without migrating documents, using a fresh
 UUID and a hub-confirmed revision-checked write. Only that live attempt may create tasks;
 a competing or restarted attempt stops. The reservation is removed atomically with recording
 all created task links. It never expires: crashes, unknown outcomes and unresolved errors

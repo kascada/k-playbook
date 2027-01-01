@@ -1731,17 +1731,41 @@ func TestShareKTaskRefineHuelleNurUngepruefte(t *testing.T) {
 		t.Errorf("description mit „: “ oder „ #“: %q", description)
 	}
 
+	// Der Split entwertet ältere Logs; eine bloße Zählung aller Logs reicht
+	// deshalb nicht mehr als Nachweis für ein geprüftes Ziel.
+	core := readRepoDefault(t, "commands/k-task-refine.md")
+	_, status, ok := strings.Cut(core, "**Geprüft**")
+	if !ok {
+		t.Fatal("k-task-refine.md ohne Definition des Prüfstatus")
+	}
+	status, _, ok = strings.Cut(status, "Das Ziel entscheidet:")
+	if !ok {
+		t.Fatal("k-task-refine.md ohne Grenze nach dem Prüfstatus")
+	}
+	for _, want := range []string{
+		"Eine Zeile beginnt mit `## Review-Log`; bei Tasks muss sie nach dem\nletzten Marker",
+		"`<!-- k-task-split: split <datei> -->` stehen, falls vorhanden",
+		"`<datei>` ist\nder eigene Dateiname",
+		"Ältere Review-Logs sind entwertet",
+		"beide Muster mit\n`k_playbook_doc_grep` samt Zeilennummern",
+		"Andere Änderungen oder Ausführungen entwerten das Log\nnicht",
+		"`revision` der letzten Abfrage",
+	} {
+		if !strings.Contains(status, want) {
+			t.Errorf("Prüfstatus in k-task-refine.md ohne %q", want)
+		}
+	}
+
 	// Seit Task 176 liegen die Textstellen im Kern oder in einem Modul.
 	text := taskCommandBuendel(t, "k-task-refine.md", "_task", "_task-refine")
 	for _, want := range []string{
-		"Muster `^## Review-Log`",
 		"`nochmal`, `erneut` oder\n`again`",
 		"Alle <n> offenen Tasks sind schon geprüft.",
 		"`Rückfrage: schon geprüft`",
 		"Ergebnis: geprüft | rückfrage | abgebrochen | keine-subagenten",
 		"`Foreign-Change: <revision> <updatedBy> <updatedAt>`",
 		"`Zwischenstand:`",
-		"Werkzeug `subagent`",
+		"Beide Clients\nfolgen demselben Lauf je Gruppe.",
 		"Überschneidung: <nr> + <nr> — <was> — Empfehlung:",
 		"Überschneidungen: keine",
 		"Folge-Command: **`/k-task-run`**",
@@ -1870,7 +1894,7 @@ func TestKTaskRunSperreUndRefine(t *testing.T) {
 	text := readRepoDefault(t, "commands/k-task-run.md")
 	bundle := taskCommandBuendel(t, "k-task-run.md", "_task-run")
 	for _, want := range []string{"## Sperre des Arbeitsbaums", "`LOCK_TOKEN`", "**Wort `norefine`.**",
-		"Standard ist `REFINE = ja`.", "`SCHON_AUSGEFUEHRT`", "**Refine.** Mit `REFINE = ja` gehen alle ungeprüften Tasks",
+		"Standard ist `REFINE = ja`.", "`SCHON_AUSGEFUEHRT`", "**Refine.** Mit `REFINE = ja` gehen alle ungeprüften, nicht zurückgestellten Tasks",
 		"**Mit `norefine`** (`REFINE = nein`) entfällt das Refine ganz", "### Sperre nehmen", "**Liste neu prüfen.**",
 		"`Rückfrage: Sperre unsicher`", "`Rückfrage: Sperre verloren`", "`Rückfrage: Marke unbekannt`",
 		"k-playbook lock release --force", "Sperre:        sofort genommen",
@@ -1920,7 +1944,7 @@ func TestKTaskRunAbschlussrahmenUndPflichtdiff(t *testing.T) {
 	const status = "**Status nach Review:** abgeschlossen vom Nutzer"
 
 	for _, tc := range []struct{ text, want string }{
-		{run, "<!-- k-task-run: ausgeführt <TASK_FILE> -->\n<!-- k-task-run: abschlussrahmen <TASK_FILE> <RAHMEN_JSON> -->"},
+		{run, "<!-- k-task-run: executed <TASK_FILE> -->\n<!-- k-task-run: closing-frame <TASK_FILE> <RAHMEN_JSON> -->"},
 		{spaeter, "Der einzige erlaubte Rahmen steht unmittelbar nach `ZEILE`"},
 		{spaeter, "Nicht den gerade ausgecheckten Branch oder eine ältere\n   Kennzeile übernehmen"},
 		{abschluss, "Zwei Branches mit demselben Commit oder Tree gelten nicht als gleich"},
@@ -1970,7 +1994,7 @@ func TestKTaskRunAbschlussrahmenKompatibilitaet(t *testing.T) {
 		requireOrder(abschluss, "Beim Alt-Abschluss ergänze", "kein geprüfter Endstand", "1. `k_playbook_doc_done`", "Beim Alt-Abschluss und bei einem\n   Rahmen ohne Git entfällt dieser Schritt vollständig")
 	})
 	t.Run("detached_commit_only_during_execution", func(t *testing.T) {
-		requireOrder(run, "„Abschlussrahmen erfassen“", "Warte, bis der Sub-Agent fertig ist", "**1. Etappen prüfen.**", "„Abschlussrahmen nach Ausführung speichern“", "<!-- k-task-run: abschlussrahmen", "**3. Rezept bestimmen")
+		requireOrder(run, "„Abschlussrahmen erfassen“", "Warte, bis der Sub-Agent fertig ist", "**1. Etappen prüfen.**", "„Abschlussrahmen nach Ausführung speichern“", "<!-- k-task-run: closing-frame", "**3. Rezept bestimmen")
 		requireOrder(abschluss, "## Abschlussrahmen nach Ausführung speichern", "`git merge-base\n--is-ancestor <HEAD-vorher> <HEAD-nachher>`", "Speichere den bestätigten **Nachstand**", "ein späterer detached Commit ist\neine Abweichung", "## Abschlussrahmen prüfen", "exakt mit `headKind` und `head`")
 		requireOrder(fix, "bestätigten Rahmen aus 5f, Schritt 2", "dem bestätigten Rahmen und `FIX_BEFUNDE`")
 	})

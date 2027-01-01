@@ -19,6 +19,7 @@ import (
 // lockUsage ist die Hilfe des Unterkommandos.
 const lockUsage = `k-playbook lock <aktion> [--token <marke>] [--seconds <n>] [--force] [--expect <nummer>]
                 [--purpose <text>] [--session <kennung>] [--dir <verzeichnis>] [--json]
+                [--target <ref>] (für acquire/wait wiederholbar)
 
 Die Sperre des Arbeitsbaums dieses Projekts: Zu einer Zeit ändert höchstens ein
 Lauf von /k-task-run den Arbeitsbaum. Dieselbe Mitte wie das MCP-Werkzeug
@@ -57,15 +58,23 @@ const (
 )
 
 func runLock(out io.Writer, args []string) error {
+	return runLockCommand(out, args, false)
+}
+
+func runLockCommand(out io.Writer, args []string, refine bool) error {
+	usage, name := lockUsage, "lock"
+	if refine {
+		usage, name = refineLeaseUsage, "refine-lease"
+	}
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
-		fmt.Fprint(out, lockUsage)
+		fmt.Fprint(out, usage)
 		if len(args) == 0 {
-			return errors.New("lock braucht eine Aktion")
+			return errors.New(name + " braucht eine Aktion")
 		}
 		return nil
 	}
 	action := args[0]
-	flags := flag.NewFlagSet("lock", flag.ContinueOnError)
+	flags := flag.NewFlagSet(name, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	token := flags.String("token", "", "die eigene Marke")
 	seconds := flags.Int("seconds", 0, "Frist von wait in Sekunden")
@@ -75,13 +84,15 @@ func runLock(out io.Writer, args []string) error {
 	session := flags.String("session", "", "Sitzungskennung aus dem Briefing")
 	dir := flags.String("dir", "", "Verzeichnis, ab dem nach dem Projekt gesucht wird")
 	asJSON := flags.Bool("json", false, "Ergebnis als JSON")
+	var targets leaseTargetFlags
+	flags.Var(&targets, "target", "Task-Ziel (wiederholbar)")
 	if err := flags.Parse(args[1:]); err != nil {
-		fmt.Fprint(os.Stderr, lockUsage)
+		fmt.Fprint(os.Stderr, usage)
 		return err
 	}
 	if rest := flags.Args(); len(rest) > 0 {
-		fmt.Fprint(os.Stderr, lockUsage)
-		return fmt.Errorf("lock erwartet keine weiteren Argumente: %s", strings.Join(rest, " "))
+		fmt.Fprint(os.Stderr, usage)
+		return fmt.Errorf("%s erwartet keine weiteren Argumente: %s", name, strings.Join(rest, " "))
 	}
 
 	start := *dir
@@ -97,32 +108,65 @@ func runLock(out io.Writer, args []string) error {
 		return fmt.Errorf("kein k-playbook-Projekt gefunden — gesucht ab %s aufwärts nach %s", start, project.ConfigFileName)
 	}
 
+	if refine && (*force || *expect != 0) {
+		return errors.New("refine-lease unterstützt weder --force noch --expect")
+	}
+	if (action == "acquire" || action == "wait" || (refine && action == "status")) && len(targets) > 0 {
+		resolved, err := lockResolveTargets(context.Background(), environment.ProjectDir, targets)
+		if err != nil {
+			return err
+		}
+		targets = resolved
+	}
 	lock := worklock.New(environment.ProjectDir)
 	holder := worklock.Holder{Client: "cli", Session: strings.TrimSpace(*session), Purpose: strings.TrimSpace(*purpose)}
+	if action == "acquire" || action == "wait" {
+		holder.Targets = targets
+	}
 	var result worklock.Result
 	var err error
 	switch action {
 	case "status":
-		result, err = lock.Status()
+		if refine {
+			result, err = lock.RefineStatus(targets)
+		} else {
+			result, err = lock.Status()
+		}
 	case "release":
-		result, err = lock.Release(*token, *force, *expect)
+		if refine {
+			result, err = lock.RefineRelease(*token)
+		} else {
+			result, err = lock.Release(*token, *force, *expect)
+		}
 	case "acquire":
-		result, err = lock.Acquire(*token, holder)
+		if refine {
+			result, err = lock.RefineAcquire(*token, holder, targets)
+		} else {
+			result, err = lock.Acquire(*token, holder)
+		}
 	case "wait":
 		timeout := lockCLIWaitDefault
 		if *seconds != 0 {
 			timeout = time.Duration(*seconds) * time.Second
-			if *seconds < 0 || timeout > lockCLIWaitMax {
+			if *seconds < 0 || *seconds > int(lockCLIWaitMax/time.Second) {
 				return fmt.Errorf("--seconds muss zwischen 1 und %d liegen", int(lockCLIWaitMax/time.Second))
 			}
 		}
 		ctx, stop := procgroup.NotifyContext(context.Background())
 		defer stop()
-		result, err = lock.Wait(ctx, *token, holder, timeout, lockCLIWaitInterval)
+		if refine {
+			result, err = lock.RefineWait(ctx, *token, holder, targets, timeout, lockCLIWaitInterval)
+		} else {
+			result, err = lock.Wait(ctx, *token, holder, timeout, lockCLIWaitInterval)
+		}
 	case "check":
-		result, err = lock.Check(*token, holder)
+		if refine {
+			result, err = lock.RefineCheck(*token, holder)
+		} else {
+			result, err = lock.Check(*token, holder)
+		}
 	default:
-		fmt.Fprint(os.Stderr, lockUsage)
+		fmt.Fprint(os.Stderr, usage)
 		return fmt.Errorf("unbekannte Aktion: %s", action)
 	}
 	if err != nil {
@@ -175,6 +219,12 @@ func describeLock(result worklock.Result) string {
 	case worklock.StateFree:
 		text.WriteString("Frei\n")
 	}
+	if result.Reason == "refine_running" || result.Reason == "run_running" {
+		fmt.Fprintf(&text, "%s\n", describeReason(result.Reason))
+	}
+	if result.Target != "" {
+		fmt.Fprintf(&text, "Ziel: %s\n", result.Target)
+	}
 	if result.Holder != nil && result.State != worklock.StateReleased {
 		fmt.Fprintf(&text, "Halter: %s\n", describeHolder(*result.Holder))
 	}
@@ -206,6 +256,10 @@ func describeHolder(view worklock.HolderView) string {
 
 func describeReason(reason string) string {
 	switch reason {
+	case "refine_running":
+		return "Refine läuft"
+	case "run_running":
+		return "Lauf läuft"
 	case worklock.ReasonReleased:
 		return "vom Halter freigegeben"
 	case worklock.ReasonForced:

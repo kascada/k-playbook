@@ -157,7 +157,7 @@ func TestTaskCommandsKeineFremdenSchrittnummern(t *testing.T) {
 func TestTaskCommandsSubAgentenModuleSindFuerSichLesbar(t *testing.T) {
 	layers := repoDefaultsLayers(t)
 	schritt := regexp.MustCompile(`(?m)(\bSchritte? \d|\b5[a-g](\.[0-9])?\b)`)
-	for _, module := range []string{"_task-run/ausfuehrung.md", "_task-run/befund-leser.md", "_task-run/intent-check.md", "_task-refine/dialog.md", "_task-refine/opencode-session.md"} {
+	for _, module := range []string{"_task-run/ausfuehrung.md", "_task-run/befund-leser.md", "_task-run/intent-check.md", "_task-refine/dialog.md"} {
 		got := mustResolveDoc(t, layers, "k-playbook:/commands/"+module)
 		if m := schritt.FindString(got.Content); m != "" {
 			t.Errorf("%s verweist auf einen Schritt des Kerns: %q", module, m)
@@ -176,24 +176,30 @@ func TestTaskCommandsSubAgentenModuleSindFuerSichLesbar(t *testing.T) {
 	}
 }
 
-func TestTaskRefineOpenCodeSessionModul(t *testing.T) {
+func TestTaskRefineGemeinsamerModeratorOhneSessionUmweg(t *testing.T) {
 	layers := repoDefaultsLayers(t)
-	const ref = "k-playbook:/commands/_task-refine/opencode-session.md"
-	got := mustResolveDoc(t, layers, ref)
-	if got.Disabled || got.Content == "" || len(got.Problems) != 0 {
-		t.Fatalf("%s: %+v", ref, got)
+	removed := filepath.Join("..", "..", "..", "defaults", "commands", "_task-refine", "opencode-session.md")
+	if _, err := os.Stat(removed); !os.IsNotExist(err) {
+		t.Fatalf("OpenCode-Session-Modul muss entfernt sein: %v", err)
 	}
-	title, description := docTitleAndDescription("_task-refine/opencode-session.md", []byte(got.Content))
-	if title == "" || description == "" {
-		t.Errorf("Frontmatter title/description fehlt (title %q, description %q)", title, description)
+	for _, name := range []string{"_task-refine/gruppen.md", "_task-run/refine-modus.md", "_task-run/ohne-refine.md"} {
+		got := mustResolveDoc(t, layers, "k-playbook:/commands/"+name)
+		for _, forbidden := range []string{"opencode-session.md", "Root-Session", "Session <id>"} {
+			if strings.Contains(got.Content, forbidden) {
+				t.Errorf("%s enthält den entfernten Sonderweg %q", name, forbidden)
+			}
+		}
 	}
-	gruppen := readRepoDefault(t, "commands/_task-refine/gruppen.md")
-	if !strings.Contains(gruppen, ref) {
-		t.Errorf("gruppen.md ohne %s", ref)
+	gruppen := mustResolveDoc(t, layers, "k-playbook:/commands/_task-refine/gruppen.md").Content
+	for _, want := range []string{"Beide Clients", "je Gruppe einen Sub-Agenten", "startet Critic und Editor selbst", "M1, 2026-12-30", "OpenCode v2.7.0", "nur ein Task mit `Ergebnis: geprüft`", "`rückfrage`", "Zwischenstand", "einen neuen", "`keine-subagenten`", "Hauptkontext prüft die Gruppe selbst", "kein Selbstprüfen: Rückfall auf „Ohne Task-Refine“"} {
+		if !strings.Contains(gruppen, want) {
+			t.Errorf("gruppen.md ohne %q", want)
+		}
 	}
-	for _, want := range []string{"ohne `parentID`", "zwei Fortsetzungen", "zehn Minuten aktiven Wartens ohne belegten Fortschritt", "keine feste Gesamtwartezeit und keine feste Anzahl von Statuszyklen", "jedes Signal zählt nur einmal", "Refine: pausiert", "dieselbe Session lesend prüfen", "Ergebnis: geprüft", "Schreibhoheit: zurückgegeben", "Nicht erprobt"} {
-		if !strings.Contains(got.Content, want) {
-			t.Errorf("opencode-session.md ohne %q", want)
+	dialog := mustResolveDoc(t, layers, "k-playbook:/commands/_task-refine/dialog.md").Content
+	for _, want := range []string{"Ergebnis: geprüft | rückfrage | abgebrochen | keine-subagenten", "Kannst du keine Sub-Agenten starten", "general-purpose", "general"} {
+		if !strings.Contains(dialog, want) {
+			t.Errorf("dialog.md ohne %q", want)
 		}
 	}
 }

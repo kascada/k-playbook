@@ -15,12 +15,35 @@ ist. Was die Sperre ist und wann sie genommen, geprüft und freigegeben wird, st
   selbst und nennt ihn unter `takenOver`.
 
 - **Ohne MCP-Werkzeug** gilt dasselbe über die Shell: `k-playbook lock <aktion> --json`
-  mit `--token`, `--purpose`, `--session`, `--force`, `--expect` (Exit-Code 3 bei `busy`
+  mit `--dir <project.dir>`, je Run-Ziel einem `--target <TASK_REF>`,
+  dazu `--token`, `--purpose`, `--session`, `--force`, `--expect` (Exit-Code 3 bei `busy`
   oder `lost`). So genommen kennt die Sperre keinen langlebigen Halter und gilt nie als
   sicher verwaist; endet die Sitzung ohne Freigabe, gibt der Nutzer mit
   `k-playbook lock release --force` frei.
 
+## Nehmen
+
+Nach Schritt 3, vor jedem Run-Schreiben einschließlich Wiederöffnen: Hauptkontext nimmt
+`k_playbook_lock`, `action: acquire`, `purpose: /k-task-run <TASK_FILE> …`, `session` aus
+`Sitzung:`. Bei jedem `acquire` und `wait` alle verbliebenen `TASK_REF` als `targets`
+übergeben, auch mit `norefine`; das Programm gleicht Refine-Leases atomar ab. Nie mit eigener
+Refine-Lease nehmen.
+
+- `acquired`: `LOCK_TOKEN` merken, `takenOver` gegebenenfalls knapp nennen.
+- Sonst: „Acquire meldet busy“ unten. Wartezeit für Schritt 7 merken.
+
+Danach immer `liste-neu-pruefen.md` folgen, vor jedem Schreiben und jedem Start.
+
 ## Acquire meldet busy
+
+Bei `reason: refine_running` nennt die Antwort `target` und `holder`: „Refine läuft an
+<target>, Halter <holder> — warte auf Freigabe.“ Der Run wartet mit denselben `targets`,
+`session` und `purpose` über `wait`, ohne eine Lease oder Sperre selbst zu entfernen. Das
+gilt auch mit `norefine`. Bei unsicherem Halter nur warten oder abbrechen anbieten, keine
+Freigabe der Arbeitsbaumsperre als Ersatz für das Freigeben einer Refine-Lease. Nach
+`acquired` immer die Liste und den aktuellen Prüfstatus neu lesen (`liste-neu-pruefen.md`).
+
+Für einen belegten Arbeitsbaum (`run_running` oder gewöhnlicher Sperrhalter) gilt:
 
 - `busy`: melden, ohne Rückfrage, und warten:
 
@@ -30,7 +53,8 @@ ist. Was die Sperre ist und wann sie genommen, geprüft und freigegeben wird, st
   sicher nicht mehr arbeitet: k-playbook lock release --force
   ```
 
-  Dann `wait` in Schleife (je Aufruf die Frist des Werkzeugs, ohne `seconds`), ohne
+  Dann `wait` in Schleife mit denselben `targets`, `session` und `purpose`
+  (je Aufruf die Frist des Werkzeugs, ohne `seconds`), ohne
   Zeitgrenze, bis `acquired`. Ist `holder.orphaned` `uncertain`, kommt vorher eine
   Rückfrage, höchstens einmal je Halter, erkannt an `holder.number`: Fertig-Meldung
   (`Rückfrage: Sperre unsicher`), dann die Meldung oben mit `orphanedWhy` und der Frage

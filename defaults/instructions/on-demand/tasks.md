@@ -197,6 +197,14 @@ lassen sich unabhängig verifizieren. Trifft das nicht klar zu: ein Dokument. Vi
 Tasks zersplittern den Intent — nur der letzte trägt ihn, die ersten laufen ohne
 Erfolgskriterium.
 
+**Zuschnitt eines Verbunds.** Ein größerer Task eignet sich nur dann für einen Verbund,
+wenn der Controller den bestätigten Rahmen selbstständig anwenden kann und mindestens zwei
+sachlich eigenständige Teile in derselben Welle parallel laufen können. Entscheidend sind
+getrennter Pfadbesitz und unabhängig prüfbare Arbeit, nicht die Größe. Komplizierte oder
+kritische Änderungen bleiben ein gewöhnlicher Task. Ein Verbund wird nur nach ausdrücklicher
+Zustimmung angelegt, nie mit `rigor: light`. Gewöhnliches Anlegen bleibt beim Gespräch und
+seinen Verweisen; nur beim Entwerfen eines Verbunds darf für den Zuschnitt Code gelesen werden.
+
 **Etappen.** Nur gliedern, wenn die Arbeit wirklich in Abschnitte zerfällt, die nacheinander
 abgeschlossen werden können. Es werden nur so viele Etappen, wie die Arbeit sachlich hergibt:
 Zwei oder drei sind richtig, wenn sie in zwei oder drei Abschnitte zerfällt. Vier bis acht
@@ -220,7 +228,11 @@ regelt, wo das Ergebnis einer Planung landet, nicht wie es entsteht.
    Kopfzeile. Ein Task ohne diesen Block wurde nie gegengelesen; `/k-task-run` schickt ihn
    vor der Ausführung ungefragt durch das Refine, bei `rigor: light` durch das leichte, und
    fragt nur nach, wenn er daraus zurückfällt; mit dem Wort `norefine` läuft er ohne Refine
-   und ohne Rückfrage. `/k-task-refine` ohne Argument nimmt nur solche Tasks.
+   und ohne Rückfrage. `/k-task-refine` ohne Argument nimmt nur ungeprüfte Tasks. Create
+   bietet das Hintergrund-Refine in der Entwurfsbestätigung an und startet es bei `light`
+   automatisch. Nur ein abschließendes Wort `run` beauftragt Create, anschließend an Run zu
+   übergeben. Ein erfolgloses Hintergrund-Refine ohne offene Rückfragen lässt den Task
+   ungeprüft; Run prüft dann selbst.
 3. **Ausgeführt** — `/k-task-run` hat `## Ausführung` mit der Kennzeile „ausgeführt“, Diff
    und Review angehängt. Solange das Dokument nicht in `done/` liegt, ist der Task nicht
    abgeschlossen (Review, Befunde oder eine Stopp-Abfrage offen). Bevor `/k-task-run` den
@@ -238,6 +250,15 @@ und `k_playbook_doc_reopen` nennt die Revision nach dem Verschieben.
 
 ### Kennzeilen
 
+Neue Kommentarzeilen werden ausschließlich englisch geschrieben. Alle Leser akzeptieren
+zusätzlich die alten deutschen Formen und gemischte Folgen in derselben Zeilenreihenfolge:
+`stage <n> done` / `etappe <n> erledigt`, `progress reset` / `fortschritt zurückgesetzt`,
+`executed` / `ausgeführt`, `closing-frame` / `abschlussrahmen`, `aborted` / `abgebrochen`
+und `reopened` / `wieder geöffnet`. `snapshot` bleibt unverändert. Das gilt auch beim
+Aufteilen für bereits erledigte Etappen. Bestehende Dokumente werden nicht umgeschrieben;
+Verankerung, Dateibindung, Codezäune und Abschnittsgrenzen gelten für beide Formen gleich.
+Überschriften wie `## Ausführung` und `### Etappe` bleiben deutsch.
+
 `/k-task-run`, andere Commands und die spätere Oberfläche erkennen den Zustand eines Tasks an
 festen Zeilen, je eine eigene Zeile am Zeilenanfang. `<datei>` ist der Dateiname des
 Dokuments, der letzte Pfadteil des Verweises, etwa `014-setup-tts.md`; `<datum>` ist
@@ -247,12 +268,12 @@ Dokuments, der letzte Pfadteil des Verweises, etwa `014-setup-tts.md`; `<datum>`
 |---|---|---|
 | `## Review-Log (<datum>)` | `/k-task-refine` | der Task wurde gegengelesen |
 | `<!-- k-task-run: snapshot <datei> <kennung> -->` | `/k-task-run`, Hauptkontext | Snapshot des Arbeitsbaums vor dem Task; `<kennung>` ist ein Git-Tree in der Ausführungswurzel |
-| `<!-- k-task-run: etappe <n> erledigt <datum> --> <beleg>` | Ausführungs-Sub-Agent von `/k-task-run` | Etappe `<n>` ist erledigt (Fortschrittszeile, unten) |
-| `<!-- k-task-run: fortschritt zurückgesetzt <datum> -->` | `/k-task-run`, Hauptkontext | alle Etappen gelten wieder als offen (Fortschrittszeile, unten) |
-| `<!-- k-task-run: ausgeführt <datei> -->` | `/k-task-run`, Hauptkontext, mit dem Kopf von `## Ausführung` | ausgeführt; solange das Dokument nicht in `done/` liegt, nicht abgeschlossen. Zählt nur nach der letzten Kennzeile „wieder geöffnet“ |
-| `<!-- k-task-run: abschlussrahmen <datei> <json> -->` | `/k-task-run`, Hauptkontext, unmittelbar nach „ausgeführt“ | Bestätigte Ausführungswurzel und, mit Git-Diff, Branch-Ref oder detached Commit nach der Ausführung, Snapshot und Diff-Umfang für die Prüfung beim Abschluss |
-| `<!-- k-task-run: abgebrochen <datei> -->` | `/k-task-run`, Hauptkontext, mit dem Kopf von `## Ausführung` eines abgebrochenen Laufs | der Lauf wurde abgebrochen; der Task bleibt offen |
-| `<!-- k-task-run: wieder geöffnet <datei> <datum> -->` | `/k-task-run`, Hauptkontext, nach `k_playbook_doc_reopen` | der erledigte Task ist wieder offen; eine frühere Kennzeile „ausgeführt“ gilt nicht mehr |
+| `<!-- k-task-run: stage <n> done <datum> --> <beleg>` | Ausführungs-Sub-Agent von `/k-task-run` | Etappe `<n>` ist erledigt (Fortschrittszeile, unten) |
+| `<!-- k-task-run: progress reset <datum> -->` | `/k-task-run`, Hauptkontext | alle Etappen gelten wieder als offen (Fortschrittszeile, unten) |
+| `<!-- k-task-run: executed <datei> -->` | `/k-task-run`, Hauptkontext, mit dem Kopf von `## Ausführung` | ausgeführt; solange das Dokument nicht in `done/` liegt, nicht abgeschlossen. Zählt nur nach der letzten Kennzeile „wieder geöffnet“ |
+| `<!-- k-task-run: closing-frame <datei> <json> -->` | `/k-task-run`, Hauptkontext, unmittelbar nach „ausgeführt“ | Bestätigte Ausführungswurzel und, mit Git-Diff, Branch-Ref oder detached Commit nach der Ausführung, Snapshot und Diff-Umfang für die Prüfung beim Abschluss |
+| `<!-- k-task-run: aborted <datei> -->` | `/k-task-run`, Hauptkontext, mit dem Kopf von `## Ausführung` eines abgebrochenen Laufs | der Lauf wurde abgebrochen; der Task bleibt offen |
+| `<!-- k-task-run: reopened <datei> <datum> -->` | `/k-task-run`, Hauptkontext, nach `k_playbook_doc_reopen` | der erledigte Task ist wieder offen; eine frühere Kennzeile „ausgeführt“ gilt nicht mehr |
 | `### Diff: Geänderte Dateien` | Review-Sub-Agent (`k-playbook:/commands/_task-run/diff-review.md`) | Diff-Abschnitte eines Laufs |
 | `### Review: Befunde` | Review-Sub-Agent | Review-Abschnitt eines Laufs |
 | `### Diff: Fix-Dateien` | Review-Sub-Agent (Nachreview) | Fix-Diff gegen eigene Vor-Fix-Basis, kein Gesamtdiff |
@@ -282,7 +303,7 @@ in der neuen Revision, bevor ein Befund-Leser diesen Abschnitt liest.
 
 **Rumpf und Lauf-Abschnitte.** Wer nur den Task selbst lesen will, ohne die Abschnitte früherer
 Läufe, schneidet an der letzten Zeile `^## Ausführung$` vor der ersten Kennzeile
-`^<!-- k-task-run: (ausgeführt|abgebrochen) <datei> -->$`. Gibt es keine solche Kennzeile, ist
+`^<!-- k-task-run: (executed|ausgeführt|aborted|abgebrochen) <datei> -->$`. Gibt es keine solche Kennzeile, ist
 der Schnitt an der ersten Zeile `^## Ausführung$`; fehlt auch sie, ist der ganze Task Rumpf.
 Beide Muster sucht `k_playbook_doc_grep` mit Zeilennummern; gelesen wird dann
 `k_playbook_doc_read` mit `lines: "1-<zeile vor dem Schnitt>"`, ohne Schnitt `lines: "1-"`.
@@ -297,7 +318,7 @@ keine Zeile, die später geändert wird.
   Etappe — vor der nächsten, nicht am Ende des Laufs — genau eine Zeile an:
 
   ```text
-  <!-- k-task-run: etappe <n> erledigt <datum> --> <beleg>
+  <!-- k-task-run: stage <n> done <datum> --> <beleg>
   ```
 
   `<n>` ist die Nummer aus `### Etappe <n> — …`, `<datum>` `now.date`, `<beleg>` ein
@@ -308,12 +329,12 @@ keine Zeile, die später geändert wird.
   eine Zeile an:
 
   ```text
-  <!-- k-task-run: fortschritt zurückgesetzt <datum> -->
+  <!-- k-task-run: progress reset <datum> -->
   ```
 
 - **Lesen.** Der Stand ergibt sich allein aus diesen Zeilen, nicht aus dem Code und nicht aus
   `git log`: `k_playbook_doc_grep` mit dem Muster
-  `^<!-- k-task-run: (etappe [0-9]+ erledigt|fortschritt zurückgesetzt) ` liefert sie mit
+  `^<!-- k-task-run: (stage [0-9]+ done|etappe [0-9]+ erledigt|progress reset|fortschritt zurückgesetzt) ` liefert sie mit
   Zeilennummern. Es gilt je Etappe die letzte Zeile nach dem letzten Zurücksetzen; eine
   Etappe ohne solche Zeile ist offen. Eine offene Etappe gilt als nicht ausgeführt, auch wenn
   Teile davon im Code sichtbar sind — der Sub-Agent prüft zu Beginn der Etappe selbst, was
@@ -405,7 +426,7 @@ selbst:
 
 1. Vor der Übergabe mit `k_playbook_doc_grep` und `count_only` die Kennzeile zählen, die der
    Sub-Agent schreiben soll (etwa `^### Review: Befunde$` oder
-   `^<!-- k-task-run: etappe [0-9]+ erledigt `), und sich Anzahl und Revision aus dieser
+   `^<!-- k-task-run: (stage [0-9]+ done|etappe [0-9]+ erledigt) `), und sich Anzahl und Revision aus dieser
    Antwort merken. Weicht die Revision von der gemerkten eigenen ab — höher, oder nach dem
    Replica-Nachlauf weiter darunter —, gilt es wie `foreign_change`.
 2. Der Sub-Agent bekommt den `keph:`-Verweis und die aktuelle Revision, hängt mit

@@ -10,8 +10,8 @@ import (
 	"github.com/kascada/k-playbook/installer/internal/project"
 )
 
-// runTask führt `k-playbook task` aus (Task 178): zurzeit nur `create`, das
-// Gegenstück des MCP-Werkzeugs k_playbook_task_create. Ohne Unterbefehl und
+// runTask führt `k-playbook task` aus: create und split sind die
+// Gegenstücke der gleichnamigen MCP-Werkzeuge. Ohne Unterbefehl und
 // mit --help gibt es nur die Kurzhilfe, ohne Daten anzufassen.
 func runTask(args []string) error {
 	if len(args) == 0 {
@@ -24,6 +24,8 @@ func runTask(args []string) error {
 		return nil
 	case "create":
 		return runTaskCreate(args[1:], os.Stdin)
+	case "split":
+		return runTaskSplit(args[1:], os.Stdin)
 	default:
 		printTaskUsage(os.Stderr)
 		return fmt.Errorf("unbekannter Unterbefehl: task %s", args[0])
@@ -90,6 +92,12 @@ func printTaskUsage(out io.Writer) {
 
 Aufruf:
   k-playbook task create --title <titel> --name <kurzname> [--dry-run] [--no-intent] [--rigor light]   (Rumpf von stdin)
+
+  k-playbook task split [--dir ROOT]   (JSON von stdin)
+
+split verwaltet Task-Verbünde mit mode new, convert, detach oder check.
+Die Optionen kommen als JSON von stdin; dryRun prüft ohne zu schreiben.
+Das Ergebnis ist JSON auf stdout.
 
 create prüft, nummeriert und legt einen Task in einem Zug in der Collection
 des Projekts an (keph:/user/~/tasks/): Frontmatter mit title, die Überschrift

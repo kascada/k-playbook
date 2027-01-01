@@ -629,8 +629,8 @@ func TestDocDoneOffenerAusgang(t *testing.T) {
 	store.fail = &kephalaion.ToolError{Tool: "rename", Code: kephalaion.CodeOutcomeUnknown, Message: "Ausgang offen"}
 	_, err := newTestUserDocs(t, store, DocKinds).Done(context.Background(), "keph:/user/~/tasks/100-a.md")
 	wantCode(t, err, DocCodeOutcomeUnknown)
-	if len(store.renames) != 1 {
-		t.Fatalf("rename mehrfach: %v", store.renames)
+	if len(store.renames) != 0 {
+		t.Fatalf("nach fehlgeschlagener Abschlussprüfung wurde umbenannt: %v", store.renames)
 	}
 }
 

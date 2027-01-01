@@ -33,6 +33,7 @@ func healthProject(t *testing.T) string {
 	accesstest.Empty(t)
 	stubKephalaionCheck(t, kephalaion.Status{Configured: true, State: kephalaion.StateOK, OK: true, Message: "Angemeldet."})
 	stubKephalaionBinary(t, true)
+	stubHealthTaskSplit(t, func(context.Context, string) error { return nil })
 	return root
 }
 

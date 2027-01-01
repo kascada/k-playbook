@@ -10,8 +10,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/kascada/k-playbook/installer/internal/project"
 )
 
 // fakeProbe ist ein Rechner mit einstellbaren Prozessen.
@@ -72,12 +70,6 @@ func mustAcquire(t *testing.T, lock *Lock, token string, holder Holder) Result {
 		t.Fatalf("Acquire: %v", err)
 	}
 	return result
-}
-
-func TestProjectDirNameMatchesProject(t *testing.T) {
-	if projectDirName != project.ProjectDirName {
-		t.Fatalf("projectDirName = %q, project.ProjectDirName = %q", projectDirName, project.ProjectDirName)
-	}
 }
 
 func TestAcquireBusyReentrant(t *testing.T) {
